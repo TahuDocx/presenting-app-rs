@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/infra", "crates/ui", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+
+[workspace.dependencies]
+presenting-core = { path = "crates/core" }
+presenting-infra = { path = "crates/infra" }
+presenting-ui = { path = "crates/ui" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tempfile = "3"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+directories = "6"
+unicode-normalization = "0.1"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-wgpu-30", "unstable-winit-030", "accessibility"] }
+slint-build = "=1.19.1"
+i-slint-backend-testing = "=1.19.1"
+
+[workspace.lints.rust]
+# deny, not forbid: Slint-generated code carries `allow(unsafe_code)`, which forbid rejects (E0453).
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"

@@ -1,0 +1,15 @@
+//! presenting_ui -- Slint views, primitives, and shortcut routing.
+//! Layer: ui  Rank: 3 (depends on core + slint; never services or infra)
+
+pub mod control;
+pub mod shortcuts;
+
+/// Slint-generated views. Generated code calls `unwrap`, so the workspace lint is relaxed here only.
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod generated {
+  slint::include_modules!();
+}
+
+pub use generated::ControlWindow;
+
+pub use control::ControlHandle;

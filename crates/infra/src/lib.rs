@@ -1,0 +1,9 @@
+//! presenting_infra -- OS paths, atomic JSON, logging, config, and SQLite FTS5.
+//! Layer: infra  Rank: 1 (depends only on core)
+
+pub mod config;
+pub mod db;
+pub mod error;
+pub mod json;
+pub mod logging;
+pub mod paths;

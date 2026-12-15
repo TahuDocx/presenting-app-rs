@@ -1,0 +1,198 @@
+// ui/control_window.slint -- control window: frameless dark titlebar, shortcut capture, app-drawn context menu.
+// Layer: ui  Rank: 5 (view only; key routing decided in Rust by shortcuts::route_key)
+// Invariant: chrome uses Text (not TextInput) so it is not selectable; the context menu is app-drawn.
+
+export component ControlWindow inherits Window {
+  no-frame: true;
+  title: "Presenting App";
+  min-width: 1280px;
+  min-height: 720px;
+  background: #0D0B08;
+
+  in-out property <string> last-shortcut: "";
+  in property <string> session-token;
+  in property <string> app-data-dir;
+  in-out property <bool> context-menu-open: false;
+  in-out property <length> context-menu-x: 0px;
+  in-out property <length> context-menu-y: 0px;
+
+  callback minimize-clicked();
+  callback maximize-clicked();
+  callback close-clicked();
+  callback titlebar-drag-start();
+  callback key-pressed(text: string, ctrl: bool, shift: bool, alt: bool, meta: bool) -> bool;
+  callback menu-action(label: string);
+
+  forward-focus: key-scope;
+
+  // Mirrors the popup's open state (any click outside or on an item closes it).
+  property <bool> popup-open: context-popup.is-open;
+  changed popup-open => {
+    root.context-menu-open = self.popup-open;
+  }
+
+  key-scope := FocusScope {
+    key-pressed(event) => {
+      if (root.key-pressed(event.text, event.modifiers.control, event.modifiers.shift,
+                           event.modifiers.alt, event.modifiers.meta)) {
+        return accept;
+      }
+      return reject;
+    }
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Custom titlebar (36px). Dragging it starts a native window move in Rust.
+      titlebar := Rectangle {
+        height: 36px;
+        background: #1E1B15;
+
+        drag-area := TouchArea {
+          x: 0px;
+          width: parent.width - 3 * 46px;
+          height: parent.height;
+          pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+              root.titlebar-drag-start();
+            }
+          }
+        }
+
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 0px;
+          spacing: 2px;
+          alignment: start;
+
+          Text {
+            text: "Presenting App";
+            color: #E8E6E3;
+            font-size: 13px;
+            vertical-alignment: center;
+            font-family: "Inter";
+          }
+
+          for label in ["File", "Edit", "View", "Presentation", "Window", "Help"]: Text {
+            text: label;
+            color: #E8E6E3;
+            font-size: 13px;
+            vertical-alignment: center;
+            font-family: "Inter";
+            horizontal-alignment: center;
+          }
+        }
+
+        HorizontalLayout {
+          x: parent.width - 3 * 46px;
+          width: 3 * 46px;
+          height: parent.height;
+
+          minimize-button := Rectangle {
+            background: transparent;
+            Text { text: "\u{2013}"; color: #E8E6E3; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.minimize-clicked(); } }
+          }
+          maximize-button := Rectangle {
+            background: transparent;
+            Text { text: "\u{25A1}"; color: #E8E6E3; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.maximize-clicked(); } }
+          }
+          close-button := Rectangle {
+            background: transparent;
+            Text { text: "\u{2715}"; color: #E8E6E3; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.close-clicked(); } }
+          }
+        }
+      }
+
+      // Body: right-click opens the app-drawn context menu.
+      body := Rectangle {
+        vertical-stretch: 1;
+        background: #0D0B08;
+
+        // Fill the body explicitly: an implicitly sized Text here kept the preferred width of the
+        // empty initial string under the Skia renderer and showed a ~3 px sliver after updates.
+        shortcut-label := Text {
+          width: parent.width;
+          height: parent.height;
+          text: root.last-shortcut;
+          color: #E8E6E3;
+          font-size: 20px;
+          horizontal-alignment: center;
+          vertical-alignment: center;
+          font-family: "Inter";
+        }
+
+        body-touch := TouchArea {
+          pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+              root.context-menu-x = self.mouse-x;
+              root.context-menu-y = self.mouse-y;
+              context-popup.show();
+              root.context-menu-open = true;
+            }
+          }
+        }
+      }
+
+      // Footer: session token and app data directory.
+      footer := Rectangle {
+        height: 24px;
+        background: #1E1B15;
+
+        Text {
+          x: 12px;
+          text: "Session " + root.session-token + "  |  Data " + root.app-data-dir;
+          color: #A8A49E;
+          font-size: 11px;
+          vertical-alignment: center;
+          font-family: "Inter";
+        }
+      }
+    }
+  }
+
+  // App-drawn dark context menu, anchored at the last right-click position.
+  context-popup := PopupWindow {
+    x: root.context-menu-x;
+    y: root.context-menu-y;
+    width: 220px;
+
+    Rectangle {
+      background: #2B2622;
+      border-color: #474339;
+      border-width: 1px;
+      border-radius: 6px;
+      width: parent.width;
+      height: menu-column.preferred-height + 8px;
+
+      menu-column := VerticalLayout {
+        padding: 4px;
+        spacing: 0px;
+
+        for label in ["Undo", "Redo", "Cut", "Copy", "Paste", "Paste as Plain Text", "Select All"]: Rectangle {
+          height: 28px;
+          background: transparent;
+
+          Text {
+            x: 10px;
+            text: label;
+            color: #E8E6E3;
+            font-size: 13px;
+            vertical-alignment: center;
+            font-family: "Inter";
+          }
+
+          TouchArea {
+            clicked => {
+              root.menu-action(label);
+              root.context-menu-open = false;
+              context-popup.close();
+            }
+          }
+        }
+      }
+    }
+  }
+}
