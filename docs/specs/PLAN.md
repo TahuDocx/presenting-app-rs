@@ -11,8 +11,8 @@ This plan adapts **`presenting-app`** into **`presenting-app-rs`** — an **open
 | **Runtime & Shell** | Bundled Chromium + Node.js (`electron-vite`) | **Native OS windows + shared `wgpu` 1920×1080 Stage Compositor**; zero WebView or Chromium runtime (`~50–120 MB` RSS, sub-second cold start) |
 | **Language & UI** | TypeScript + React 19 + Radix UI + Zustand | **100% Rust Cargo workspace** (`core` → `infra` → `services`/`stage`/`audio` → `ui` → `app`); **`crates/ui` toolkit TBD** at Pre-`M0` Gate ([STACK_COMPARISON.md](STACK_COMPARISON.md)) |
 | **OS target** | Cross-platform Win/Mac/Linux in MVP | **Cross-platform in MVP** (built Windows-first, verified & packaged natively for **Windows, macOS, and Linux** in `M42`) |
-| **Desktop UX & menus** | Lockdown over Chromium + portaled React menus | **Native custom dark studio chrome** (integrated dark titlebar + menubar, **dark FigCraft-token context menus everywhere** incl. inputs, zero accidental chrome text selection, zero web-shell quirks) |
-| **Design source of truth** | Offline `design/presenting-app.figcraft` + `tokens.css` | **Offline `design/presenting-app.figcraft`** synced via `figcraft-cli` / MCP into a generated **Rust/UI theme module** |
+| **Desktop UX & menus** | Lockdown over Chromium + portaled React menus | **Native custom dark studio chrome** (integrated dark titlebar + menubar, **dark studio-token context menus everywhere** incl. inputs, zero accidental chrome text selection, zero web-shell quirks) |
+| **Design source of truth** | Offline design file + `tokens.css` | **The implemented `../presenting-app` React app** (`tokens.css` + views), mirrored into a **Rust/UI theme module** |
 | **Workspace layout** | ProPresenter 7 studio layout (`M1`) → dockable (`M38.2`) | **Same ProPresenter 7 studio layout (`M1`) → dockable & floating OS panels (`M38.2`)** via `PanelRegistry` |
 | **Media & FFmpeg** | Chromium `<video>` + mandatory `ffmpeg-static` transcode for MOV/HEVC | **Native hardware-accelerated video → `wgpu::Texture`** (`gstreamer-rs` or `ffmpeg-next`, locked at Pre-`M0` Gate) + optional background FFmpeg transcode (`M5`) for ultra-heavy ProRes/camera clips |
 | **Fonts & Bibles** | `.woff2` font suite + `better-sqlite3` under Electron ABI | **Bundled `.ttf`/`.otf` presentation font suite** + **`rusqlite` (`bundled` SQLite + FTS5)** with zero ABI mismatch + pre-built `kjv.sqlite` / `web.sqlite` |
@@ -33,7 +33,7 @@ Before scaffolding `Cargo.toml` or `crates/*`:
 
 - **Stage Compositor (`crates/stage`)**: **Shared `wgpu` 1920×1080 fractional `(0..1)` stage renderer** scaling cleanly to fit each monitor (letterboxing non-16:9 aspects). Control's inline preview, slide grid thumbnails, and Audience `output-N` windows all render through the exact same compositor (**Preview == Output**; `is_thumbnail: true` renders a static poster frame with no background decode loop, and `mute_media` defaults to `true`).
 - **Workspace Architecture**: **100% Rust** across `crates/core` (Rank 0 pure domain/contracts/migrators/lyrics/diff), `crates/infra` (Rank 1 OS paths, atomic JSON, `rusqlite` FTS5, `tracing` logs, `notify` watcher), `crates/services` (Rank 2 library/Bible/media/search/backup CRUD), `crates/audio` (Rank 2 Control-only audio engine), `crates/stage` (Rank 2 `wgpu` compositor), `crates/io` (Rank 2 Phase 8 NDI/MIDI/OSC), `crates/remote-server` (Rank 3 `axum` HTTP+WS server + QR), `crates/ui` (Rank 3 22 primitives + `PanelRegistry` panels + views), and `crates/app` (Rank 4 binary root). Zero cross-language struct drift; `#[serde(rename_all = "camelCase")]` preserves 100% JSON/WS compatibility with `presenting-app`.
-- **Design System**: **FigCraft** (`figcraft-cli` on `PATH`, or `.tools/figcraft-cli.exe`, gitignored; one-line install note in `README.md`). Authoritative design lives offline in **`design/presenting-app.figcraft`** (4,309 nodes, 152 variables, 22 component sets), inspected via `figcraft-cli` / `figcraft-cli mcp` and synced 1:1 to `crates/ui` theme tokens.
+- **Design System**: tracks the implemented **`../presenting-app`** React app: `src/renderer/tokens.css` for tokens, `src/renderer/views/` for primitives and screens ([DESIGN.md §1](DESIGN.md#1-source-of-truth-the-presenting-app-react-app)).
 - **Database & Search**: **`rusqlite`** (`bundled` SQLite + FTS5) over songs, presentations, and Bibles with case- and accent-insensitive folding (`kasih` matches `Kasih`/`kásih`) via `tokenize = 'unicode61 remove_diacritics 2'` and NFC-normalized queries in Rust (`unicode-normalization`), requiring zero custom SQLite C/Rust functions. Lyrics `.txt` and presentation `.json` remain canonical; `library.sqlite` is a rebuildable index.
 - **Fonts (`resources/fonts/`)**: **Bundle a complete offline `.ttf`/`.otf` presentation font suite**:
   - **Inter** (Control UI + clean sans body)
@@ -68,7 +68,7 @@ A core requirement of `presenting-app-rs` is that **it must feel like a native b
 2. **Input, Chrome & Path Hardening (`M0`)**:
    - Non-selectable UI chrome labels (text selection strictly scoped to text inputs and editors); zero accidental page reloads or generic OS edit popups; `Ctrl/Cmd+F5` (Countdown Start/Pause; `Ctrl/Cmd+Shift+F5` Reset) and `Ctrl/Cmd+F` (Library Search) wired directly into the app shortcut router. Countdown moved off bare `F5`/`Shift+F5` on 2026-12-11 because presenter clickers send `F5` from their "start slideshow" button (D2); bare `F5` reaches the router but binds nothing by default.
    - Local media loads strictly from allow-listed canonicalized paths (library + configured `mediaFolder`, preventing path traversal outside permitted roots).
-3. **Dark FigCraft-Token Context Menus Everywhere (`M0.2`/`M1`)**:
+3. **Dark Studio-Token Context Menus Everywhere (`M0.2`/`M1`)**:
    - Rendered in a top-most overlay layer (`bg/elevated`, `border/default`, `radius/md` `6px`, `shadow/lg`), supporting icons, shortcut hints, nested submenus (`▸`), check/radio items, danger styling, and automatic viewport collision flipping (never clipped by scroll panes).
    - **Mandatory Surface Matrix**:
      - **Slide Card (Slides Grid)**: `Present Live` · `Quick Edit Lyrics…` · `Open in Slide Editor` · `Section Type ▸` · `Insert Slide Before/After` · `Duplicate Slide` · `Copy / Paste Slide` · `Clear Slide Text` (clears `content`) · `Delete Slide`.
@@ -207,8 +207,6 @@ Tags: **[Core / MVP]** (included in the first release cut), **[Deferred]** (post
 presenting-app-rs/
   Cargo.toml                         # Workspace root (once M0 scaffolds)
   docs/                              # specs/, tracking/, history/ markdown documentation
-  design/
-    presenting-app.figcraft          # Authoritative offline UI & token design (FigCraft)
   resources/
     bibles/                          # Pre-built SQLite FTS5 Bibles: kjv.sqlite, web.sqlite
     fonts/                           # Bundled offline presentation font suite (.ttf / .otf)
@@ -272,7 +270,7 @@ presenting-app-rs/
 
 - **M0 — Rust Workspace Scaffold & Native Desktop Chrome**
   - Initialize Cargo workspace (`core`, `infra`, `services`, `audio`, `stage`, `remote-server`, `ui`, `app`) with chosen UI toolkit and video backend locked at the Pre-`M0` Gate; configure `rustfmt.toml`, strict workspace `clippy` lints (`-D warnings`), and CI checks.
-  - Verify & sync `design/presenting-app.figcraft` from the existing file (`figcraft-cli`; variable collections `Primitives`, `Scale`, `Theme` Dark/Light, `Typography`).
+  - Sync theme tokens from `../presenting-app/src/renderer/tokens.css` (Dark/Light).
   - `crates/infra`: `error.rs` (`AppError`, `AppResult`), `json.rs` (atomic write + `schemaVersion` migrator hook), `paths.rs` (two-phase `appData` → `settings.machine.json` → `DataPaths` → `settings.library.json` + allow-listed canonical path checks), `config.rs`, `logging.rs` (`tracing` rotating file logs), `db.rs` (`rusqlite` FTS5 smoke test).
   - Single-instance lock (focuses existing Control window on second launch).
   - **Native desktop shell** in `crates/app` / `crates/ui`: frameless/inset-titlebar Control window, non-selectable UI chrome, global input/shortcut routing (`F5`, `Ctrl/Cmd+F5`, and `Ctrl/Cmd+F` reach the app cleanly; no OS/browser default reload or edit popups).
@@ -284,8 +282,8 @@ presenting-app-rs/
   - `crates/stage` renders 1920×1080 fractional stage (`wgpu`: background + content layers, per-layer opacity fades keyed on `core::output_diff`, `mute_media` default `true`, `is_thumbnail` static poster frame; live media audio plays only through Control's single `crates/audio` host).
   - Verify: **[auto]** `core::output_diff` per-layer slice comparison + broadcast fan-out tests; **[auto]** D21 (`background` starts `None`, slide `is_background` promotion, persistence across plain slides, `Clear Background` `cleared.bg = true`, same-`src` stability), D22 (`background_priority: Media`), D23 (`empty_background` fallback resolution without suppressing slide `is_background`); **[manual]** dev harness updates inline `OutputStage` with independent bg/text fades.
 
-- **M0.2 — FigCraft Design Tokens, Offline Fonts & 22 UI Primitives**
-  - Verify & sync all semantic tokens & 22 primitive component sets from `design/presenting-app.figcraft` (4,309 nodes, 152 variables, 22 component sets); export tokens to `crates/ui` theme constants + bundle `.ttf`/`.otf` fonts in `resources/fonts/` (Inter, Noto Sans, Lora, Playfair Display, Montserrat, Bebas Neue, JetBrains Mono) and Tabler SVGs in `resources/icons/tabler/`.
+- **M0.2 — Design Tokens, Offline Fonts & 22 UI Primitives**
+  - Sync all semantic tokens from `../presenting-app/src/renderer/tokens.css` & port the 22 primitives in `src/renderer/views/ui/`; export tokens to `crates/ui` theme constants + bundle `.ttf`/`.otf` fonts in `resources/fonts/` (Inter, Noto Sans, Lora, Playfair Display, Montserrat, Bebas Neue, JetBrains Mono) and Tabler SVGs in `resources/icons/tabler/`.
   - Build & TDD-test **22 `crates/ui/src/primitives/` controls** (Rank 1 leaf): `Button`, `IconButton`, `Toggle`, `Checkbox`, `Radio` (`RadioGroup`), `Badge`, `Chip`, `Select`, `Tabs`, `Modal`, `ToastHost`, `Tooltip`, `Slider`, `NumberInput`, `TextInput` *(with built-in dark `Undo · Redo · Cut · Copy · Paste · Paste as Plain Text · Select All` context menu)*, `Textarea` *(same)*, `ContextMenu` *(submenus, shortcuts, icons)*, `Menubar`, `Card`, `Spinner`, `Divider`, `EmptyState`.
   - Build dev `#ui` / `--ui-gallery` kitchen-sink view.
   - Verify: **[auto]** primitive state, keyboard navigation, and text-input context menu tests; **[manual]** `#ui` gallery passes dark/light toggle, focus rings, reduced-motion, and right-click checks.
@@ -295,7 +293,7 @@ presenting-app-rs/
 ### Phase 1 — ProPresenter-Style Control Studio
 
 - **M1 — Studio Shell, Integrated Titlebar/Menubar & Panel Architecture**
-  - Verify & sync Control Studio frames from `design/presenting-app.figcraft` before coding: the **v2** full-window frames in `04 Screens` — `Control — Show Mode v2 (Media Full-Width)` (`#4441`), `(Songs Tab)` (`#4887`), `(Presentations Tab)` (`#5333`) — alongside the isolated `03 Workspace Panels` frames (whose `LibraryPanel` frame is superseded by the v2 layout).
+  - Read the Control Studio source in `../presenting-app/src/renderer/views/control/` (`ControlRoot.tsx`, `WorkspaceLayout.tsx`, panel TSX and CSS) before coding.
   - **Integrated Dark Titlebar (`TitleBar`)**: App icon, **`File · Edit · View · Presentation · Window · Help` Menubar**, `Show | Edit | Stage` mode switcher, Output/Stage/Confidence toggles, theme toggle, native-feel window controls (Win/Linux buttons; macOS traffic-light inset).
   - **Workspace Layout v2 (`WorkspaceLayout`)** *(folded in from `presenting-app` `M9.1` on 2026-12-15 — rs builds the v2 layout first, never the old Library-column layout)*:
     - **Top row (3 columns above Bottom Bin):** Left = full-height **`ServicePanel`** (`Service Plan`, no left vertical split, no Library panel); Center = **`SlidesPanel`** (`SlidesGrid`); Right = **`PreviewPanel`** + compact scrollable **`InspectorPanel`** (fits `1280×720` without clipping the Inspector).
@@ -303,7 +301,7 @@ presenting-app-rs/
     - Persisted drag-resizable splitters (`ui::lib::resize`); splitter minimum widths come from summed intrinsic child widths, never from the measured width of a fill/stretch container (that ratchets the floor upward on every drag — `presenting-app` Lessons 2026-12-11).
     - Register every leaf panel (`Service`, `Slides`, `Preview`, `Inspector`, `Songs`, `Presentations`, `Media`, `Bible`, `Audio`, `Templates`, `Timers`) in `PanelRegistry` so `M38.2` dockable panels can host them later without refactoring.
   - Wire `settings_state`, `toasts_state` (`ToastHost` + error log), and `control_state`.
-  - Verify: **[auto]** state unit tests + splitter math (intrinsic min widths) + `WorkspaceLayout` full-width `BottomBin` / top-left `ServicePanel` resize & persistence + all 7 Bottom Bin tabs registered; **[auto-e2e]** bounding-box checks (Bottom Bin spans edge-to-edge, Service Panel at top-left); **[manual]** shell matches FigCraft v2 frames at `1440×900` and `1280×720` (Inspector scrolls, no clipping), menubar & keyboard accelerators work, bottom bin collapses/expands smoothly, forced service error shows toast + logs without blocking.
+  - Verify: **[auto]** state unit tests + splitter math (intrinsic min widths) + `WorkspaceLayout` full-width `BottomBin` / top-left `ServicePanel` resize & persistence + all 7 Bottom Bin tabs registered; **[auto-e2e]** bounding-box checks (Bottom Bin spans edge-to-edge, Service Panel at top-left); **[manual]** shell matches `presenting-app` at `1440×900` and `1280×720` (Inspector scrolls, no clipping), menubar & keyboard accelerators work, bottom bin collapses/expands smoothly, forced service error shows toast + logs without blocking.
 
 - **M2 — Slides Grid, Live Preview, Transport & Context Menus**
   - `SlidesGrid`: virtualized/lazy 16:9 live `OutputStage` (`is_thumbnail = true`) thumbnails, slide numbers, group-color header bars, `Grid ⇄ List` segmented switch, **full Slide Card right-click `ContextMenu`**.
@@ -400,7 +398,7 @@ presenting-app-rs/
 
 - **M19 — Remote Library/Playlist Browse, Add & Overlay Control** *(Pulled into MVP; second in Phase 3)*
   - Extend `remote-web/` SPA: browse/trigger service playlist items (tap = go live on slide 1), search songs and Bible passages *(song title/author search first; upgrades to FTS5 lyric body search in `M15`)*, start/pause/reset countdown *(ticker toggle hooks in with `M14`)*, live read-only current/next slide monitor. Presentations are not searchable or addable from the phone *(dropped 2026-12-14)*.
-  - **Tabbed layout** *(decided 2026-12-14 in `presenting-app`; follows the implemented M18 remote, not the FigCraft `Wireless Phone Remote` / `Add Song` / `Add Bible Verse` frames)*: monitor, `Prev`/`Next`/`Next Section`, and `SECTIONS` always visible; below them a tab bar `Control | Service | Song | Bible` (`Control` = show states, layer clears, countdown). At `>= 700px` there are no tabs: `Control` content sits in a right icon rail and the Service plan is always shown (left column beside the monitor at `>= 1024px`; under the monitor at `700–1023px`), with `+ Song` / `+ Bible` header buttons opening the Song and Bible panels as modal prompts.
+  - **Tabbed layout** *(decided 2026-12-14 in `presenting-app`; follows the implemented M18 remote, see `../presenting-app/src/remote/`)*: monitor, `Prev`/`Next`/`Next Section`, and `SECTIONS` always visible; below them a tab bar `Control | Service | Song | Bible` (`Control` = show states, layer clears, countdown). At `>= 700px` there are no tabs: `Control` content sits in a right icon rail and the Service plan is always shown (left column beside the monitor at `>= 1024px`; under the monitor at `700–1023px`), with `+ Song` / `+ Bible` header buttons opening the Song and Bible panels as modal prompts.
   - **Add to service from the phone**: `Song` tab searches the library with `+ Add` per result; `Bible` tab takes a reference (e.g. `John 3:16–18`) + translation, previews the verses, and adds the range as **one** playlist item. Inserted after the live item (at the end when nothing is live); the tab header shows the slot (`AFTER 02` / `AT END`). Reads (song search, translations, passage preview) are WS request/response answered by `remote-server`; writes are a single add command that Control performs as one undoable `control_state` action, and the new playlist reaches the remote via a service snapshot push.
   - Verify: **[auto]** remote WS message → `control_state` action routing incl. add-song / add-passage (insert slot, invalid/unknown reference rejected, missing song id rejected); **[auto-e2e]** headless WS/HTTP remote client drives Control → Output and adds a song and a passage; **[manual]** full phone-operated service run.
 

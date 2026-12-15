@@ -1,5 +1,7 @@
 # WORKLOG.md
 
+> Entries dated 2026-12-15 or earlier may name `design/` or FigCraft. That folder was removed on 2026-12-15; the UI reference is now `../presenting-app`.
+
 Append-only detailed audit log of decisions, additions, edits, and fixes for **`presenting-app-rs`**.
 
 ---
@@ -104,3 +106,55 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Foreground checks need an interactive desktop.
 - **Positives / What Went Well**: Both bugs reproduced by script before fixing; one change each.
 - **Next Steps**: Operator re-checks `M0-3`, `M0-4`.
+
+---
+
+## 2026-12-15 10:06 +07:00
+- **Category**: Decision, Docs
+- **Feature / Function**: Design source of truth moved from FigCraft to `../presenting-app`
+- **Problem / Request**: Operator asked to remove FigCraft tracking and track the `presenting-app` repo fully, without changing code.
+- **Goal**: No live rule requires `design/presenting-app.figcraft`; the implemented React app is the only UI/token reference ([PLAN-docs-track-react.md](PLAN-docs-track-react.md)).
+- **Details**: Edited `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/specs/{DESIGN,PLAN,PHASES,CONVENTION,STACK_COMPARISON}.md`, `docs/history/DECISIONS.md` (D16 superseded), `docs/tracking/{STATUS,TEST_CASES,WORKLOG}.md`. Removed two FigCraft-only lessons from `CLAUDE.md`.
+- **Gaps Still Existing**: `design/` stays in git as an archive; one code comment in `crates/ui/ui/control_window.slint` still says FigCraft. `DESIGN.md` token tables were not compared value by value with `tokens.css`.
+- **Why the Gap**: Operator excluded code changes; deleting `design/` was not asked.
+- **Positives / What Went Well**: `crates/` and `design/` diff hash identical before and after.
+- **Next Steps**: Operator decides whether to remove `design/` from git.
+
+---
+
+## 2026-12-15 10:08 +07:00
+- **Category**: Decision, Cleanup
+- **Feature / Function**: Removed `design/` folder
+- **Problem / Request**: Operator asked to remove the design folder.
+- **Goal**: No FigCraft file, previews, or generator scripts in this repo.
+- **Details**: Deleted `design/` (not staged, not committed) after confirming `diff -rq` against `../presenting-app/design` showed no difference. Dropped live references in `AGENTS.md`, `docs/specs/{DESIGN,PLAN}.md`, `docs/history/DECISIONS.md` (D16).
+- **Gaps Still Existing**: Header comment in `crates/ui/ui/tokens.slint` still names `design/presenting-app.figcraft`. History entries keep old paths.
+- **Why the Gap**: Code changes excluded by the operator; history not rewritten.
+- **Positives / What Went Well**: Identical copy exists in `../presenting-app`; older versions remain in git history.
+- **Next Steps**: Commit when the operator says done.
+
+---
+
+## 2026-12-15 10:10 +07:00
+- **Category**: Fix, Docs
+- **Feature / Function**: `tokens.slint` header comment
+- **Problem / Request**: Operator asked to fix the comment naming the deleted FigCraft file.
+- **Goal**: Header names the real token source.
+- **Details**: Line 1 of `crates/ui/ui/tokens.slint` now points to `../presenting-app/src/renderer/tokens.css`. Comment only.
+- **Gaps Still Existing**: Token values not compared with `tokens.css`; `control_window.slint` still has a "FigCraft ContextMenu" comment.
+- **Why the Gap**: Only the `tokens.slint` comment was requested.
+- **Positives / What Went Well**: Build passes.
+- **Next Steps**: Commit when the operator says done.
+
+---
+
+## 2026-12-15 10:11 +07:00
+- **Category**: Fix, Docs, UI
+- **Feature / Function**: Remaining mentions of the deleted `design/` folder
+- **Problem / Request**: Operator asked to find and fix everything still mentioning the deleted folder.
+- **Goal**: No live code or doc points at FigCraft design assets.
+- **Details**: Edited comments in `mock_data.rs`, `control_window.slint`, `overlays.slint`; 4 demo strings in `ui_gallery.slint`; `PRODUCT.md`, `STACK_COMPARISON.md`, `CLAUDE.md`. Added a note atop `STATUS.md`, `WORKLOG.md` and two plan files.
+- **Gaps Still Existing**: History entries keep old paths; `figcraft-cli` and product-name examples remain (they name the external tool, not the folder).
+- **Why the Gap**: Logs are records of what happened.
+- **Positives / What Went Well**: Strings changed only where no test asserts them.
+- **Next Steps**: Commit when the operator says done.

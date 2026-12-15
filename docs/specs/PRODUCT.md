@@ -30,7 +30,7 @@ An open-source, cross-platform (**Windows, macOS, Linux**), offline-first, nativ
 
 - **"Wrapped website" desktop apps** — **zero** browser `Copy / Paste / Inspect` right-click menus, **zero** accidental blue text highlighting across toolbar buttons, **zero** `F5` / `Ctrl+R` page reloads (and a presenter clicker's `F5` can never start the countdown), and **zero** clipped dropdowns inside scroll panes. Every surface behaves like a true native desktop studio instrument.
 - **Cluttered feature-maze** — ProPresenter-class power without burying the live service operator in cryptic modes or sluggish cold starts. Advanced depth is one right-click or mode tab away, never blocking the main present loop.
-- **Toy / amateur churchware** — no cheap rainbow gradients, no emoji icons, no mismatched OS grey popups floating over a dark canvas. One icon family (Tabler SVG), one FigCraft token system, consistent 4/8px rhythm everywhere.
+- **Toy / amateur churchware** — no cheap rainbow gradients, no emoji icons, no mismatched OS grey popups floating over a dark canvas. One icon family (Tabler SVG), one token system, consistent 4/8px rhythm everywhere.
 - **Generic SaaS web dashboard** — no oversized marketing cards, whitespace-heavy light-mode web layouts, or decorative animations. Motion is functional (per-layer output crossfades, crisp menu transitions) and honors reduced-motion preferences.
 
 ## Design Principles

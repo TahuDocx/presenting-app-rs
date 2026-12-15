@@ -5,25 +5,28 @@ The **visual & interaction design** specification for **`presenting-app-rs`**.
 - [CONVENTION.md](CONVENTION.md) — coding standards ("how to write code")
 - [DEPENDENCIES.md](DEPENDENCIES.md) — crate & module rank DAG ("what imports what")
 - [STACK_COMPARISON.md](STACK_COMPARISON.md) — UI toolkit decision gate (`crates/ui` is TBD until Pre-`M0` sign-off)
-- **DESIGN.md (this file)** — visual language, **FigCraft** source-of-truth workflow, workspace anatomy, desktop context-menu spec, design tokens, and the 22-primitive UI library (`crates/ui/src/primitives/`).
+- **DESIGN.md (this file)** — visual language, `presenting-app` source-of-truth workflow, workspace anatomy, desktop context-menu spec, design tokens, and the 22-primitive UI library (`crates/ui/src/primitives/`).
 
 ---
 
-## 1. Authoritative Design Tooling: FigCraft (Not Cloud Figma)
+## 1. Source of Truth: the `presenting-app` React App
 
-We do **not** use cloud Figma. Our design system and all screen layouts live **100% offline in git** inside **[`design/presenting-app.figcraft`](../../design/presenting-app.figcraft)**, authored and inspected with **FigCraft** (`figcraft-cli` on `PATH`, or `.tools/figcraft-cli.exe`, gitignored). That `.figcraft` file is the single source of truth: tasks "Verify & sync" from it, never re-create it.
+The implemented Electron app **[`../presenting-app`](../../../presenting-app)** is the single reference for UI, layout, behaviour, and tokens. `presenting-app-rs` ports what it ships.
 
-### FigCraft Workflow Rules
-1. **Single Source of Truth**: Variables/tokens in `design/presenting-app.figcraft`, this document (`DESIGN.md`), and the generated Rust/UI theme module (`crates/ui/src/tokens.rs` or toolkit token file once `crates/ui` is selected) must stay 1:1 synchronized (`group/name` in FigCraft). Never hardcode raw hex or pixel magic numbers in feature panels.
-2. **Design Before Building UI**: Before implementing a new screen, modal, or workspace panel, inspect or update its frame in `design/presenting-app.figcraft` using FigCraft's MCP server (`figcraft-cli mcp` / `figcraft-cli mcp --attach <port>`) or CLI (`figcraft-cli info`, `design_context`, `screenshot` / `figcraft-cli render`). Export preview frames by **node ID** when layer names repeat across pages.
-3. **Component & Token Discipline**:
-   - Repeated UI controls are FigCraft **Component Sets** (`Property=Value` variants, Auto-Layout everywhere — never manual `x/y` inside components; use `hug` / `fill` / `fixed` sizing and `instanceSwap` properties for icons).
-   - Once the Pre-`M0` UI crate is chosen, maintain a small deterministic script syncing FigCraft variables (`152` tokens) directly into `crates/ui` theme constants (for Dark, Light, and theme-independent `display/*` palettes).
-4. **Pages inside `design/presenting-app.figcraft`**:
-   - `01 Tokens & Typography` — color ramps, semantic Dark/Light variable swatches, spacing/radius/shadow scales, bundled font specimens.
-   - `02 Primitives` — all 22 `crates/ui/src/primitives/` component sets in every variant & state (including `ContextMenu` & `Menubar`).
-   - `03 Workspace Panels` — `TitleBar`, `LibraryPanel` (superseded by v2 `Songs`/`Presentations` tabs; reference only), `ServicePanel`, `SlidesGrid`, `QuickSlideBar`, `PreviewPanel`, `BottomBin`, `Inspector` tabs, empty/loading/error states.
-   - `04 Screens` — full-window frames: Control (`Show` mode Dark/Light/List/Timers, `Rich Slide Editor` mode, `Stage` layout mode; `Edit` template mode added in `M9`), Audience `Output`, `Stage`, `Confidence`, `Settings` modal, and `Wireless Remote` mobile frames (`Wireless Phone Remote` with a `+ Add` button on its Service Plan header; `Add Song` and `Add Bible Verse` sheets — note `M19` layout follows the implemented `M18` remote, not these frames), plus Workspace Layout v2 frames (the `M1` target) `#4441` (Media Full-Width), `#4887` (Songs Tab), `#5333` (Presentations Tab).
+| What you need | Where in `../presenting-app` |
+|---|---|
+| Color, spacing, radius, motion tokens | `src/renderer/tokens.css` |
+| Fonts | `src/renderer/fonts.css` |
+| 22 UI primitives | `src/renderer/views/ui/` |
+| Studio shell, panels, modals, Edit and Stage modes | `src/renderer/views/control/` |
+| Slide rendering and default templates | `src/renderer/render/`, `src/shared/` |
+| Output, Stage, Confidence windows | `src/renderer/views/{output,stage,confidence}/` |
+| Phone remote | `src/remote/` |
+
+### Reference Workflow Rules
+1. **React wins**: If this document and the React source disagree, the React source is right; fix this document. Deliberate rs departures are recorded in [DECISIONS.md](../history/DECISIONS.md).
+2. **Read before building UI**: Before implementing a screen, modal, or panel, read its TSX and CSS. Do not copy details from screenshots or design mock-ups that the source does not contain.
+3. **Token discipline**: `tokens.css`, this document, and `crates/ui/ui/tokens.slint` stay 1:1. Never hardcode raw hex or pixel magic numbers in feature panels.
 
 ---
 
@@ -55,10 +58,10 @@ We do **not** use cloud Figma. Our design system and all screen layouts live **1
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Layout v2 (FigCraft `04 Screens` `#4441`, `#4887`, `#5333`; `presenting-app` `M9.1`, built directly in rs `M1`).
+Layout v2 (`presenting-app` `src/renderer/views/control/WorkspaceLayout.tsx`, its `M9.1`; built directly in rs `M1`).
 
 - **Panel Modularity Rule (Prepares `M38.2` Dockable Panels)**: Every leaf panel (`Service`, `Slides`, `Preview`, `Inspector`, `Songs`, `Presentations`, `Media`, `Bible`, `Audio`, `Templates`, `Timers`) must be built as a self-contained panel registered in `PanelRegistry` (`BottomBin` only composes its tabs) using container-relative layout (no hardcoded window-edge coordinates). In MVP (`M1`), `WorkspaceLayout` mounts them in the v2 split above: full-height top-left `Service Plan`, center Slides, right Preview + Inspector, and a 100% edge-to-edge collapsible `BottomBin` (`Songs · Presentations · Media · Bible · Audio · Templates · Timers`); there is no separate Library panel. In `M38.2`, a full OBS/Adobe/VS Code dock-tree & floating-window host renders the exact same panels.
-- **Inspect full screens, not just panels**: before coding a workspace panel, inspect the full-window `04 Screens` frame alongside the isolated `03 Workspace Panels` frame (from `presenting-app` Lessons 2026-12-11: exporting only the panel frame placed `BottomBin` in the wrong column). Scrollable list rows inside vertical containers must keep a fixed minimum height and never shrink.
+- **Read the whole layout, not just the panel**: before coding a workspace panel, read `WorkspaceLayout.tsx` alongside the panel's own TSX so it lands in the right column. Scrollable list rows inside vertical containers must keep a fixed minimum height and never shrink.
 - **Section-Grouped Lyrics (`Grid` & `List` Modes)**:
   - **Grid mode (`SlidesGrid`)**: Continuous dense slide grid where every card carries a **thin 3–4px top color strip** (`Primitives/section/*`) above a dark neutral card header (`bg/surface`), matching List view restraint so the amber `LIVE` ring stands out; the section text marker (`Verse 1`, `Chorus`, `Bridge`) appears **only on the first slide of each section group** (continuation slides show only the slide number and optional `LIVE` badge).
   - **List mode (`SlidesList`)**: Slides grouped inside color-coded Section Group cards with a single shared header above `# · Lyrics · Status` rows. (Code layer `content` = UI `"Slide"`.)
@@ -73,7 +76,7 @@ Layout v2 (FigCraft `04 Screens` `#4441`, `#4887`, `#5333`; `presenting-app` `M9
 To ensure `presenting-app-rs` **never feels like a website or generic utility**:
 
 1. **Zero Web-Shell Quirks**: Integrated dark titlebar (`titleBarStyle` equivalent / custom chromeless window frame with native traffic lights on macOS), non-selectable UI chrome labels (text selection enabled strictly inside editable inputs), zero ghost image dragging (while explicit drag sources — Media cards, song rows, service items — still start drags), and `F5` / `Ctrl/Cmd+F5` / `Ctrl/Cmd+F` routed directly to app shortcuts.
-2. **Dark FigCraft-Token Context Menus (`crates/ui` `ContextMenu`)**:
+2. **Dark Studio-Token Context Menus (`crates/ui` `ContextMenu`)**:
    - Rendered in a top-most overlay layer (`z/popover: 500`) — **never clipped** by panel scrollbars or splitters.
    - Surface: `bg/elevated` with `1px border/default`, `radius/md` (`6px`), `shadow/lg`, `4px` inner padding.
    - Row anatomy: `16px` left Tabler SVG icon (`icon/sm`) · `13px` Inter Medium label · right-aligned muted shortcut badge (`Ctrl+E`) or submenu chevron (`›`). Hover uses `bg/active`; destructive actions (`Delete…`) use `danger/fg` + `danger/bg` on hover.
@@ -163,7 +166,7 @@ Maps strictly to `Section.type` (auto-recognized from English/Indonesian labels,
 
 ## 6. Shared UI Primitive Library (`crates/ui/src/primitives/`, `M0.2`)
 
-**Component-before-use rule (mandatory)**: Every interactive control in feature views must compose primitives from `crates/ui/src/primitives/` — **no ad-hoc raw toolkit widgets scattered in feature panels**. Each primitive matches `design/presenting-app.figcraft`, has unit/widget tests in `crates/ui`, and is showcased in all states on the dev `#ui` / `--ui-gallery` view before `M1` consumes it. *(Exact toolkit implementation is locked at the Pre-`M0` Gate in [STACK_COMPARISON.md](STACK_COMPARISON.md).)*
+**Component-before-use rule (mandatory)**: Every interactive control in feature views must compose primitives from `crates/ui/src/primitives/` — **no ad-hoc raw toolkit widgets scattered in feature panels**. Each primitive matches its `presenting-app` counterpart in `src/renderer/views/ui/`, has unit/widget tests in `crates/ui`, and is showcased in all states on the dev `#ui` / `--ui-gallery` view before `M1` consumes it. *(Exact toolkit implementation is locked at the Pre-`M0` Gate in [STACK_COMPARISON.md](STACK_COMPARISON.md).)*
 
 1. `Button` — Primary / Secondary / Ghost / Danger × `sm`/`md`/`lg`, `loading` Spinner, keyboard.
 2. `IconButton` — Ghost / Primary × `sm`(28px hit / 16px icon) / `md`(34px hit / 20px icon), optional inline label pill, mandatory `label` (accessibility label + tooltip integration).

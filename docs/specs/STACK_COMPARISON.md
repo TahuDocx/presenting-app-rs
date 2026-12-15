@@ -34,7 +34,7 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
 2. **No Radix UI / CSS Grid**: Building all 22 primitives (`M0.2`), portaled dark `<ContextMenu>` with submenus on every row and text input, and drag-resizable studio splitters (`M1`) requires explicit widget work.
 3. **`M37` Web/URL Backgrounds**: Pure native GUIs cannot embed live web pages without adding an embedded WebView (`wry` / CEF) or cutting/deferring `M37` URL layers.
 4. **LAN Wireless Remote (`M18`–`M19`)**: Phones connect over a browser; `crates/remote-server` (`axum` + WebSocket) still serves a minimal static HTML/JS/CSS SPA (`remote-web/`).
-5. **FigCraft Token Sync**: `design/presenting-app.figcraft` defines 152 design variables. Instead of `tokens.css`, a small codegen script (`figcraft-cli` JSON/CSS inspect → Rust `theme.rs` / `.slint` tokens) is needed to keep the 1:1 token contract intact.
+5. **Token Sync**: `../presenting-app/src/renderer/tokens.css` defines the design tokens. A small codegen script (`tokens.css` → Rust `theme.rs` / `.slint` tokens) is needed to keep the 1:1 token contract intact.
 
 ---
 
@@ -45,7 +45,7 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
 | **Slint** (`wgpu` + Skia) | Native multi-window via runtime | `Image::try_from(wgpu::Texture)` + `set_rendering_notifier` (`unstable-wgpu-*` feature pinned) | **Best** — Skia shaping, custom `.ttf`/`.otf`, crisp stroke/shadow | Clean `.slint` widgets + live preview; custom dock tree needed for `M38.2` | Mature on all 3 | **GPL-3.0** / Commercial (exact match) | **Best overall** for studio polish + Skia stage |
 | **Iced** (`wgpu`) | First-class (`window::spawn`), Elm messages map 1:1 to `OutputState` | Native `wgpu` (`iced::widget::shader`) — cleanest custom stage, keystone, and shader pipeline | Good (`cosmic-text`), stage text stroke/shadow needs custom GPU pass | High boilerplate for 22 primitives + nested context menus; `pane_grid` splits only (no floating dock) | Solid on all 3 (COSMIC DE stack) | MIT | **Best 100% pure Rust**; slower UI iteration, `0.x` API churn |
 | **GPUI + `gpui-component`** | Built for heavy multi-window desktop apps (Zed) | **Hardest** — no `wgpu` (Zed internal Metal/Vulkan/DirectX); video texture upload & `M31` keystone painful | Great (CoreText / DirectWrite / FreeType) | **Best** — 60+ studio widgets, dark context menus, built-in dock/tiles (`M38.2` near-free) | Mac/Linux solid; Windows standalone rougher | Apache-2.0 / GPL | **Best studio UI**, high risk on video/keystone stage & Windows |
-| **egui** (`eframe` + `wgpu`) | Multi-viewport supported; Wayland positioning & macOS Spaces fullscreen quirks; immediate-mode CPU cost | Easy `wgpu` paint callback | **Weakest** — no HarfBuzz/complex scripts; weak typography polish vs FigCraft | Fast prototype; `egui_dock` gives `M38.2` free | Win best; Wayland/Mac caveats | MIT / Apache-2.0 | **Skip** — reads like a dev tool, not ProPresenter |
+| **egui** (`eframe` + `wgpu`) | Multi-viewport supported; Wayland positioning & macOS Spaces fullscreen quirks; immediate-mode CPU cost | Easy `wgpu` paint callback | **Weakest** — no HarfBuzz/complex scripts; weak typography polish vs the React app | Fast prototype; `egui_dock` gives `M38.2` free | Win best; Wayland/Mac caveats | MIT / Apache-2.0 | **Skip** — reads like a dev tool, not ProPresenter |
 | **Qt 6 + `cxx-qt`** (hybrid reference) | Gold standard (OBS Studio uses Qt) | Qt Multimedia / RHI / FFmpeg built-in | Battle-tested | Native menus, shortcuts, and mature docking libraries | Gold standard on all 3 | LGPL / GPL | Strongest AV stack, **not pure Rust** (C++/Qt build & FFI weight) |
 | **Tauri 2** (baseline ref) | OS WebViews | WebView codec divergence | WebView CSS | Reuse React/Radix directly | WebView2 / WebKit / GTK drift | MIT / Apache-2.0 | **Rejected** in `PLAN.md` (not native UI) |
 
@@ -60,7 +60,7 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
 
 ### A. Slint (`wgpu` + Skia)
 - **How it maps to `presenting-app-rs`**:
-  - `M0.2` (22 primitives): `.slint` declarative components match FigCraft's component/variant/token structure cleanly; token sync can generate a `tokens.slint` file directly.
+  - `M0.2` (22 primitives): `.slint` declarative components match the React component/variant/token structure cleanly; token sync can generate a `tokens.slint` file directly.
   - `M1` / `M38.2` (Studio shell & docking): Clean split containers for MVP ProPresenter layout; `M38.2` requires implementing a Rust-backed split-tree state driving `.slint` repeater/window definitions.
   - `M5` / `M7` / `M12` / `M31` (Video + Multi-window + Keystone): Requires `BackendSelector::new().require_wgpu_*()` (`unstable-wgpu-*` feature, so pin exact Slint + `wgpu` patch versions in `Cargo.lock`). Decoded video frames stay on GPU as `wgpu::Texture` wrapped via `slint::Image::try_from`, or drawn directly in `set_rendering_notifier` for keystone/warping shaders.
 - **Absolute +**:
@@ -68,7 +68,7 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
   - Dual `GPL-3.0` / commercial license matches `presenting-app-rs` (`GPL-3.0`) with zero licensing friction.
   - Mature Windows, macOS, and Linux multi-window runtime plus built-in AccessKit accessibility support.
   - Direct `wgpu::Texture` interop (`Image::try_from`, `set_rendering_notifier`) keeps `Preview == Output` on the GPU.
-  - Live `.slint` preview tooling and straightforward FigCraft-to-`tokens.slint` variable generation.
+  - Live `.slint` preview tooling and straightforward `tokens.css`-to-`tokens.slint` variable generation.
 - **Absolute -**:
   - Not 100% pure Rust — introduces the `.slint` declarative DSL alongside Rust state/logic.
   - `wgpu` integration sits behind `unstable-wgpu-*` feature flags, pinning you to Slint's exact `wgpu` version.
@@ -112,7 +112,7 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
   - `egui_dock` / `egui_tiles` provide `M38.2` docking, splits, and tab groups out of the box.
   - Straightforward `wgpu` paint callbacks for embedding custom 1920×1080 stage/shader passes; permissive MIT / Apache-2.0 license.
 - **Absolute -**:
-  - Immediate-mode UI looks like a developer debug tool and fights FigCraft pixel-for-pixel studio polish.
+  - Immediate-mode UI looks like a developer debug tool and fights pixel-for-pixel parity with the React studio polish.
   - Lacks HarfBuzz/complex script shaping and broadcast-grade typography natively; weak screen-reader/accessibility support.
   - Multi-viewport hits Wayland positioning limits, macOS Spaces fullscreen conflicts, and N× CPU cost unless viewports are carefully deferred with thread-safe state sync.
 

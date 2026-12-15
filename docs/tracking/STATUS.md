@@ -1,9 +1,11 @@
 # STATUS.md
 
+> Entries dated 2026-12-15 or earlier may name `design/` or FigCraft. That folder was removed on 2026-12-15; the UI reference is now `../presenting-app`.
+
 Milestone progress log for **`presenting-app-rs`**. Append a done-summary per landed milestone and keep the `Next` pointer current.
 - Stack selection gate: [STACK_COMPARISON.md](../specs/STACK_COMPARISON.md)
 - Authoritative spec: [PLAN.md](../specs/PLAN.md)
-- Design system (FigCraft): [DESIGN.md](../specs/DESIGN.md)
+- Design reference: implemented [`../presenting-app`](../../../presenting-app) React app, see [DESIGN.md §1](../specs/DESIGN.md#1-source-of-truth-the-presenting-app-react-app)
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 
 ## Next: M0 manual checks (`M0-1`..`M0-4`) → M0.1 stage renderer

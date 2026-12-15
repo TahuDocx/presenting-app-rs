@@ -60,16 +60,16 @@ Last run: 2026-12-15 — `cargo test --workspace`: **79 passed, 0 failed** (core
 ### M0.1 — Present-Loop Primitives & State Broadcast Hub `[manual]`
 - [ ] **M0.1-1** Dev harness updates inline `OutputStage` cleanly with independent background/content fades, `Clear Background`, `Clear Slide`, `backgroundPriority` toggle, and `emptyBackground` (`black` / `logo` / `custom`) fallback cycling.
 
-### M0.2 — FigCraft Tokens, Offline Fonts & 22 UI Primitives `[manual]`
+### M0.2 — Design Tokens, Offline Fonts & 22 UI Primitives `[manual]`
 - [ ] **M0.2-1** Opening the dev `--ui-gallery` view renders all 22 primitives and the 7 bundled offline font specimens cleanly with no missing glyphs.
 - [ ] **M0.2-2** Toggling Dark / Light mode in `--ui-gallery` updates UI surfaces while preserving clear contrast and visible 2px focus rings on keyboard navigation (`Tab`).
-- [ ] **M0.2-3** Right-clicking `TextInput`, `Textarea`, and the sample Slide `Card` in `--ui-gallery` opens dark FigCraft-styled `ContextMenu` overlays.
+- [ ] **M0.2-3** Right-clicking `TextInput`, `Textarea`, and the sample Slide `Card` in `--ui-gallery` opens dark studio-styled `ContextMenu` overlays.
 
 ---
 
 ## ⬜ Not Built Yet
 
-- **Phase 0 (MVP)**: `M0.1` remainder (`crates/stage` `wgpu` renderer + broadcast hub + dev harness; pure types/diff done), `M0.2` (FigCraft tokens + offline `.ttf`/`.otf` fonts + Tabler SVGs + 22 UI primitives).
+- **Phase 0 (MVP)**: `M0.1` remainder (`crates/stage` `wgpu` renderer + broadcast hub + dev harness; pure types/diff done), `M0.2` (design tokens + offline `.ttf`/`.otf` fonts + Tabler SVGs + 22 UI primitives).
 - **Phase 1 (MVP)**: `M1` (ProPresenter-style studio shell + integrated titlebar/menubar + collapsible bottom bin), `M2` (`SlidesGrid` + `PreviewPanel` + context menus), `M3` (Songs + `core::lyrics` parser), `M3.1` (New song + Song Properties), `M4` (Pre-built SQLite FTS5 Bibles), `M5` (Media + native decode + optional FFmpeg transcode + Service Playlists), `M6` (Show states + shortcuts), `M6.1` (Tags/smart filters + `notify` folder watcher).
 - **Phase 2 (MVP)**: `M7` (Output window), `M8` (Stage window), `M8.1` (Confidence window), `M9` (Template Edit mode + auto-shrink), `M23` (Rich Slide Editor), `M23.2` (Generic Presentations + Quick Text Slide), `M10` (Stage editor + countdown), `M11` (Quick-edit + arrangements + Settings modal + `library.lock`), `M33` (Undo/Redo + Autosave + Backup/Restore + Crash Recovery).
 - **Phase 3 (MVP)**: `M12` (Multi-screen output), `M13` (Countdown overlay), `M14` (Running-message ticker), `M15` (SQLite FTS5 Search), `M18–M19` (LAN Wireless Phone Remote), `M42` (Windows + macOS + Linux packaging & verification).

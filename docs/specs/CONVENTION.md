@@ -116,7 +116,7 @@ pub type AppResult<T> = Result<T, AppError>;
 ## 4. Desktop Ergonomics Rules (Code-Level Enforcement)
 
 1. **No Ad-Hoc Raw Widgets in Feature Views**: Feature panels under `crates/ui/src/panels/**` must compose primitives from `crates/ui/src/primitives/*` (`Button`, `IconButton`, `TextInput`, `Select`, `ContextMenu`, `Modal`, …) — never scatter raw toolkit buttons or text boxes directly in feature panels.
-2. **Dark Context Menus Everywhere**: Every interactive item row/card and every text input (`TextInput`, `Textarea`) must bind a FigCraft-styled dark `ContextMenu` (`Undo · Redo · Cut · Copy · Paste · Paste as Plain Text · Select All` on inputs).
+2. **Dark Context Menus Everywhere**: Every interactive item row/card and every text input (`TextInput`, `Textarea`) must bind a studio-styled dark `ContextMenu` (`Undo · Redo · Cut · Copy · Paste · Paste as Plain Text · Select All` on inputs).
 3. **Clean SVG Icon Assets**: Load bundled Tabler SVG icons from `resources/icons/tabler/` cleanly (16/20/24px optical sizes), with zero runtime network icon fetches.
 4. **Panel Isolation**: Workspace panels read state handles cleanly and register in `PanelRegistry`; never hardcode whole-window dimensions inside a panel so panels work both docked (`M1`) and torn off into floating OS windows (`M38.2`).
 
