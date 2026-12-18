@@ -11,7 +11,7 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-15 — `cargo test --workspace`: **79 passed, 0 failed** (core 24 · infra 26 · ui 10 + 8 · app 8 + E2E 3 test fns = 5 mirrored `m0-lockdown` checks); `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean; E2E re-run 3× green, no orphan processes.
+Last run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (core 24 · infra 26 · ui 10 + 8 + 4 · app 8 + E2E 3 test fns = 5 mirrored `m0-lockdown` checks); `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean (0 Rust + 0 Slint warnings); real `1440×900` Skia screenshots verified for Show Mode & `--ui-gallery`.
 
 ---
 
@@ -40,8 +40,10 @@ Last run: 2026-12-15 — `cargo test --workspace`: **79 passed, 0 failed** (core
 |---|---|---|---|
 | A1 | `presenting-core` unit (24) | [crates/core/src](../../crates/core/src) | `migrate_json` (8: current, step upgrades, too-new, corrupt cases); `output_diff` (9: ports of `output-diff.test.ts` + D21 clear-bg / shared-src, D22 media priority, D23 empty fallback); `types` (4: camelCase round-trip, `background: null`, D21 start `None`); `settings` (3: camelCase defaults) |
 | A2 | `presenting-infra` integration (26) | [crates/infra/tests](../../crates/infra/tests) | `config` 6, `json` 6 (atomic write, self-write map), `logging` 4 (`Application started`, rotation), `paths` 5 (two-phase `DataPaths`), `sqlite_smoke` 5 (FTS5 `kasih` finds `Kásih`) |
+| A3 | `presenting-core` `slug::tests` (5) | [crates/core/src/slug.rs](../../crates/core/src/slug.rs) | M3 pure part (wire card 001, ported by Qwen): `slugify_ascii` punctuation, accent folding, blank → `untitled-song`; `allocate_unique_slug` `-3` suffix and free slug (vectors from React `lyrics.test.ts`; 25-input differential vs React `slugifyAscii`: 0 diffs, 2026-12-18) |
 | B1 | `presenting-ui` shortcuts unit (10) | [crates/ui/src/shortcuts.rs](../../crates/ui/src/shortcuts.rs) | `F5`, `Ctrl/Cmd+F5`, `Ctrl/Cmd+Shift+F5`, `Ctrl/Cmd+F` dispatch; `Ctrl/Cmd+R/Shift+R/P/zoom` blocked; macOS labels |
-| B2 | `presenting-ui` headless window (8) | [crates/ui/tests/control_window.rs](../../crates/ui/tests/control_window.rs) | Real Slint key/pointer events: `F5`/`Ctrl+F`/`Ctrl+F5` labels, `Ctrl+R`/`Ctrl+Shift+R` no-op, right-click opens dark menu, outside click closes it; `shortcut_label_fills_the_body_so_it_is_never_clipped` (regression for M0-4 sliver) |
+| B2 | `presenting-ui` headless window (8) | [crates/ui/tests/control_window.rs](../../crates/ui/tests/control_window.rs) | Real Slint key/pointer events: `F5`/`Ctrl+F`/`Ctrl+F5` labels, `Ctrl+R`/`Ctrl+Shift+R` no-op, right-click opens dark menu, outside click closes it; Studio Shell mock models, Dark/Light flip, slide selection + Next/Next Group preview sync, gallery & BottomBin toggles |
+| B3 | `presenting-ui` resize unit (4) | [crates/ui/tests/resize.rs](../../crates/ui/tests/resize.rs) | `clamp_f32` NaN/inverted bounds, left/right column width clamping preserving 320px center floor, bottom bin height clamping preserving 220px top workspace |
 | C1 | `presenting-app` unit (8) | [crates/app/src](../../crates/app/src) | single-instance lock acquire/fail, port file round-trip, E2E env gate, status file write |
 | E1 | `launches_and_writes_startup_log` | [crates/app/tests/e2e_m0_lockdown.rs](../../crates/app/tests/e2e_m0_lockdown.rs) | Spawns real binary with `PRESENTING_APP_USER_DATA`; status `appDataDir` = tempdir; log contains `Application started` (mirrors `m0-lockdown.spec.ts:71`) |
 | E2 | `second_instance_exits_quickly_while_first_stays_open` | same | Second launch exits `0` < 5 s, first still running, `focusRequests ≥ 1`, session token unchanged (`:97`) |

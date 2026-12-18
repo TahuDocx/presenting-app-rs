@@ -107,6 +107,67 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Both bugs reproduced by script before fixing; one change each.
 - **Next Steps**: Operator re-checks `M0-3`, `M0-4`.
 
+
+---
+
+## 2026-12-15 09:20 +07:00
+- **Category**: Feature, UI/UX, Assets, Test
+- **Feature / Function**: Staged UI-First Frontend Port — FigCraft Sync, Offline Fonts/Icons, `M0.2` 22 Slint Primitives + Gallery, and Layout v2 Show-Mode Studio Shell ([PLAN-ui-frontend.md](PLAN-ui-frontend.md))
+- **Problem / Request**: User asked to port the UI/UX and design from `../presenting-app` into `presenting-app-rs` without wiring backend logic, and approved the staged UI-first scope (`.figcraft` sync + `M0.2` tokens/TTF fonts/22 primitives + Show-Mode Studio Shell with mock data).
+- **Goal**: Deliver a pixel-faithful Slint 1.19.1 frontend matching `../presenting-app` Layout v2 in Dark/Light modes, keeping all M0 lockdown tests green and zero backend/service logic coupled.
+- **Details**:
+  - Synced newer `design/presenting-app.figcraft` (`331,975` bytes, 2026-12-14 Layout v2 + PresentationsTab) from `../presenting-app`.
+  - Converted 25 offline `@fontsource` `.woff` fonts into `.ttf` in `resources/fonts/{inter,noto-sans,lora,playfair-display,montserrat,bebas-neue,jetbrains-mono}/` via `fontTools`, and copied 41 Tabler outline SVG icons into `resources/icons/tabler/`.
+  - Added pure Rank 0 splitter clamping in `crates/ui/src/resize.rs` (TDD red→green, 4 tests in `crates/ui/tests/resize.rs`).
+  - Built `crates/ui/ui/tokens.slint` (Dark/Light semantic palette, theme-independent `display/*`, 8 `section-*` colors, scales, bundled Inter & JetBrains Mono).
+  - Built all 22 `M0.2` shared primitives in `crates/ui/ui/primitives/{atoms,inputs,navigation,overlays,mod}.slint` plus interactive `ui_gallery.slint` (`--ui-gallery` CLI arg in `crates/app/src/main.rs` + `View ▸ UI Primitives Gallery`).
+  - Built Layout v2 Show-Mode panels in `crates/ui/ui/panels/{title_bar,service_panel,slides_panel,preview_panel,inspector_panel,bottom_bin,bin_songs,bin_presentations,bin_media,bin_bible,bin_audio,bin_templates,bin_timers}.slint`, shared view-model structs in `crates/ui/ui/models.slint`, composed `crates/ui/ui/control_window.slint`, and populated static UI-only fixtures in `crates/ui/src/mock_data.rs` + `crates/ui/src/control.rs`.
+  - Wired frameless titlebar drag (`winit_window.drag_window()`) in `crates/app/src/lib.rs`, resolving the M0 TODO.
+  - Real `1440×900` Skia screenshots (`PrintWindow`) caught 6 visual layout bugs (right column clipped by `SlidesPanel` header, centered `UiTabs` pill too narrow, `PreviewPanel` height stretch, `● OUTPUT` badge stretch, `SongsTab` column drift, divider background) — fixed all 6, recorded Slint layout lesson in `CLAUDE.md`, and re-verified clean `studio_dark_v3.png` & `ui_gallery_v2.png`.
+  - Verified `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` (0 Rust + 0 Slint warnings), and `cargo test --workspace` (**83 passed, 0 failed**).
+- **Gaps Still Existing**: Pure frontend only — zero backend/service/disk/SQLite/audio/`wgpu` logic wired; `EditMode`/`SlideEditor`/`StageMode` canvases, 11 modals/popovers, and secondary `Output`/`Stage`/`Confidence` windows deferred per user scope; `[manual]` checks `M0.2-1`..`M0.2-3` remain unchecked for operator verification.
+- **Why the Gap**: User explicitly chose the staged UI-first frontend scope with no logic wired.
+- **Positives / What Went Well**: Slint 1.19.1 Skia renderer + bundled Inter/JetBrains Mono TTFs + Tabler SVGs achieved high visual parity with `../presenting-app`; taking real Skia screenshots immediately caught Slint layout quirks that headless tests could not see.
+- **Next Steps**: Operator runs `cargo run -p presenting-app` (Show-Mode Studio Shell) and `cargo run -p presenting-app -- --ui-gallery` (`M0.2-1`..`M0.2-3`) to verify interactively; then decide between Stage 2 UI (`Edit`/`Stage`/modals) or `M0.1` `wgpu` stage renderer.
+
+
+---
+
+## 2026-12-15 09:24 +07:00
+- **Category**: Fix, UI/UX
+- **Feature / Function**: `PreviewPanel` stage parity with React `../presenting-app`
+- **Problem / Request**: Operator pointed out `CCLI #22025 · Public Domain` and `Welcome to Grace Community Church · Nursery 104 open` bar at the bottom of Live Preview do not exist in the React version.
+- **Goal**: Match `../presenting-app`'s actual `DEFAULT_TEMPLATE` and `OutputView` default stage rendering.
+- **Details**:
+  - Verified `../presenting-app/src/shared/types.ts` (`DEFAULT_TEMPLATE` only renders `el-content`, `createInitialOutputState` has no `message` ticker and empty `timers`).
+  - Removed hardcoded copyright footer and ticker bar from `crates/ui/ui/panels/preview_panel.slint`, and defaulted `layer-message` and `layer-overlay` to `false` in `crates/ui/ui/panels/preview_panel.slint` and `crates/ui/ui/control_window.slint`.
+  - Recorded lesson in `CLAUDE.md`.
+- **Gaps Still Existing**: Pure frontend preview only (`M0.1` `wgpu` stage compositor deferred).
+- **Why the Gap**: UI-first frontend scope.
+- **Positives / What Went Well**: Verified directly against React source before editing; clean 2-file fix.
+- **Next Steps**: Re-verify Skia screenshot + full Rust checks.
+
+
+---
+
+## 2026-12-15 09:58 +07:00
+- **Category**: Feature, UI/UX, Refactor
+- **Feature / Function**: Full 1-to-1 Electron App UI Parity Across Every Tab & View (Show + Edit + Stage)
+- **Problem / Request**: Operator requested matching the actual implemented Electron app (`../presenting-app`) 1-to-1 across every tab and every view (not FigCraft assumptions), while keeping the colored `TIME`/`SONG`/`BIBLE`/`DECK`/`NOTE` pill labels in `ServicePanel`.
+- **Goal**: Bring every Show-mode panel, all 7 BottomBin tabs, and both `Edit` (`Slide` + `Template`) and `Stage` modes to 1-to-1 visual/structural parity with `../presenting-app/src/renderer/views/control/`.
+- **Details**:
+  - Audited implemented JSX in `ControlRoot.tsx`, `ServicePanel.tsx`, `SlidesPanel.tsx`, `SlidesGrid.tsx`, `PreviewPanel.tsx`, `InspectorPanel.tsx`, `ArrangementEditor.tsx`, `SongsTab.tsx`, `PresentationsTab.tsx`, `MediaTab.tsx`, `BibleTab.tsx`, `TemplatesTab.tsx`, `TimersTab.tsx`, `EditMode.tsx`, `SlideEditor.tsx`, `ElementProps.tsx`, and `StageMode.tsx`.
+  - Updated `crates/ui/ui/panels/service_panel.slint`: playlist selector + `+`/`Edit`/`Trash` icon buttons in header; kept Rust colored `TIME`/`SONG`/`BIBLE`/`DECK`/`NOTE` pills + `Op only` on notes; footer `Saved` + `+ Note` left, `N items` badge right.
+  - Updated `crates/ui/ui/panels/slides_panel.slint` & `crates/ui/src/mock_data.rs`: zero-padded `01`..`12` slide numbers, photo indicator icon on slides with backgrounds, true section-grouped List view (`Key 1`..`Key 6` + `N lines` / `LIVE`), exact footer text.
+  - Updated `crates/ui/ui/panels/preview_panel.slint` & `inspector_panel.slint`: `"Next Group"` button label; full `"Arrangement"` tab with up/down/remove chip rows + `+ Section` append buttons; `Properties` (`Edit Properties…`) in `Metadata`; `Ticker` + `Output Lock` in `Overlays`.
+  - Updated `crates/ui/ui/panels/bottom_bin.slint` & all 7 tabs: exact `BinTabBar` header actions (`Media` `1× Prev · 2× Show` + `+ Import`; none on `Bible`/`Audio`/`Templates`), plain muted tags in `SongsTab`, `+ Collection` & 6-col list table in `PresentationsTab`, `+ Playlist`, card top/footer badges & dismissible `PREVIEW · 1×` pane in `MediaTab`, 2-row toolbar + subbar in `BibleTab`, exact `EmptyState` in `bin_audio.slint`, inner header + default badges in `TemplatesTab`, per-row Play/Pause or `12h`/`24h` + `Out`/`Stg` + full `Adjust Display` in `TimersTab`.
+  - Built full `crates/ui/ui/panels/edit_mode.slint` (`Slide | Template` switcher, layers, 16:9 canvas w/ Title Safe + handles, Slide Filmstrip, `ElementProps`) and `crates/ui/ui/panels/stage_mode.slint` (7-item palette, 16:9 Stage canvas, Countdown Engine bar w/ presets, `Style Inspector` + `Stage Behavior`), wired into `control_window.slint` & `tests/control_window.rs`.
+  - Verified: `cargo fmt --all -- --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean (0 Rust + 0 Slint warnings), `cargo test --workspace` **83 passed, 0 failed**, and real `1440×900` Skia screenshot (`studio_electron_1to1.png`) verified clean.
+- **Gaps Still Existing**: Pure UI only (zero backend logic, disk IO, or `wgpu` rendering); domain modals (`SettingsModal`, `QuickEditModal`, etc.) and secondary OS windows (`Output`, `Stage`, `Confidence`) remain deferred.
+- **Why the Gap**: Operator requested frontend-only UI without wiring logic.
+- **Positives / What Went Well**: Auditing the real Electron TSX caught every FigCraft divergence (including `AudioTab` being an `EmptyState`, `ServicePanel` header/footer layout, `SlidesGrid` section-grouped List mode, and `BibleTab` 2-row toolbar).
+- **Next Steps**: Operator inspects `Show`, `Edit` (`Slide` + `Template`), `Stage`, and all 7 BottomBin tabs in `cargo run -p presenting-app`.
+
 ---
 
 ## 2026-12-15 10:06 +07:00
@@ -158,3 +219,233 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Logs are records of what happened.
 - **Positives / What Went Well**: Strings changed only where no test asserts them.
 - **Next Steps**: Commit when the operator says done.
+
+### 2026-12-15 11:31 +07:00 — Side-by-side marks: plan written, Rust code reverted
+- **Date & Time:** 2026-12-15 11:31 +07:00
+- **Category:** Docs, Decision
+- **Feature / Function:** UI parity marks 1-33
+- **Problem / Request:** Implementation started without approval.
+- **Goal:** Keep the marks and plan; no Rust code change.
+- **Details:** Added `docs/tracking/PLAN-marks.md` and marks 32/33 in `docs/compare/2026-12-15/`.
+  Reverted the half-done `crates/core` timer-name change. The React rename (mark 32) is kept.
+- **Gaps Still Existing:** All Rust marks open.
+- **Why the Gap:** User chose to revert Rust.
+- **Positives / What Went Well:** Core tests pass after the revert (24).
+- **Next Steps:** Wait for the user to approve implementation.
+
+---
+
+## 2026-12-15 12:04 +07:00
+- **Category**: Feature, UI/UX
+- **Feature / Function**: Side-by-side UI parity marks (`PLAN-marks.md` Steps 3–7)
+- **Problem / Request**: User requested implementing `docs/compare/2026-12-15/side-by-side-marked/MARKS.md` on both `presenting-app-rs` and `../presenting-app`, prioritizing UI changes before Rust timer rename, then asked to log progress and continue.
+- **Goal**: Bring React and Rust UIs into visual and structural parity across Marks 1–33.
+- **Details**:
+  - React (`../presenting-app`) Steps 3, 5, 6 completed and verified (`typecheck`, `lint`, `check:deps`, `test:renderer` 46 files / 302 tests passed; `test:main` / `test:e2e` not yet run):
+    - `StageMode.tsx`, `stage-mode.css`, `TimersTab.tsx`, `stage-timers.test.tsx`: removed bottom Countdown bar (Mark 26), added Quick Presets `05:00`, `10:00`, `15:00`, `Target 10:30 AM` (Mark 31).
+    - `studio.css`, `InspectorPanel.tsx`: Service Plan translucent borderless badges (Mark 4), borderless Groups rows (Mark 5), borderless selected collection row (Mark 6), `26px` `bg-surface` search input (Mark 7), flat `32px` Songs table rows (Mark 8), `30px` `border-subtle` Arrangement rows (Mark 11), full-width `Edit Properties…` button (Mark 12).
+    - `edit-mode.css`, `ElementProps.tsx`: Stage item list `40px` rows (Mark 23), compact inline Font + Weight row (Mark 20), always show `Apply to Live Output` in template mode (Mark 21).
+    - `UiGalleryRoot.tsx`: stacked single-column sections below header (Mark 25).
+    - `SlidesPanel.tsx`, `studio.css`: two-row Slides header (Mark 9).
+    - `EditMode.tsx`: `Default For` converted to `Select` dropdown (Mark 15).
+    - `ElementProps.tsx`, `StageMode.tsx`: 6 align buttons switched to Tabler align icons (Mark 17).
+  - Rust (`presenting-app-rs`) Step 4 completed & verified (`cargo test -p presenting-ui` 22 passed); Step 7 edited (build pending):
+    - `crates/ui/ui/primitives/atoms.slint`: added `active-tone` (`solid | accent-subtle | success-subtle | danger-subtle`) to `UiButton` and `UiIconButton`.
+    - `crates/ui/ui/panels/bin_timers.slint`: added Quick Presets (Mark 31), grouped row actions, subtle active tones (Mark 33).
+    - `crates/ui/ui/panels/stage_mode.slint`: removed bottom Countdown bar (Mark 26).
+    - `crates/ui/ui/panels/title_bar.slint`, `service_panel.slint`, `preview_panel.slint`: TitleBar pill/button heights (Mark 1), `secondary` `24x24` Service header icon buttons (Mark 2), `bg-canvas` state-tile rail box + `30px` transport + `accent-subtle` active layer tiles (Mark 3).
+- **Gaps Still Existing**: Rust Step 7 build/test pending; Rust Steps 8–11, deferred Step 2 (Rust timer rename + save), and Step 12 (screenshot re-capture, compare, tracker updates, React `test:main` & `test:e2e`) remain.
+- **Why the Gap**: User paused mid-plan for status report, then instructed to continue.
+- **Positives / What Went Well**: React UI changes all passed typecheck/lint/deps/302 renderer tests on first clean run.
+- **Next Steps**: Verify Step 7 (`cargo test -p presenting-ui`), then execute Steps 8–11, Step 2, and Step 12.
+
+---
+
+## 2026-12-15 12:30 +07:00
+- **Category**: Feature, UI/UX, Test
+- **Feature / Function**: Side-by-side UI parity marks (`PLAN-marks.md` Steps 2, 8–12 completed)
+- **Problem / Request**: Continue remaining `MARKS.md` items (Rust Slides/metadata/overlays/toasts, right-click menus, template editor, stage canvas, timer rename + save) and re-capture side-by-side screenshots.
+- **Goal**: Complete all 33 marks across both `presenting-app-rs` and `../presenting-app` and verify visually and via full test suites.
+- **Details**:
+  - **Step 8 (Marks 9, 10, 12, 13, 24)**: `crates/ui/ui/panels/slides_panel.slint` (two-row Slides header + `176px` min column grid sizing), `inspector_panel.slint` (full-width `Edit Properties…` + bordered `bg-surface` Overlays rows), `overlays.slint` (`UiToastHost` tone backgrounds + Tabler icons `info-circle`, `circle-check`, `alert-triangle`, `alert-circle`).
+  - **Step 9 (Mark 14)**: Added all 14 context menu types from `MARKS.md` in `control_window.slint` (removing `Clear Slide Text` from Slide menu) and wired right-click `TouchArea`s in `bin_presentations.slint`, `bin_media.slint`, `bin_bible.slint`, `bin_templates.slint`, `bin_timers.slint`, `bottom_bin.slint`, `edit_mode.slint`, and `stage_mode.slint`.
+  - **Step 10 (Marks 15, 16, 17, 18, 19, 27, 28, 29, 30)**: `edit_mode.slint` (`Default For` `UiSelect` dropdown, `Safe %` stepper, 8 resize handles, `Live template` banner, `Position & Size` `X/Y/W/H` + `Opacity/Rotation` + 6 `layout-align-*` Tabler icon buttons, Font Weight names, `Line Height` stepper); `stage_mode.slint` (6 `layout-align-*` icon buttons).
+  - **Step 11 (Mark 22)**: `stage_mode.slint` arranged Stage Layout Canvas to match React (`Current Slide` + `Next Slide` top row, `Clock` / `Countdown` / `Elapsed Timer` middle row, `Speaker Cue` bottom bar).
+  - **Step 2 (Mark 32)**: Added `crates/core/src/timer_names.rs` (`normalize_timer_name`, `with_timer_name`, `resolve_timer_label` + 3 unit tests), `LibrarySettings.timer_names` (`timerNames` camelCase in `settings.library.json`), React timer IDs (`timer-countdown`, `timer-countdown-to`, `timer-elapsed`, `timer-clock`) in `mock_data.rs`, inline double-click / right-click rename in `bin_timers.slint`, `set_timer_names` in `control.rs`, and persistence via `infra::config` in `crates/app/src/lib.rs`.
+  - **Step 12**: Re-captured all 21 React Electron screenshots and 21 Rust Skia screenshots into `docs/compare/2026-12-15/recheck/`; fixed `Out`/`Stg` button stretch in `bin_timers.slint` spotted on visual review.
+- **Gaps Still Existing**: React `test:e2e` not run; changes in both repos remain uncommitted until user says "done".
+- **Why the Gap**: Per repo workflow, commits wait for user `"done"` sign-off.
+- **Positives / What Went Well**: Re-capturing side-by-side PNGs immediately caught the `Out`/`Stg` stretch in `bin_timers.slint`; `presenting-core` (27), `presenting-infra` (26), `presenting-ui` (22), `presenting-app` (11), React `test:renderer` (302) and `test:main` (122) all passed.
+- **Next Steps**: User reviews `docs/compare/2026-12-15/recheck/side-by-side/` and says `"done"` to commit.
+
+---
+
+## 2026-12-17 +07:00
+- **Category**: Docs, UI/UX
+- **Feature / Function**: Per-panel React vs Rust compare (`docs/compare/2026-12-17/PLAN-panel-compare.md`)
+- **Problem / Request**: Redo the 2026-12-15 compare per panel instead of full windows, with the existing marks (`MARKS.md` 1-33) drawn in the images.
+- **Goal**: One side-by-side image per (scene, panel), every mark visible.
+- **Details**:
+  - Fresh captures: 21 React (Electron, Playwright) and 21 Rust (Skia snapshot) shots in `docs/compare/2026-12-17/react/` and `rust/`; no app source changed.
+  - `tools/panel_sheet.py` (9 unit tests, red then green) cuts 44 panel images into `panels/` from `tools/panels.json` and draws `tools/marks.json`; index in `panels/INDEX.md`.
+  - React re-captured from branch `style/design-match` (a1f3575, the mark changes; not merged into `main`)
+    after the `main` shots still showed the old look for marks 5, 9, 25, 26, 31. React boxes re-placed;
+    mark 26 drawn grey `done` (countdown bar gone in both apps).
+  - Capture tools copied from the 2026-12-15 temp scratchpad into `tools/` (React shooter now also dumps DOM panel boxes to `react/panels.json`).
+- **Gaps Still Existing**: Each mark is drawn once, in its main scene (show-mode marks on 01 only, not repeated on 02/19). Mark boxes hand-placed.
+- **Why the Gap**: Auto-extracting boxes from the marked PNGs fused neighbouring boxes into one blob.
+- **Positives / What Went Well**: Script check `missing marks: []`; all 44 images viewed.
+- **Next Steps**: User reviews `docs/compare/2026-12-17/panels/`.
+
+---
+
+## 2026-12-17 +07:00 (fonts)
+- **Category**: Bug, UI/UX
+- **Feature / Function**: Bundled font family names (`resources/fonts/*`)
+- **Problem / Request**: Non-active title and Service select text looked different between React and Rust.
+- **Goal**: Same text weight in both apps.
+- **Details**:
+  - Cause: the 500 and 600 files were named "Inter Medium" / "Inter SemiBold" (same for 5 other families), so Slint matched family "Inter" to the 400 and 700 files only: 500 drew as 400, 600 as 700.
+  - Fix: added name IDs 16/17 (family "Inter", style "Medium"/"SemiBold") to the 12 files; glyphs untouched. Originals copied to the session scratchpad first (`resources/` is untracked).
+  - New test `crates/ui/tests/bundled_fonts.rs` (red on the 12 files, then green); `ttf-parser` added as a dev-dependency (already in the tree via Slint).
+  - Text ink Rust/React for identical text went from 0.84-1.10 to 0.98-1.06.
+- **Gaps Still Existing**: Title bar text now 1-3 px wider in Rust (menu items, toggles 1 px narrower each).
+- **Why the Gap**: Spacing was tuned while the wrong weights were drawn.
+- **Positives / What Went Well**: Ink comparison found a defect that size/colour checks missed.
+- **Next Steps**: Re-tune title bar spacing; then round 03.
+
+
+---
+
+## 2026-12-17 +07:00 (re-shoot rounds 01 & 02)
+- **Category**: QA / Parity Verification
+- **Feature / Function**: Rounds 01 (`1-titlebar`) and 02 (`2-service`) `after` screenshots
+- **Problem / Request**: Re-screenshot Round 1 and Round 2 after the bundled font fix and latest React/Rust state.
+- **Goal**: Fresh `after/` shots and regenerated `after.png` / `after-clean.png` for `01-titlebar` and `02-service`.
+- **Details**:
+  - Verified `crates/ui` tests (`cargo test -p presenting-ui`: 24 passed) and React branch `style/design-match`.
+  - Built React (`electron-vite build`) and `shoot_rs` (`cargo build --release`), then captured `01-show-songs-dark` for both apps.
+  - Updated `docs/compare/2026-12-17/rounds/01-titlebar/after/{react,rust}/01-show-songs-dark.png` and `docs/compare/2026-12-17/rounds/02-service/after/{react,rust}/01-show-songs-dark.png`.
+  - Regenerated `after.png` and `after-clean.png` in both `01-titlebar/` and `02-service/` via `round_sheet.py`.
+- **Gaps Still Existing**: Round 01 titlebar menu/pill/toggle spacing needs 1–3 px re-tuning after the font weight fix (per `README.md` Round 01b); Round 02 playlist name mock data still differs ("Sunday Service" vs "Sunday Morning Service").
+- **Why the Gap**: Re-shoot only; code edits for Round 01b and Round 03 are awaiting user direction.
+- **Positives / What Went Well**: Both `01-titlebar` and `02-service` `after` sheets regenerated cleanly; font weights visibly match.
+- **Next Steps**: Await user go on Round 01b re-tune or Round 03 (`03-slides`) L1–L7 directions.
+
+
+---
+
+## 2026-12-17 +07:00 (round 01b: output/stage/confidence widths)
+- **Category**: UI/UX Parity Fix
+- **Feature / Function**: Titlebar right toggles (`Output`, `Stage`, `Confidence`) in `crates/ui/ui/panels/title_bar.slint`
+- **Problem / Request**: After the font-weight fix, Rust `Output` (67 px), `Stage` (61 px), and `Confidence` (95 px) were each 1 px narrower than React (68/62/96 px), shifting `Remote` right by 3 px.
+- **Goal**: Match React exact pixel widths and x-positions for `Remote`, `Output`, `Stage`, `Confidence` (80/68/62/96 px).
+- **Details**:
+  - Added explicit `width: 68px` (`Output`), `width: 62px` (`Stage`), `width: 96px` (`Confidence`) in `crates/ui/ui/panels/title_bar.slint`.
+  - Verified `cargo test -p presenting-ui` (24 passed).
+  - Rebuilt `shoot_rs`, re-shot `01-show-songs-dark`, updated `rounds/01-titlebar/after/rust/01-show-songs-dark.png` (and `02-service/after/rust/`), and regenerated `01-titlebar/after.png` + `after-clean.png`.
+  - Measured pixel spans in both shots: `Remote` `(963, 1043, 80)`, `Output` `(1047, 1115, 68)`, `Stage` `(1119, 1181, 62)`, `Confidence` `(1185, 1281, 96)`, divider `(1287, 1288, 1)` — exact match.
+- **Gaps Still Existing**: Titlebar menu items and Show/Edit/Stage pill spacing from Round 01b still un-tuned (user asked to do Output/Stage/Confidence first).
+- **Why the Gap**: Scoped to Output, Stage, and Confidence buttons first per user instruction.
+- **Positives / What Went Well**: Exact 1:1 pixel match on all 4 right-side buttons and divider.
+- **Next Steps**: Retune remaining Round 01b titlebar items (menu items / pill) if requested, or proceed to Round 03 (`03-slides`).
+
+
+---
+
+## 2026-12-17 +07:00 (round 01b: titlebar toggle text color)
+- **Category**: UI/UX Parity Fix
+- **Feature / Function**: Titlebar toggle text color (`Remote`, `Output`, `Stage`, `Confidence`) in `crates/ui/ui/primitives/atoms.slint` and `crates/ui/ui/panels/title_bar.slint`
+- **Problem / Request**: User noted font weight/appearance on `Output`, `Stage`, `Confidence` still looked different from React.
+- **Goal**: Match React's text ink and color on titlebar toggles.
+- **Details**:
+  - Measured text ink ratio `1.233–1.273` and max RGB `[250, 250, 249]` (`text-primary`) vs React `[216, 213, 207]` (`text-secondary`, from `.studio-screen-toggle.ui-btn` in `studio.css`).
+  - Added `in property <bool> secondary-text: false;` to `UiButton` in `crates/ui/ui/primitives/atoms.slint` (renders `Tokens.text-secondary` when inactive/unhovered, `Tokens.text-primary` on hover).
+  - Enabled `secondary-text: true` on `Remote`, `Output`, `Stage`, `Confidence` in `crates/ui/ui/panels/title_bar.slint`.
+  - Verified `cargo test -p presenting-ui` (24 passed), rebuilt `shoot_rs`, re-shot `01-show-songs-dark`, updated `rounds/01-titlebar/after/rust/01-show-songs-dark.png` (and `02-service/after/rust/`), and regenerated `01-titlebar/after.png` + `after-clean.png`.
+  - Re-measured ink ratio (`rs/re`): `Remote` `0.966`, `Output` `0.989`, `Stage` `0.986`, `Confidence` `0.993`; max RGB `[216, 213, 207]` in both.
+- **Gaps Still Existing**: Titlebar menu items and Show/Edit/Stage pill spacing from Round 01b still un-tuned.
+- **Why the Gap**: Scoped to `Remote`, `Output`, `Stage`, and `Confidence` toggles first.
+- **Positives / What Went Well**: Ink ratio moved from `1.27` to `0.99` and max RGB matches `[216, 213, 207]`.
+- **Next Steps**: Retune remaining Round 01b titlebar items (menu items / pill) if requested, or proceed to Round 03 (`03-slides`).
+
+## 2026-12-18 15:10 +07:00 (Qwen logic-wiring workflow + graphify)
+- **Category**: Tooling / Agent workflow
+- **Feature / Function**: `docs/wire/` card workflow for the local Qwen3.5 9B agent; graphify code graphs of both repos
+- **Problem / Request**: User asked for instructions that let Qwen (small context) wire logic from `../presenting-app` little by little, plus graphify on both repos.
+- **Goal**: Qwen does one small, pre-scoped card per run, with scripts doing every check.
+- **Details**:
+  - `graphify update .` (AST only, no LLM) in both repos: React 1721 nodes / 5737 edges, Rust 571 nodes / 1105 edges. `.graphifyignore` in both; React's `graphify-out/` and `.graphifyignore` kept out of its git via `.git/info/exclude` (React source untouched).
+  - `docs/wire/tools/ctx.py` (find/show/file, <= 60 lines, snake/camel-blind, best match per repo) + `test_ctx.py` (12 tests).
+  - `docs/wire/tools/wire.py` stages start/red/green/check/done/restore (gate, backup, TDD verdicts, rustfmt + clippy, scope check vs `git status`, queue status) + `test_wire.py` (15 tests). Dry run start/red/done/restore on card 001: lib.rs md5 unchanged.
+  - `docs/wire/QWEN-WIRE-RUNBOOK.md`, `CARD-TEMPLATE.md`, `QUEUE.md`, `cards/001-slugify-ascii.md` (on `hold`), `PLAN-qwen-wire.md`; pointer in CLAUDE.md; `.gitignore` += `graphify-out/`, `docs/wire/log/`, `__pycache__/`.
+- **Gaps Still Existing**: Card 001 waits on the user (new `unicode-normalization` dependency, M3 ahead of milestone order). No Qwen run yet.
+- **Why the Gap**: Dependency and milestone order are user decisions.
+- **Positives / What Went Well**: React slug vectors tool-verified (vitest 7/7). Graph rebuild takes ~10 s, so `done` refreshes it every card.
+- **Next Steps**: User approves card 001 or names the milestone to queue; reviewer writes cards; first Qwen run.
+
+## 2026-12-18 15:20 +07:00 (card 001 approved)
+- **Category**: Decision / Dependency
+- **Feature / Function**: `presenting-core` slug helpers (wire card 001)
+- **Problem / Request**: User approved `unicode-normalization` for core and set card 001 to `todo`.
+- **Goal**: Card 001 ready for the first Qwen run.
+- **Details**: `crates/core/Cargo.toml` += `unicode-normalization.workspace = true` (already a workspace dep used by infra; STACK_COMPARISON.md lists it for core). `docs/wire/QUEUE.md` 001 `hold` -> `todo`; hold note removed from the card; the card's and template's two-line `##` Tests heading split into heading + text. `cargo test -p presenting-core` 27 passed.
+- **Gaps Still Existing**: Card 001 not run yet; M3 piece built ahead of milestone order (user-approved).
+- **Why the Gap**: Waiting for the user to launch Qwen.
+- **Positives / What Went Well**: No new crate download: 0.1.26 was already in Cargo.lock.
+- **Next Steps**: User launches Qwen with the runbook; reviewer checks the diff after `done`.
+
+## 2026-12-18 15:35 +07:00 (card 001 review)
+- **Category**: Review / Tooling fix
+- **Feature / Function**: `presenting_core::slug` (wire card 001, first Qwen run); `wire.py check` doc gate
+- **Problem / Request**: Qwen reported card 001 `done` (red 15:10, green 15:11, check 15:11); reviewer pass.
+- **Goal**: Confirm React parity and project rules before accepting.
+- **Details**:
+  - Logic correct: differential run of React `slugifyAscii` (node 26, type stripping) vs Rust `slugify_ascii` on 25 tricky inputs (ligatures, ß, Æ, fullwidth, Greek, Vietnamese): 0 diffs.
+  - Qwen missed two rules: no `///` on the 2 `pub fn`s, and `#[allow(clippy::unwrap_used, clippy::expect_used)]` on each test instead of `mod tests`. Fixed by reviewer in `crates/core/src/slug.rs`.
+  - `wire.py check` now fails on `pub` items without `///` (`missing_docs`, 2 new tests, 29 total green; 0 false hits on existing core files). Lesson recorded in CLAUDE.md.
+  - Gates: `rustfmt --check` on card files ok; `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace` 97 passed. TEST_CASES row A3 added.
+- **Gaps Still Existing**: workspace `cargo fmt --check` fails on `crates/ui/src/mock_data.rs` and `crates/ui/tests/bundled_fonts.rs` (parity-round files, not this card; left untouched).
+- **Why the Gap**: Those files belong to the parity-round sessions.
+- **Positives / What Went Well**: Qwen finished first try in ~2 min with no restore; stage log shows correct red -> green order.
+- **Next Steps**: Reviewer writes the next cards (pure logic: lyrics parser, group colours, Bible reference parser); user says "done" to commit card 001.
+
+## 2026-12-18 16:10 +07:00 (wire cards 002-004)
+- **Category**: Planning / Agent workflow
+- **Feature / Function**: Qwen cards 002 `strip_inline_chords`, 003 `infer_section_type_from_label` (M3, `core::lyrics`), 004 `SectionTypeDef` + `resolve_section_type` + `section_color` (M2, `core::group_colors`)
+- **Problem / Request**: User asked for cards 002-004; approved `regex` as a direct presenting-core dependency.
+- **Goal**: Three Qwen-sized cards, queued `todo`, with tool-verified test values.
+- **Details**:
+  - `regex = "1"` in `[workspace.dependencies]`, `regex.workspace = true` in `crates/core/Cargo.toml` (1.13.2 already in Cargo.lock; built offline; core 32 tests pass).
+  - Test values from the React functions bundled with esbuild and run on node 26 (React tests' own inputs plus edge cases). JS `\b`/`\d` are ASCII: cards use `(?-u:\b)` and `[0-9]` (`verseø` would differ otherwise; checked with a Rust regex run).
+  - Dry run: the cards' Rust code pasted into a scratch crate gave 0 mismatches on 99 values; it caught an `r#"..."#` raw string ended early by `"#fff"` in card 004 (fixed to `r##"..."##`).
+  - Files: `docs/wire/cards/00{2,3,4}-*.md`, `QUEUE.md` (3 rows), `CARD-TEMPLATE.md` (dry-run rule), `PLAN-cards-002-004.md`; CLAUDE.md Lessons (+1, sed entry marked repeated).
+- **Gaps Still Existing**: Cards not run. Card 003 needs 002 done (same file).
+- **Why the Gap**: Waiting for Qwen runs.
+- **Positives / What Went Well**: Card code proven before Qwen sees it.
+- **Next Steps**: User runs Qwen three times (one card per run); reviewer checks each `done`.
+
+## 2026-12-18 16:00 +07:00 (card 002 review, card 003 reset)
+- **Category**: Review / Tooling fix
+- **Feature / Function**: `presenting_core::lyrics::strip_inline_chords` (card 002); card 003 retry
+- **Problem / Request**: Qwen reported 002 done; its 003 run died at "Context size has been exceeded".
+- **Goal**: Accept 002, unblock 003.
+- **Details**:
+  - 002: logic correct (all given vectors pass). Qwen again put `#[allow]` on every test; fixed by hand to one on `mod tests`. `wire.py check` now fails on that (`per_test_allows`, 1 test).
+  - 003 root cause was my card: its note said `verseø` gives `other`, tests said `verse`. Qwen followed the note, wrote a failing test, and read React to resolve it. Card note rewritten ("must expect verse, do not read React"); `wire.py restore 003` ran; queue back to `todo`.
+  - `restore` kept the backup's old mtime, so cargo ran a stale binary (failing `infer_` test with no code). Added `restore_file` (fresh mtime, 1 test). Tool tests 33 green; `cargo test -p presenting-core` 37 passed, clippy clean.
+- **Gaps Still Existing**: 003 and 004 not run. Two `opencode.exe` processes were alive during the review.
+- **Why the Gap**: Waiting for Qwen runs; an old Qwen session could still write `lyrics.rs`.
+- **Positives / What Went Well**: Stale-build bug found before it blocked a good card.
+- **Next Steps**: Close old opencode sessions, run 003 in one fresh session, then 004.
+
+## 2026-12-18 16:30 +07:00 (card 003 finished, card 004 split)
+- **Category**: Review / Planning
+- **Feature / Function**: `core::lyrics::infer_section_type_from_label` (card 003); `core::group_colors` cards 004 + 005
+- **Problem / Request**: Qwen ran out of context twice on 003; user asked the reviewer to finish it and split 004.
+- **Goal**: 003 done; 004 small enough for Qwen's context.
+- **Details**: 003: one compile fix (`replace_all(..).to_string()`); core 42 tests, clippy and `wire.py check` ok; queue `done`. 004 now = `SectionTypeDef`, `SectionColor`, `default_section_types` (85 lines); new 005 = `resolve_section_type`, `section_color` (71 lines). Dry run of both cards' code with reference bodies in a scratch crate: 4 tests pass.
+- **Gaps Still Existing**: 004 and 005 not run; 004 is above the ~60-line target (its code block is 30 lines).
+- **Why the Gap**: Struct and enum signatures must be given verbatim.
+- **Positives / What Went Well**: Split pieces compile independently.
+- **Next Steps**: User runs 004 then 005 in fresh sessions; reviewer checks each.

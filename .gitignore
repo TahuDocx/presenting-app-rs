@@ -5,4 +5,4 @@
 graphify-out/
 docs/wire/log/
 __pycache__/
-docs/compare/**/shoot_rs/target/
+docs/compare/

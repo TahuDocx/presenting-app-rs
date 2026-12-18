@@ -8,13 +8,21 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Design reference: implemented [`../presenting-app`](../../../presenting-app) React app, see [DESIGN.md §1](../specs/DESIGN.md#1-source-of-truth-the-presenting-app-react-app)
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 
-## Next: M0 manual checks (`M0-1`..`M0-4`) → M0.1 stage renderer
+## Next: Implement Round 19 (View menu) + Manual UI verification (`M0.2-1`..`M0.2-3` + Studio Shell) → M0.1 stage renderer
 
-- `M0-1`, `M0-2` signed off 2026-12-15. `M0-3`, `M0-4` fixed and re-checked PASS 2026-12-15. All M0 manual checks signed off.
-- `M0.1` remainder: `crates/stage` `wgpu` compositor (Slint `unstable-wgpu-30` texture import), `OutputState` broadcast hub, dev harness. Pure types/diff/D21–D23 already done.
-- Known M0 gaps: titlebar window drag not wired (TODO in `crates/app/src/lib.rs`); context-menu items are no-ops; `infra::config` uses a private migrator instead of `core::migrate`.
+- `M0-1`..`M0-4` all signed off 2026-12-15.
+- Staged UI-first frontend (`M0.2` tokens/fonts/icons/22 primitives/gallery + 1-to-1 Electron Show-Mode Layout v2, Edit Mode Slide & Template, and Stage Mode views with pure-UI mock data) automated gates + real `1440×900` Skia screenshot verified 2026-12-15 ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)). Zero backend logic wired yet.
+- `M0.1` remainder: `crates/stage` `wgpu` compositor (Slint `unstable-wgpu-30` texture import), `OutputState` broadcast hub, dev harness.
+- Compare rounds 01-18 done; round 19 (View menu) step 4 answered 2026-12-18: V1 React, V2 drop, V4 leave for 01b. Ready for step 5/6.
+- Known gaps: context-menu/menubar domain actions remain UI-only no-ops until M2–M5; domain modals & secondary windows deferred; `infra::config` still uses a private migrator instead of `core::migrate`.
 
 ## Done
+
+- **Staged UI-First Frontend — 1-to-1 Electron Parity (Show + Edit + Stage + 7 BottomBin Tabs + M0.2 Primitives) (2026-12-15)** — automated gates + real Skia screenshot green, `[manual]` pending ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)):
+  - Synced `design/presenting-app.figcraft` (`331,975` B, 2026-12-14 Layout v2 + PresentationsTab), generated 25 offline `.ttf` fonts in `resources/fonts/`, bundled 41 Tabler outline SVGs in `resources/icons/tabler/`.
+  - `crates/ui`: `tokens.slint` (Dark/Light/`display/*`/`section-*`/scales + bundled Inter/JetBrains Mono), all 22 Slint primitives (`ui/primitives/{atoms,inputs,navigation,overlays,mod}.slint`) + `UiGalleryView` (`--ui-gallery` flag + `View ▸ UI Primitives Gallery`), 1-to-1 Electron Show-Mode shell (`TitleBar`, `ServicePanel` keeping Rust colored kind pills, `SlidesPanel` Grid + section-grouped List, clean `PreviewPanel`, 4-tab `InspectorPanel` + `ArrangementEditor`, collapsible 7-tab `BottomBin` incl. `Audio` `EmptyState`), plus full `EditModePanel` (`Slide | Template` switcher, layers, 16:9 canvas, filmstrip, `ElementProps`) and `StageModePanel` (7-item palette, 16:9 stage canvas, Countdown engine bar, `Style Inspector`), pure `resize.rs` splitter clamping (TDD), and static `mock_data.rs` fixtures (zero backend logic).
+  - `crates/app`: wired `titlebar-drag-start` via winit `drag_window()` and `--ui-gallery` CLI launch flag.
+  - Gates: 83 tests (`cargo test --workspace`), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings, 0 Slint warnings), and `1440×900` Skia screenshots verified.
 
 - **M0 — Rust Workspace Scaffold & Native Desktop Chrome + M0.1 pure core (2026-12-15)** — automated gates green, `[manual]` pending ([PLAN-m0.md](PLAN-m0.md)):
   - Stack locked: Slint 1.19.1 `renderer-skia` + `unstable-wgpu-30` + `backend-winit`; video backend deferred to `M5`.
