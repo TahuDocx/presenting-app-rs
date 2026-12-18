@@ -3545,9 +3545,11 @@ dependencies = [
 name = "presenting-core"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -3574,6 +3576,7 @@ dependencies = [
  "presenting-core",
  "slint",
  "slint-build",
+ "ttf-parser",
 ]
 
 [[package]]

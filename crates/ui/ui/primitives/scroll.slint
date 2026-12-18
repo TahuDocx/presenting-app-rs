@@ -1,0 +1,92 @@
+// ui/primitives/scroll.slint -- Vertical scroll area with React's 6 px scrollbar (::-webkit-scrollbar 6 px, thumb border-strong).
+// `classic` is the 15 px gutter Chromium draws where React sets no ::-webkit-scrollbar rule (track, 15 px arrow buttons, 9 px thumb 3 px in from the arrows, as in the Songs list).
+// Layer: ui  Rank: 1 (primitive leaf; Tokens only)
+// The bar (and its 6 px gutter) exists only while the content overflows, like Chromium's overlay-free scrollbar.
+
+import { Tokens } from "../tokens.slint";
+
+export component UiVScroll inherits Rectangle {
+  in property <length> content-h: 0px; // total height of the children
+  in property <bool> classic: false; // 15 px native-width gutter instead of the 6 px styled bar
+  private property <length> bar-w: root.classic ? 15px : 6px;
+  out property <bool> overflow: root.content-h > root.height;
+  out property <length> inner-width: list.width;
+
+  clip: true;
+
+  list := Flickable {
+    x: 0px;
+    y: 0px;
+    width: parent.width - (root.overflow ? root.bar-w : 0px);
+    height: parent.height;
+    content-height: root.content-h;
+    @children
+  }
+
+  if root.overflow: Rectangle {
+    x: parent.width - root.bar-w;
+    width: root.bar-w;
+    height: parent.height;
+    background: root.classic ? #2c2c2c : transparent; // Chromium dark classic track (measured rgb 44,44,44)
+
+    // classic: 15 px arrow buttons at both ends and the thumb 3 px in from them (measured on React's Chromium bar)
+    private property <length> arrow-h: root.classic ? 15px : 0px;
+    private property <length> inset: root.classic ? 3px : 0px;
+    private property <length> track-h: self.height - 2 * self.arrow-h - 2 * self.inset;
+    private property <length> thumb-h: max(24px, self.track-h * root.height / root.content-h);
+    private property <length> travel: self.track-h - self.thumb-h;
+    private property <length> scroll-range: root.content-h - root.height;
+
+    Rectangle {
+      x: root.classic ? 3px : 0px;
+      width: root.classic ? 9px : 6px;
+      y: parent.arrow-h + parent.inset + (parent.scroll-range > 0px ? parent.travel * (-list.content-y / parent.scroll-range) : 0px);
+      height: parent.thumb-h;
+      border-radius: Tokens.radius-full;
+      background: root.classic
+        ? #9f9f9f // Chromium dark classic thumb (measured rgb 159,159,159)
+        : (bar-touch.has-hover || bar-touch.pressed ? Tokens.text-muted : Tokens.border-strong);
+    }
+
+    bar-touch := TouchArea {
+      function scrub() {
+        if (parent.travel > 0px) {
+          list.content-y = -clamp((self.mouse-y - parent.arrow-h - parent.inset - parent.thumb-h / 2) / parent.travel, 0, 1) * parent.scroll-range;
+        }
+      }
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) { scrub(); }
+      }
+      moved => { if (self.pressed) { scrub(); } }
+    }
+
+    if root.classic: Path {
+      x: 2px;
+      y: 5px;
+      width: 11px;
+      height: 7px;
+      commands: "M 0 7 L 11 7 L 5.5 0 Z";
+      fill: #9f9f9f;
+    }
+    if root.classic: Path {
+      x: 2px;
+      y: parent.height - 11px;
+      width: 11px;
+      height: 7px;
+      commands: "M 0 0 L 11 0 L 5.5 7 Z";
+      fill: #9f9f9f;
+    }
+    if root.classic: TouchArea {
+      y: 0px;
+      width: parent.width;
+      height: parent.arrow-h;
+      clicked => { list.content-y = min(0px, list.content-y + 40px); }
+    }
+    if root.classic: TouchArea {
+      y: parent.height - parent.arrow-h;
+      width: parent.width;
+      height: parent.arrow-h;
+      clicked => { list.content-y = max(-parent.scroll-range, list.content-y - 40px); }
+    }
+  }
+}

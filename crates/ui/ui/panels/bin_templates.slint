@@ -1,0 +1,363 @@
+// ui/panels/bin_templates.slint -- Bottom Bin Templates tab (1:1 Electron TemplatesTab.tsx + edit-mode.css .studio-templates-*).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens; display/* isolated on previews)
+
+import { Tokens } from "../tokens.slint";
+import { TemplateCardData } from "../models.slint";
+import { UiBadge, UiButton, UiVScroll } from "../primitives/mod.slint";
+
+// 16:9 template thumbnail: the template drawn at the React thumbnail scale (stage 1920 px wide, element boxes as fractions of the
+// stage, font px scaled by width / 1920). Geometry per layout style comes from src/main/services/templates.ts BUILT_IN_TEMPLATES.
+component TemplateThumb inherits Rectangle {
+  in property <string> layout-style: "center";
+  in property <string> line-1: "";
+  in property <string> line-2: "";
+
+  // Inner stage (inside the 1 px border).
+  private property <length> sw: root.width - 2px;
+  private property <length> sh: root.height - 2px;
+  private property <float> k: root.sw / 1920px;
+  private property <string> body: root.line-1 + "\n" + root.line-2;
+
+  border-radius: Tokens.radius-sm;
+  border-width: 1px;
+  border-color: Tokens.border-subtle;
+  background: Tokens.display-bg;
+  clip: true;
+
+  // center (Default Center): Inter 600 64, box x .08 y .14 w .84 h .72
+  if root.layout-style == "center": Text {
+    x: 1px + root.sw * 0.08;
+    y: 1px + root.sh * 0.14;
+    width: root.sw * 0.84;
+    height: root.sh * 0.72;
+    text: root.body;
+    font-family: Tokens.font-ui;
+    font-size: 64px * root.k;
+    font-weight: 600;
+    color: Tokens.display-text;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+  }
+
+  // top-half (Top Half Centered): Inter 600 64, box x .08 y .04 w .84 h .42
+  if root.layout-style == "top-half": Text {
+    x: 1px + root.sw * 0.08;
+    y: 1px + root.sh * 0.04;
+    width: root.sw * 0.84;
+    height: root.sh * 0.42;
+    text: root.body;
+    font-family: Tokens.font-ui;
+    font-size: 64px * root.k;
+    font-weight: 600;
+    color: Tokens.display-text;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+  }
+
+  // scripture (Scripture Centered): Lora 500 52, box x .08 y .12 w .84 h .76
+  if root.layout-style == "scripture": Text {
+    x: 1px + root.sw * 0.08;
+    y: 1px + root.sh * 0.12;
+    width: root.sw * 0.84;
+    height: root.sh * 0.76;
+    text: root.body;
+    font-family: "Lora";
+    font-size: 52px * root.k;
+    font-weight: 500;
+    color: Tokens.display-text;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+  }
+
+  // lower-third (Lower-Third Bar): backdrop x .05 y .72 w .9 h .22, Inter 600 44 left, box x .08 y .74 w .84 h .18
+  if root.layout-style == "lower-third": Rectangle {
+    x: 1px + root.sw * 0.05;
+    y: 1px + root.sh * 0.72;
+    width: root.sw * 0.9;
+    height: root.sh * 0.22;
+    border-radius: 14px * root.k;
+    border-width: 1px;
+    border-color: #FFFFFF24;
+    background: #0D0B08C7;
+  }
+  if root.layout-style == "lower-third": Text {
+    x: 1px + root.sw * 0.08;
+    y: 1px + root.sh * 0.74;
+    width: root.sw * 0.84;
+    height: root.sh * 0.18;
+    text: root.body;
+    font-family: Tokens.font-ui;
+    font-size: 44px * root.k;
+    font-weight: 600;
+    color: Tokens.display-text;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+  }
+
+  // title (Title + Subtitle): header "SERMON NOTES" Montserrat 700 40 amber, box x .1 y .18 w .8 h .16;
+  // content Montserrat 600 56, box x .1 y .36 w .8 h .48
+  if root.layout-style == "title": Text {
+    x: 1px + root.sw * 0.1;
+    y: 1px + root.sh * 0.18;
+    width: root.sw * 0.8;
+    height: root.sh * 0.16;
+    text: "SERMON NOTES";
+    font-family: "Montserrat";
+    font-size: 40px * root.k;
+    font-weight: 700;
+    color: Tokens.display-accent;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+  }
+  if root.layout-style == "title": Text {
+    x: 1px + root.sw * 0.1;
+    y: 1px + root.sh * 0.36;
+    width: root.sw * 0.8;
+    height: root.sh * 0.48;
+    text: root.body;
+    font-family: "Montserrat";
+    font-size: 56px * root.k;
+    font-weight: 600;
+    color: Tokens.display-text;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+  }
+}
+
+// One "Defaults by Content" card (.studio-templates-default-row): uppercase kind above the assigned template name.
+component DefaultRow inherits Rectangle {
+  in property <string> kind: "";
+  in property <string> name: "";
+
+  height: 41px; // React: 1 + 5 + 12.5 + 2 + 14.5 + 5 + 1, rounded to the measured 41 px
+  border-radius: Tokens.radius-sm;
+  border-width: 1px;
+  border-color: Tokens.border-subtle;
+  background: Tokens.bg-base;
+
+  col := VerticalLayout {
+    x: 1px;
+    y: 1px;
+    width: parent.width - 2px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    padding-left: 7px;
+    padding-right: 7px;
+    spacing: 0px; // React gap 2 px sits inside taller line boxes than Slint's, so none is added here
+    Text {
+      text: root.kind;
+      font-family: Tokens.font-ui;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: Tokens.text-muted;
+    }
+    Text {
+      text: root.name;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-12;
+      font-weight: 500;
+      color: Tokens.text-primary;
+      overflow: elide;
+    }
+  }
+}
+
+export component BinTemplatesTab inherits Rectangle {
+  in property <[TemplateCardData]> templates: [];
+  in-out property <int> active-template-index: 0;
+
+  callback template-selected(int);
+  callback new-template-clicked();
+  callback template-context-menu(int, length, length);
+
+  background: Tokens.bg-base;
+
+  // Grid: React repeat(auto-fill, minmax(172px, 1fr)), gap 10, padding 10; cards 168 px tall (6 padding, 16:9 thumb, name, badge row).
+  private property <length> grid-pad: 10px;
+  private property <length> grid-gap: 10px;
+  private property <length> card-h: 168px;
+  private property <length> main-w: root.width - 185px;
+  private property <int> cols: max(1, floor((root.main-w - grid-pad * 2 - 15px + grid-gap) / (172px + grid-gap)));
+  private property <int> rows: root.templates.length == 0 ? 1 : floor((root.templates.length + cols - 1) / cols);
+
+  HorizontalLayout {
+    spacing: 0px;
+
+    // Defaults by Content sidebar: 185 px incl. 1 px right border, surface fill, padding 8/10, gap 6
+    Rectangle {
+      width: 185px;
+      background: Tokens.bg-surface;
+
+      UiVScroll {
+        classic: true;
+        width: parent.width - 1px;
+        height: parent.height;
+        content-h: side-col.preferred-height;
+
+        side-col := VerticalLayout {
+          width: parent.inner-width;
+          padding-top: 8px;
+          padding-bottom: 8px;
+          padding-left: 10px;
+          padding-right: 10px;
+          spacing: 6px;
+          alignment: start;
+
+          // Title: margin 4 / 2 around a 10 px line
+          Rectangle {
+            height: 4px + 12px + 2px;
+            Text {
+              x: 0px;
+              y: 4px;
+              width: parent.width;
+              horizontal-alignment: left;
+              text: "DEFAULTS BY CONTENT";
+              font-family: Tokens.font-ui;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.8px;
+              color: Tokens.text-muted;
+            }
+          }
+
+          // Defaults assigned in the React seed (DEFAULT_TEMPLATES_MAP); static until settings are wired.
+          DefaultRow { kind: "SONG"; name: "Default Center"; }
+          DefaultRow { kind: "SCRIPTURE"; name: "Scripture Centered"; }
+          DefaultRow { kind: "PRESENTATION"; name: "Title + Subtitle"; }
+          DefaultRow { kind: "MEDIA TEXT"; name: "Lower-Third Bar"; }
+        }
+      }
+
+      Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Tokens.border-subtle;
+      }
+    }
+
+    // Main: 38 px header (padding 6/10, bottom border) + card grid
+    VerticalLayout {
+      horizontal-stretch: 1;
+      spacing: 0px;
+
+      Rectangle {
+        height: 39px; // 38 px content (padding 6 + 26 px button) + 1 px border-bottom
+
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          padding-top: 6px;
+          padding-bottom: 7px;
+          spacing: 8px;
+
+          Text {
+            horizontal-stretch: 1;
+            text: root.templates.length + (root.templates.length == 1 ? " template" : " templates") + " · Click to apply, double-click to edit";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+
+          UiButton {
+            text: "New Template";
+            variant: "secondary";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+            clicked => { root.new-template-clicked(); }
+          }
+        }
+
+        Rectangle {
+          y: parent.height - 1px;
+          width: parent.width;
+          height: 1px;
+          background: Tokens.border-subtle;
+        }
+      }
+
+      grid-scroll := UiVScroll {
+        classic: true;
+        vertical-stretch: 1;
+        content-h: grid-pad * 2 + root.rows * root.card-h + max(0, root.rows - 1) * grid-gap;
+
+        for tpl[idx] in root.templates: Rectangle {
+          private property <bool> is-live-tpl: idx == root.active-template-index;
+          private property <length> card-w: (grid-scroll.inner-width - grid-pad * 2 - grid-gap * (root.cols - 1)) / root.cols;
+
+          x: grid-pad + mod(idx, root.cols) * (card-w + grid-gap);
+          y: grid-pad + floor(idx / root.cols) * (root.card-h + grid-gap);
+          width: card-w;
+          height: root.card-h;
+          border-radius: Tokens.radius-md;
+          border-width: 1px;
+          border-color: is-live-tpl ? Tokens.accent-default : (t-touch.has-hover ? Tokens.border-strong : Tokens.border-default);
+          background: t-touch.has-hover ? Tokens.bg-hover : Tokens.bg-surface;
+
+          // Live ring: React box-shadow 0 0 0 1px accent, drawn just outside the border.
+          if is-live-tpl: Rectangle {
+            x: -1px;
+            y: -1px;
+            width: parent.width + 2px;
+            height: parent.height + 2px;
+            border-radius: Tokens.radius-md + 1px;
+            border-width: 1px;
+            border-color: Tokens.accent-default;
+          }
+
+          VerticalLayout {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            padding: 6px;
+            spacing: 6px;
+            alignment: start;
+
+            TemplateThumb {
+              height: self.width * 9 / 16;
+              layout-style: tpl.layout-style;
+              line-1: tpl.sample-line-1;
+              line-2: tpl.sample-line-2;
+            }
+
+            HorizontalLayout {
+              height: is-live-tpl ? 20px : 17px;
+              spacing: 6px;
+              Text {
+                horizontal-stretch: 1;
+                text: tpl.name;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                font-weight: 600;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+                overflow: elide;
+              }
+              if is-live-tpl: UiBadge { text: "LIVE"; tone: "accent"; mono: true; }
+            }
+
+            if tpl.default-for != "": HorizontalLayout {
+              alignment: start;
+              UiBadge { text: tpl.default-for; tone: "neutral"; }
+            }
+          }
+
+          t-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+              root.active-template-index = idx;
+              root.template-selected(idx);
+            }
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.template-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

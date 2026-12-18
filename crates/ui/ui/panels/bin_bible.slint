@@ -1,0 +1,423 @@
+// ui/panels/bin_bible.slint -- Bottom Bin Bible tab (1:1 Electron BibleTab.tsx + studio.css .studio-bible-*).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { BibleVerseData } from "../models.slint";
+import { UiButton, UiChip, UiSelect, UiTextInput, UiToggle } from "../primitives/mod.slint";
+
+// One 26 px pick row in a 28 px slot (React .studio-bible-item + 2 px column gap). The selected block itself is drawn by
+// PickColumn as ONE rounded rectangle over the whole selected run, so joined rows never show a seam at any display scale.
+component PickRow inherits Rectangle {
+  in property <string> text: "";
+  in property <bool> mono: false;
+  in property <bool> selected: false;
+  callback clicked();
+  callback right-clicked(length, length);
+
+  height: 28px;
+
+  // Hover fill (unselected rows only).
+  if !root.selected && touch.has-hover: Rectangle {
+    height: 26px;
+    border-radius: Tokens.radius-sm;
+    background: Tokens.bg-hover;
+  }
+
+  Text {
+    x: 9px;
+    y: 0px;
+    width: parent.width - 18px;
+    height: 26px;
+    text: root.text;
+    font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+    font-size: Tokens.font-size-12;
+    font-weight: root.selected ? 600 : 400;
+    color: root.selected ? Tokens.text-primary : (touch.has-hover ? Tokens.text-primary : Tokens.text-secondary);
+    vertical-alignment: center;
+    overflow: elide;
+  }
+
+  touch := TouchArea {
+    height: 26px;
+    mouse-cursor: pointer;
+    clicked => { root.clicked(); }
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+        root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+      }
+    }
+  }
+}
+
+// Scrolling column of 28 px rows with React's 6 px scrollbar; scrolls row `center-index` to the middle of the view
+// (same rule as BibleTab.tsx centerSelectedRow) at start and whenever the index or the height changes.
+component PickColumn inherits Rectangle {
+  in property <int> count: 0;
+  in property <int> center-index: -1;
+  in property <int> sel-first: -1; // first selected row, -1 for none
+  in property <int> sel-count: 1; // rows in the selected run
+  out property <length> inner-width: list.width;
+
+  clip: true;
+  private property <length> content-h: root.count * 28px + 6px;
+  private property <bool> overflow: root.content-h > root.height;
+  private property <length> centered-y: root.center-index < 0 ? 0px
+    : -clamp(4px + root.center-index * 28px - (root.height - 26px) / 2, 0px, max(0px, root.content-h - root.height));
+
+  function recenter() { list.content-y = root.centered-y; }
+  init => { root.recenter(); }
+  changed height => { root.recenter(); }
+  changed center-index => { root.recenter(); }
+  changed count => { root.recenter(); }
+
+  list := Flickable {
+    x: 0px;
+    y: 0px;
+    width: parent.width - (root.overflow ? 6px : 0px);
+    height: parent.height;
+    content-height: root.content-h;
+
+    // Selected run: one bordered block from the first to the last selected row (rows are 26 px in 28 px slots).
+    if root.sel-first >= 0: Rectangle {
+      x: 4px;
+      y: 4px + root.sel-first * 28px;
+      width: list.width - 8px;
+      height: root.sel-count * 28px - 2px;
+      border-radius: Tokens.radius-sm;
+      border-width: 1px;
+      border-color: Tokens.select-border;
+      background: Tokens.select-bg;
+    }
+
+    @children
+  }
+
+  // Scrollbar: 6 px thumb, transparent track (React ::-webkit-scrollbar 6 px, thumb border-strong).
+  if root.overflow: Rectangle {
+    x: parent.width - 6px;
+    width: 6px;
+    height: parent.height;
+
+    private property <length> thumb-h: max(24px, self.height * root.height / root.content-h);
+    private property <length> travel: self.height - thumb-h;
+    private property <length> scroll-range: root.content-h - root.height;
+
+    Rectangle {
+      y: parent.scroll-range > 0px ? parent.travel * (-list.content-y / parent.scroll-range) : 0px;
+      height: parent.thumb-h;
+      border-radius: Tokens.radius-full;
+      background: bar-touch.has-hover || bar-touch.pressed ? Tokens.text-muted : Tokens.border-strong;
+    }
+
+    bar-touch := TouchArea {
+      function scrub() {
+        if (parent.travel > 0px) {
+          list.content-y = -clamp((self.mouse-y - parent.thumb-h / 2) / parent.travel, 0, 1) * parent.scroll-range;
+        }
+      }
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) { scrub(); }
+      }
+      moved => { if (self.pressed) { scrub(); } }
+    }
+  }
+}
+
+export component BinBibleTab inherits Rectangle {
+  in property <[BibleVerseData]> verses: [];
+  in-out property <int> translation-index: 0; // 0=KJV, 1=WEB
+  in-out property <string> ref-input: "John 3:16-18";
+  in-out property <int> selected-book: 42; // John (0-based in the 66-book list)
+  in-out property <int> selected-chapter: 2; // Ch 3
+  in-out property <int> selected-verse: 15; // v. 16 (first selected verse)
+  in-out property <int> selected-count: 3; // verses 16-18
+  in-out property <int> verses-per-slide: 0;
+  in-out property <bool> show-verse-numbers: true;
+
+  callback present-clicked();
+  callback add-to-service-clicked();
+  callback verse-context-menu(int, length, length);
+  callback input-context-menu(length, length);
+
+  private property <[string]> books: [
+    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
+    "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",
+    "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi", "Matthew",
+    "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians", "Philippians",
+    "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter",
+    "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
+  ];
+  private property <[int]> chapter-counts: [
+    50, 40, 27, 36, 34, 24, 21, 4, 31, 24,
+    22, 25, 29, 36, 10, 13, 10, 42, 150, 31,
+    12, 8, 66, 52, 5, 48, 12, 14, 3, 9,
+    1, 4, 7, 3, 3, 3, 2, 14, 4, 28,
+    16, 24, 21, 28, 16, 16, 13, 6, 6, 4,
+    4, 5, 3, 6, 4, 3, 1, 13, 5, 5,
+    3, 5, 1, 1, 1, 22
+  ];
+
+  background: Tokens.bg-base;
+
+  VerticalLayout {
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 9px; // React 8 px; +1 because the Rust tab bar divider sits 1 px higher (rounds 6-8 keep it)
+    padding-bottom: 8px;
+    spacing: 6px;
+
+    // Row 1: translation select + quick chip + reference input + Present / Add to Service (.studio-bible-toolbar)
+    HorizontalLayout {
+      height: 28px;
+      spacing: 6px;
+
+      UiSelect {
+        width: 72px;
+        height: 28px;
+        options: ["KJV", "WEB"];
+        selected-index <=> root.translation-index;
+        compact: true;
+      }
+
+      UiChip {
+        text: root.translation-index == 0 ? "WEB" : "KJV";
+        selected: false;
+        square: true;
+        clicked => { root.translation-index = root.translation-index == 0 ? 1 : 0; }
+      }
+
+      Rectangle {
+        horizontal-stretch: 1;
+        height: 28px;
+
+        UiTextInput {
+          width: parent.width;
+          field-height: 28px;
+          focus-ring: true;
+          placeholder: "John 3:16-18 or Psalm 23";
+          text <=> root.ref-input;
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+
+        // Return-key glyph (React draws the text glyph U+21B5; the bundled fonts lack it, so it is a path).
+        Path {
+          x: parent.width - 8px - 9px;
+          y: (parent.height - 7px) / 2;
+          width: 9px;
+          height: 7px;
+          viewbox-width: 9;
+          viewbox-height: 7;
+          commands: "M 8 0 L 8 4 L 1 4 M 3.5 1.5 L 1 4 L 3.5 6.5";
+          stroke: Tokens.text-muted;
+          stroke-width: 1px;
+        }
+      }
+
+      UiButton {
+        y: 1px;
+        text: "Present";
+        variant: "primary";
+        size: "sm";
+        clicked => { root.present-clicked(); }
+      }
+
+      UiButton {
+        y: 1px;
+        text: "Add to Service";
+        variant: "secondary";
+        size: "sm";
+        clicked => { root.add-to-service-clicked(); }
+      }
+    }
+
+    // Row 2: verses per slide select + Superscript toggle + hint (.studio-bible-subbar, 24 px)
+    HorizontalLayout {
+      height: 24px;
+      spacing: 8px;
+
+      HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        UiSelect {
+          width: 96px;
+          height: 24px;
+          options: ["1 verse", "2 verses", "3 verses", "4 verses", "5 verses"];
+          selected-index <=> root.verses-per-slide;
+          compact: true;
+        }
+
+        UiToggle {
+          height: 24px;
+          label: "Superscript";
+          checked <=> root.show-verse-numbers;
+        }
+      }
+
+      Rectangle { horizontal-stretch: 1; }
+
+      Text {
+        text: "Shift+click range · Right-click options";
+        font-family: Tokens.font-ui;
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+        vertical-alignment: center;
+      }
+    }
+
+    // 4-column browser in one bordered, rounded frame (.studio-bible-grid): 136 | 72 | 84 | 1fr
+    Rectangle {
+      vertical-stretch: 1;
+      border-radius: Tokens.radius-md;
+      border-width: 1px;
+      border-color: Tokens.border-subtle;
+      background: Tokens.bg-base;
+      clip: true;
+      min-height: 0px;
+
+      // Children sit inside the 1 px frame border (Slint positions them from the outer edge).
+      HorizontalLayout {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        spacing: 0px;
+
+        // Books
+        Rectangle {
+          width: 136px;
+          PickColumn {
+            width: parent.width - 1px;
+            height: parent.height;
+            count: root.books.length;
+            center-index: root.selected-book;
+            sel-first: root.selected-book;
+            VerticalLayout {
+              width: parent.inner-width;
+              padding-top: 4px;
+              padding-left: 4px;
+              padding-right: 4px;
+              for book[idx] in root.books: PickRow {
+                text: book;
+                selected: idx == root.selected-book;
+                clicked => { root.selected-book = idx; }
+              }
+            }
+          }
+          Rectangle { x: parent.width - 1px; width: 1px; background: Tokens.border-subtle; }
+        }
+
+        // Chapters
+        Rectangle {
+          width: 72px;
+          PickColumn {
+            width: parent.width - 1px;
+            height: parent.height;
+            count: root.chapter-counts[root.selected-book];
+            center-index: root.selected-chapter;
+            sel-first: root.selected-chapter;
+            VerticalLayout {
+              width: parent.inner-width;
+              padding-top: 4px;
+              padding-left: 4px;
+              padding-right: 4px;
+              for n in root.chapter-counts[root.selected-book]: PickRow {
+                text: "Ch " + (n + 1);
+                mono: true;
+                selected: n == root.selected-chapter;
+                clicked => { root.selected-chapter = n; }
+              }
+            }
+          }
+          Rectangle { x: parent.width - 1px; width: 1px; background: Tokens.border-subtle; }
+        }
+
+        // Verses
+        Rectangle {
+          width: 84px;
+          PickColumn {
+            width: parent.width - 1px;
+            height: parent.height;
+            count: root.verses.length;
+            center-index: root.selected-verse;
+            sel-first: root.selected-verse;
+            sel-count: root.selected-count;
+            VerticalLayout {
+              width: parent.inner-width;
+              padding-top: 4px;
+              padding-left: 4px;
+              padding-right: 4px;
+              for v[idx] in root.verses: PickRow {
+                text: "v. " + v.verse-num;
+                mono: true;
+                selected: v.is-selected;
+                clicked => { root.selected-verse = idx; root.selected-count = 1; }
+                right-clicked(x, y) => { root.verse-context-menu(idx, x, y); }
+              }
+            }
+          }
+          Rectangle { x: parent.width - 1px; width: 1px; background: Tokens.border-subtle; }
+        }
+
+        // Passage preview (.studio-bible-preview: padding 10 12, bg-canvas, ref 12/600, text 13, gap 6 / 4)
+        Rectangle {
+          horizontal-stretch: 1;
+          background: Tokens.bg-canvas;
+          clip: true;
+
+          VerticalLayout {
+            padding-top: 10px;
+            padding-bottom: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 6px;
+            alignment: start;
+
+            Text {
+              text: root.ref-input + " (" + (root.translation-index == 0 ? "KJV" : "WEB") + ")";
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-12;
+              font-weight: 600;
+              color: Tokens.accent-text;
+            }
+
+            VerticalLayout {
+              spacing: 0px;
+
+              // Unselected verses take no room (a 0 px row still adds layout spacing, so the 4 px gap lives in the row).
+              for v in root.verses: Rectangle {
+                visible: v.is-selected;
+                height: v.is-selected ? max(19px, row-txt.preferred-height) + 4px : 0px;
+                row-txt := HorizontalLayout {
+                  y: 0px;
+                  height: parent.height - 4px;
+                  spacing: 4px;
+                  if root.show-verse-numbers: Rectangle {
+                    width: num-txt.preferred-width;
+                    num-txt := Text {
+                      y: -2px;
+                      text: "" + v.verse-num;
+                      font-family: Tokens.font-ui;
+                      font-size: 9px;
+                      color: Tokens.text-muted;
+                    }
+                  }
+                  Text {
+                    horizontal-stretch: 1;
+                    text: v.text;
+                    font-family: Tokens.font-ui;
+                    font-size: Tokens.font-size-13;
+                    color: Tokens.text-primary;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

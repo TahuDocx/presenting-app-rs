@@ -1,0 +1,444 @@
+// ui/panels/inspector_panel.slint -- Right-bottom Inspector (1:1 Electron InspectorPanel.tsx + ArrangementEditor.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { ArrangementChipData, SectionGroupRowData } from "../models.slint";
+import { UiBadge, UiButton, UiDivider, UiIconButton, UiSelect, UiTabs, UiVScroll } from "../primitives/mod.slint";
+
+export component InspectorPanel inherits Rectangle {
+  in-out property <int> active-tab: 0; // 0=Groups, 1=Arrangement, 2=Metadata, 3=Overlays
+  in property <[SectionGroupRowData]> section-rows: [];
+  in property <[ArrangementChipData]> arrangement: [];
+  in property <bool> custom-arrangement: false; // React shows "Reset Order" only for a custom arrangement
+  in property <[string]> add-labels-line-1: ["Verse 1", "Chorus", "Verse 2", "Bridge"]; // add-section chips, first wrapped line
+  in property <[string]> add-labels-line-2: ["Tag"];
+
+  in property <string> meta-title: "Amazing Grace";
+  in property <string> meta-author: "John Newton";
+  in property <string> meta-key: "Key: G";
+  in property <string> meta-ccli: "22025";
+  in property <string> meta-copyright: "Public Domain";
+  in property <[string]> meta-tags: ["Hymn", "Grace"];
+
+  in property <bool> content-live: true;
+  in property <bool> bg-live: true;
+  in property <bool> msg-live: false;
+  in property <bool> overlay-live: false;
+  in property <bool> output-locked: false;
+  in property <string> countdown-display: "05:00";
+
+  callback clear-layer(string);
+  callback edit-properties-clicked();
+
+  private property <int> end-of-deck-idx: 0;
+  private property <int> empty-slide-idx: 0; // React default: None
+
+  background: Tokens.bg-base;
+
+  VerticalLayout {
+    spacing: 0px;
+
+    // Switched 4-Tab Bar (exact labels from Electron InspectorPanel.tsx)
+    Rectangle {
+      height: 33px; // React: 32 px tabs + 1 px border
+      background: Tokens.bg-base;
+
+      HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+
+        UiTabs {
+          items: ["Groups", "Arrangement", "Metadata", "Overlays"];
+          active-index <=> root.active-tab;
+          variant: "underline";
+          tab-padding-x: 4px; // React .ui-tabs-trigger: padding 0 4px
+          tab-gap: 10px; // React .studio-inspector-tabs .ui-tabs-list: gap 10px
+          active-weight: 500; // React keeps the active tab at 500
+        }
+      }
+
+      Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Tokens.border-subtle;
+      }
+    }
+
+    Rectangle { height: 8px; } // React: the scroll container (and its bar) starts 8 px below the tab divider
+
+    UiVScroll {
+      vertical-stretch: 1;
+      classic: true; // React .ui-tabs-panel overflow:auto -> native 15 px scrollbar
+      content-h: tab-col.preferred-height;
+
+      tab-col := VerticalLayout {
+        width: parent.inner-width;
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 1px; // 8 px spacer above the scroll area + 1 px: the Rust scroll area starts 1 px higher than React's
+        padding-bottom: 8px;
+        spacing: 8px;
+        alignment: start;
+
+        // Tab 0: Groups (section type editor)
+        if root.active-tab == 0: VerticalLayout {
+          spacing: 6px;
+          for row in root.section-rows: HorizontalLayout {
+            spacing: 8px;
+            height: 28px;
+
+            HorizontalLayout {
+              horizontal-stretch: 1;
+              spacing: 6px;
+              Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: Tokens.radius-full;
+                background: Tokens.section-color(row.section-type);
+              }
+              Text {
+                text: row.label;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                font-weight: 500;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+              }
+            }
+
+            UiSelect {
+              width: 118px;
+              options: ["Verse", "Chorus", "Bridge", "Pre-Chorus", "Tag", "Intro", "Outro", "Other"];
+              selected-index: row.type-index;
+              compact: true;
+            }
+          }
+        }
+
+        // Tab 1: Arrangement (1:1 Electron ArrangementEditor.tsx)
+        if root.active-tab == 1: VerticalLayout {
+          padding-top: 7px; // React content top: eyebrow ink at y 385
+          spacing: 8px;
+
+          // React .studio-arrangement-header: eyebrow 11/700 uppercase; Reset Order only for a custom arrangement
+          Rectangle {
+            height: root.custom-arrangement ? 26px : 14px;
+
+            Text {
+              x: 0px;
+              y: 0px;
+              height: 14px;
+              text: "ARRANGEMENT";
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-11;
+              font-weight: 700;
+              letter-spacing: 0.66px;
+              color: Tokens.text-muted;
+              vertical-alignment: center;
+            }
+            if root.custom-arrangement: UiButton {
+              x: parent.width - self.width;
+              y: 0px;
+              text: "Reset Order";
+              variant: "ghost";
+              size: "sm";
+            }
+          }
+
+          VerticalLayout {
+            spacing: 4px;
+            for item[idx] in root.arrangement: Rectangle {
+              height: 32px;
+              border-radius: Tokens.radius-sm;
+              background: Tokens.bg-surface;
+              border-width: 1px;
+              border-color: Tokens.border-subtle;
+
+              HorizontalLayout {
+                padding-left: 7px;
+                padding-right: 7px;
+                spacing: 6px;
+
+                Rectangle {
+                  width: 8px;
+                  height: 8px;
+                  y: (parent.height - self.height) / 2;
+                  border-radius: Tokens.radius-full;
+                  background: Tokens.section-color(item.section-type);
+                }
+
+                Text {
+                  horizontal-stretch: 1;
+                  text: item.label;
+                  font-family: Tokens.font-ui;
+                  font-size: Tokens.font-size-12;
+                  color: Tokens.text-primary;
+                  vertical-alignment: center;
+                }
+
+                // React .studio-arrangement-chip-actions: gap 2 px, 26 px icon buttons
+                HorizontalLayout {
+                  spacing: 2px;
+                  UiIconButton {
+                    y: (parent.height - self.height) / 2;
+                    size: "sm";
+                    variant: "ghost";
+                    label: "Move up";
+                    disabled: idx == 0;
+                    icon: @image-url("../../../../resources/icons/tabler/chevron-up.svg");
+                    icon-size: 12px;
+                  }
+                  UiIconButton {
+                    y: (parent.height - self.height) / 2;
+                    size: "sm";
+                    variant: "ghost";
+                    label: "Move down";
+                    disabled: idx == root.arrangement.length - 1;
+                    icon: @image-url("../../../../resources/icons/tabler/chevron-down.svg");
+                    icon-size: 12px;
+                  }
+                  UiIconButton {
+                    y: (parent.height - self.height) / 2;
+                    size: "sm";
+                    variant: "ghost";
+                    label: "Remove";
+                    icon: @image-url("../../../../resources/icons/tabler/x.svg");
+                    icon-size: 12px;
+                  }
+                }
+              }
+            }
+          }
+
+          // Add-section chips: one per section label, two wrapped lines (React flex-wrap, gap 4)
+          VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+              spacing: 4px;
+              alignment: start;
+              for lbl in root.add-labels-line-1: UiButton { text: "+ " + lbl; variant: "secondary"; size: "sm"; }
+            }
+            if root.add-labels-line-2.length > 0: HorizontalLayout {
+              spacing: 4px;
+              alignment: start;
+              for lbl in root.add-labels-line-2: UiButton { text: "+ " + lbl; variant: "secondary"; size: "sm"; }
+            }
+          }
+
+          // React .studio-arrangement-editor: padding-bottom 10, border-bottom 1, margin-bottom 10
+          Rectangle {
+            height: 13px; // 8 px layout gap + 2 = React padding-bottom 10, then the 1 px line, then margin-bottom 10
+            Rectangle {
+              y: 2px;
+              height: 1px;
+              background: Tokens.border-subtle;
+            }
+          }
+        }
+
+        // Tab 2: Metadata (React .studio-meta-grid: columns 88 px | 1fr, gap 6 px rows / 8 px columns)
+        if root.active-tab == 2: VerticalLayout {
+          padding-top: 9px; // React .ui-tabs-panel padding 8 below the scroll container top, +1 for the Inter baseline
+          spacing: 6px;
+
+          HorizontalLayout {
+            height: 15px;
+            padding-bottom: 4px; // React text rows are 15.4 px with the glyphs 1-2 px higher
+            spacing: 8px;
+            Text { width: 88px; text: "Title"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meta-title; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; overflow: elide; }
+          }
+          HorizontalLayout {
+            height: 15px;
+            padding-bottom: 4px; // React text rows are 15.4 px with the glyphs 1-2 px higher
+            spacing: 8px;
+            Text { width: 88px; text: "Author"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meta-author; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; overflow: elide; }
+          }
+          HorizontalLayout {
+            height: 15px;
+            padding-bottom: 4px; // React text rows are 15.4 px with the glyphs 1-2 px higher
+            spacing: 8px;
+            Text { width: 88px; text: "Key"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meta-key; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+          }
+          HorizontalLayout {
+            height: 15px;
+            padding-bottom: 2px; // React text rows are 15.4 px with the glyphs 1-2 px higher
+            spacing: 8px;
+            Text { width: 88px; text: "CCLI"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meta-ccli; font-family: Tokens.font-mono; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+          }
+          HorizontalLayout {
+            height: 14px;
+            padding-bottom: 2px; // React text rows are 15.4 px with the glyphs 1-2 px higher
+            spacing: 8px;
+            Text { width: 88px; text: "Copyright"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meta-copyright; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; overflow: elide; }
+          }
+          HorizontalLayout {
+            height: 19px;
+            spacing: 8px;
+            Text { width: 88px; text: "Tags"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+            HorizontalLayout {
+              horizontal-stretch: 1;
+              spacing: 6px;
+              alignment: start;
+              for tag in root.meta-tags: UiBadge { height: 19px; pad-x: 6.5px; text: tag; tone: "neutral"; }
+            }
+          }
+          HorizontalLayout {
+            height: 26px;
+            spacing: 8px;
+            Rectangle { width: 88px; Text { y: 1px; width: parent.width; height: parent.height; text: "Properties"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; } }
+            UiButton {
+              horizontal-stretch: 1;
+              text: "Edit Properties…";
+              variant: "secondary";
+              size: "sm";
+              clicked => { root.edit-properties-clicked(); }
+            }
+          }
+          HorizontalLayout {
+            height: 26px;
+            spacing: 8px;
+            Rectangle { width: 88px; Text { y: 1px; width: parent.width; height: parent.height; text: "End of Deck"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; } }
+            UiSelect {
+              horizontal-stretch: 1;
+              options: ["Stop at last slide", "Clear lyrics", "Advance to next item"];
+              selected-index <=> root.end-of-deck-idx;
+              compact: true;
+            }
+          }
+          HorizontalLayout {
+            height: 26px;
+            spacing: 8px;
+            Rectangle { width: 88px; Text { y: 1px; width: parent.width; height: parent.height; text: "Empty Slide"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; } }
+            UiSelect {
+              horizontal-stretch: 1;
+              options: ["None", "Start of song", "End of song", "Start & End"];
+              selected-index <=> root.empty-slide-idx;
+              compact: true;
+            }
+          }
+        }
+
+        // Tab 3: Overlays (React .studio-overlay-row: padding 6/8, border 1, gap 6; rows with Clear are 40 px, others 33 px)
+        if root.active-tab == 3: VerticalLayout {
+          padding-top: 7px; // React content top: first row at y 382
+          spacing: 6px;
+
+          Rectangle {
+            height: 40px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 10px;
+              spacing: 8px;
+              Rectangle { horizontal-stretch: 1; Text { y: 1px; width: parent.width; height: parent.height; text: "Content"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; } }
+              HorizontalLayout {
+                spacing: 6px;
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: root.content-live ? "Live" : "Cleared"; tone: root.content-live ? "accent" : "neutral"; }
+                UiButton { y: (parent.height - self.height) / 2; text: "Clear"; variant: "ghost"; size: "sm"; clicked => { root.clear-layer("content"); } }
+              }
+            }
+          }
+          Rectangle {
+            height: 40px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 10px;
+              spacing: 8px;
+              Rectangle { horizontal-stretch: 1; Text { y: 1px; width: parent.width; height: parent.height; text: "Background"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; } }
+              HorizontalLayout {
+                spacing: 6px;
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: root.bg-live ? "Live" : "None"; tone: root.bg-live ? "accent" : "neutral"; }
+                UiButton { y: (parent.height - self.height) / 2; text: "Clear"; variant: "ghost"; size: "sm"; clicked => { root.clear-layer("bg"); } }
+              }
+            }
+          }
+          Rectangle {
+            height: 40px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 10px;
+              spacing: 8px;
+              Rectangle { horizontal-stretch: 1; Text { y: 1px; width: parent.width; height: parent.height; text: "Lower-third message"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; } }
+              HorizontalLayout {
+                spacing: 6px;
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: root.msg-live ? "Live" : "Off"; tone: root.msg-live ? "accent" : "neutral"; }
+                UiButton { y: (parent.height - self.height) / 2; text: "Clear"; variant: "ghost"; size: "sm"; clicked => { root.clear-layer("message"); } }
+              }
+            }
+          }
+          Rectangle {
+            height: 40px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 10px;
+              spacing: 8px;
+              Rectangle { horizontal-stretch: 1; Text { y: 1px; width: parent.width; height: parent.height; text: "Countdown"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; } }
+              HorizontalLayout {
+                spacing: 6px;
+                Text { text: root.countdown-display; font-family: Tokens.font-mono; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: root.overlay-live ? "Live" : "Idle"; tone: root.overlay-live ? "accent" : "neutral"; }
+                UiButton { y: (parent.height - self.height) / 2; text: "Clear"; variant: "ghost"; size: "sm"; clicked => { root.clear-layer("overlay"); } }
+              }
+            }
+          }
+          Rectangle {
+            height: 33px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 9px;
+              spacing: 8px;
+              Text { horizontal-stretch: 1; text: "Ticker"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+              HorizontalLayout {
+                spacing: 6px;
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: "Idle"; tone: "neutral"; }
+              }
+            }
+          }
+          Rectangle {
+            height: 33px;
+            border-radius: Tokens.radius-sm;
+            background: Tokens.bg-surface;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            HorizontalLayout {
+              padding-left: 9px;
+              padding-right: 9px;
+              spacing: 8px;
+              Text { horizontal-stretch: 1; text: "Output Lock"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+              HorizontalLayout {
+                spacing: 6px;
+                UiBadge { y: (parent.height - self.height) / 2; height: 19px; pad-x: 7px; text: root.output-locked ? "Locked" : "Unlocked"; tone: root.output-locked ? "warning" : "neutral"; }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

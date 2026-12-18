@@ -1,0 +1,972 @@
+// ui/panels/edit_mode.slint -- Edit Mode (1:1 Electron SlideEditor.tsx + EditMode.tsx + ElementProps.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens; pure frontend UI, zero backend logic)
+
+import { ScrollView } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import { SlideCardData } from "../models.slint";
+import {
+  UiBadge,
+  UiButton,
+  UiDivider,
+  UiHScroll,
+  UiIconButton,
+  UiNumberInput,
+  UiSelect,
+  UiTabs,
+  UiTextarea,
+  UiTextInput,
+  UiToggle,
+  UiVScroll,
+} from "../primitives/mod.slint";
+
+export component EditModePanel inherits HorizontalLayout {
+  in property <[SlideCardData]> slides: [];
+  in-out property <int> edit-target: 0; // 0=Slide, 1=Template
+  in-out property <int> selected-layer: 0;
+  in-out property <int> slide-layer: 1; // selected layer in Slide mode (React demo: SERMON NOTES)
+  in property <bool> slide-has-override: false; // React: Reset Slide to Template is enabled only for an override
+  in-out property <int> selected-slide: 0;
+  in-out property <int> selected-template: 0;
+  in-out property <string> template-name: "Default Center";
+  in-out property <bool> snap-enabled: true;
+  in-out property <bool> show-safe-area: false; // React starts with Safe Area off
+  in-out property <int> safe-area-pct: 5;
+  // React toolbar: Template mode always shows the Safe % stepper (taller 43 px bar); Slide mode only while Safe Area is on
+  private property <bool> bar-tall: root.show-safe-area || root.edit-target == 1;
+  in-out property <int> font-size-pt: 40;
+  in-out property <int> min-size-pt: 16;
+  in-out property <int> text-align: 1; // 0=Left, 1=Center, 2=Right
+  in-out property <bool> auto-shrink: true;
+  in-out property <bool> uppercase: true;
+  in-out property <string> slide-lines-draft: "Sermon: Grace Abounds\nEphesians 2:8–9";
+  in-out property <string> element-text-draft: "SERMON NOTES"; // text of the selected element (React inspector `Text`)
+  in-out property <string> text-color-draft: "#F2BB2D";
+  in-out property <string> text-stroke-draft: "";
+  in-out property <string> text-shadow-draft: "";
+  in-out property <int> transition-type: 0;
+  in-out property <int> transition-ms: 300;
+  in-out property <int> font-idx: 2; // Montserrat
+  in-out property <int> weight-idx: 3; // Bold (700)
+  in-out property <int> default-for-idx: 1; // 0=None, 1=Song, 2=Scripture, 3=Presentation, 4=Media
+  in-out property <int> pos-x-pct: 10;
+  in-out property <int> pos-y-pct: 18;
+  in-out property <int> pos-w-pct: 80;
+  in-out property <int> pos-h-pct: 16;
+  in-out property <int> opacity-pct: 100;
+  in-out property <int> rotation-deg: 0;
+  in-out property <int> line-height-pct: 115;
+
+  callback layer-context-menu(int, length, length);
+  callback slide-thumb-context-menu(int, length, length);
+  callback input-context-menu(length, length);
+
+  // One inspector serves both tabs: swap the element values with the tab (React: Slide = SERMON NOTES text box, Template = Lyric Content)
+  changed edit-target => {
+    if (root.edit-target == 1) {
+      root.pos-x-pct = 8;
+      root.pos-y-pct = 14;
+      root.pos-w-pct = 84;
+      root.pos-h-pct = 72;
+      root.font-idx = 0;
+      root.weight-idx = 2;
+      root.font-size-pt = 64;
+      root.line-height-pct = 125;
+      root.uppercase = false;
+      root.text-color-draft = "#FFFFFF";
+      root.text-shadow-draft = "0 4px 20px rgba(0, 0, 0, 0.75)";
+    } else {
+      root.pos-x-pct = 10;
+      root.pos-y-pct = 18;
+      root.pos-w-pct = 80;
+      root.pos-h-pct = 16;
+      root.font-idx = 2;
+      root.weight-idx = 3;
+      root.font-size-pt = 40;
+      root.line-height-pct = 115;
+      root.uppercase = true;
+      root.text-color-draft = "#F2BB2D";
+      root.text-shadow-draft = "";
+    }
+  }
+
+  spacing: 0px;
+
+  // LEFT COLUMN (260px incl. the 1 px divider, like React's grid column): Slide | Template Switch + Layers / Template Picker
+  Rectangle {
+    width: 259px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Target switcher (Slide | Template)
+      Rectangle {
+        height: 40px;
+        background: Tokens.bg-base;
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          UiTabs {
+            horizontal-stretch: 1;
+            y: 7px;
+            items: ["Slide", "Template"];
+            active-index <=> root.edit-target;
+            variant: "pill";
+            compact: true;
+          }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      // Slide Mode Left Column (SlideEditor.tsx lines 983-1129)
+      if root.edit-target == 0: VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 0px;
+
+        Rectangle {
+          height: 47px; // React .studio-edit-pane-header: padding 10/12 around a 26 px button + 1 px border
+          HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            Text {
+              horizontal-stretch: 1;
+              text: "SLIDE LAYERS";
+              font-family: Tokens.font-ui;
+              font-size: 11px;
+              font-weight: 700;
+              letter-spacing: 0.88px;
+              color: Tokens.text-secondary;
+              vertical-alignment: center;
+            }
+            UiButton {
+              y: 10px;
+              text: "+ Element";
+              variant: "primary";
+              size: "sm";
+              has-icon: true;
+              icon-trailing: true;
+              icon: @image-url("../../../../resources/icons/tabler/chevron-down.svg");
+            }
+          }
+          Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+        }
+
+        ScrollView {
+          vertical-stretch: 1;
+          VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            alignment: start;
+
+            for layer[idx] in [
+              { title: "Slide Content", kind: "content", z: 2, locked: false, hidden: false },
+              { title: "SERMON NOTES", kind: "text", z: 1, locked: false, hidden: false },
+            ]: Rectangle {
+              height: 44px;
+              border-radius: Tokens.radius-md;
+              border-width: 1px;
+              background: idx == root.slide-layer ? Tokens.select-bg : (lt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
+              border-color: idx == root.slide-layer ? Tokens.select-border : Tokens.border-subtle;
+
+              HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 6px;
+                spacing: 6px;
+
+                VerticalLayout {
+                  horizontal-stretch: 1;
+                  alignment: center;
+                  spacing: 1px;
+                  Text { text: layer.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
+                  Text { text: "z: " + layer.z + " · " + layer.kind + (layer.locked ? " · Locked" : (idx == root.slide-layer ? " · Selected" : "")); font-family: Tokens.font-mono; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+                }
+
+                UiIconButton {
+                  y: 9px;
+                  size: "sm";
+                  variant: "ghost";
+                  label: "Toggle Visibility";
+                  icon: @image-url("../../../../resources/icons/tabler/eye.svg");
+                  icon-size: 14px;
+                }
+                UiIconButton {
+                  y: 9px;
+                  size: "sm";
+                  variant: "ghost";
+                  label: "Toggle Lock";
+                  icon: layer.locked
+                    ? @image-url("../../../../resources/icons/tabler/lock.svg")
+                    : @image-url("../../../../resources/icons/tabler/lock-open.svg");
+                  icon-size: 14px;
+                }
+              }
+
+              lt := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.slide-layer = idx; }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Bring Up | Send Down | Duplicate (React .studio-edit-left-actions: padding 10/12, gap 6, border-top)
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          padding-top: 10px;
+          padding-bottom: 10px;
+          spacing: 6px;
+          UiButton { horizontal-stretch: 1; text: "Bring Up"; variant: "secondary"; size: "sm"; }
+          UiButton { horizontal-stretch: 1; text: "Send Down"; variant: "secondary"; size: "sm"; }
+          UiButton { horizontal-stretch: 1; text: "Duplicate"; variant: "secondary"; size: "sm"; }
+        }
+
+        // Per-Slide Override card (React .studio-edit-override-card: surface band, border-top, padding 10/12, gap 8)
+        Rectangle {
+          background: Tokens.bg-surface;
+          height: ov-col.preferred-height;
+          Rectangle { y: 0px; height: 1px; background: Tokens.border-subtle; }
+          ov-col := VerticalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 11px;
+            padding-bottom: 10px;
+            spacing: 8px;
+            Text { text: "PER-SLIDE OVERRIDE"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            Text {
+              text: root.slide-has-override
+                ? "Slide " + (root.selected-slide + 1) + " overrides Title + Subtitle."
+                : "Slide " + (root.selected-slide + 1) + " inherits Title + Subtitle.";
+              font-family: Tokens.font-ui;
+              font-size: 11px;
+              color: Tokens.text-secondary;
+              wrap: word-wrap;
+            }
+            UiButton { text: "Reset Slide to Template"; variant: "secondary"; size: "sm"; disabled: !root.slide-has-override; }
+          }
+        }
+      }
+
+      // Template Mode Left Column (EditMode.tsx): pane header, template fields, layers, Bring Up | Send Down.
+      // Duplicate / Delete live in the layer right-click menu only (round 23 gap 5); the Rust menu logic is not finished yet.
+      if root.edit-target == 1: VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 0px;
+
+        Rectangle {
+          height: 47px; // React .studio-edit-pane-header: padding 10/12 around a 26 px button + 1 px border
+          HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: "TEMPLATE"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+            UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; }
+            UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; }
+          }
+          Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+        }
+
+        // React .studio-edit-section: padding 10/12, gap 8, 32 px fields with 13 px text
+        VerticalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          padding-top: 10px;
+          padding-bottom: 10px;
+          spacing: 8px;
+          UiSelect {
+            options: ["Default Center", "Top Half Centered", "Lower Third", "Scripture Classic", "Title Card"];
+            selected-index <=> root.selected-template;
+            compact: false;
+            text-px: 13px;
+            pad-x: 11px;
+          }
+          UiTextInput {
+            label: "Template Name";
+            text <=> root.template-name;
+            field-height: 32px;
+            text-px: 13px;
+            pad-x: 11px;
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+          Text { height: 12px; text: "DEFAULT FOR"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+          UiSelect {
+            options: ["None", "Song", "Scripture", "Presentation", "Media"];
+            selected-index <=> root.default-for-idx;
+            compact: false;
+            text-px: 13px;
+            pad-x: 11px;
+          }
+        }
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+        Rectangle {
+          height: 35px; // pane header without buttons (React: border at y 329)
+          Text { x: 12px; height: parent.height; text: "LAYERS (1)"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+          Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+        }
+
+        VerticalLayout {
+          vertical-stretch: 1;
+          padding: 8px;
+          spacing: 4px;
+          alignment: start;
+
+          // The one layer of the demo template (React data): Lyric Content, z 1, content, selected
+          Rectangle {
+            height: 44px;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            background: Tokens.select-bg;
+            border-color: Tokens.select-border;
+            HorizontalLayout {
+              padding-left: 10px;
+              padding-right: 10px;
+              spacing: 8px;
+              VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: "Lyric Content"; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
+                Text { text: "z: 1 · content"; font-family: Tokens.font-ui; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+              }
+              UiBadge { y: 12px; text: "Selected"; tone: "neutral"; }
+            }
+            TouchArea {
+              mouse-cursor: pointer;
+              clicked => { root.selected-layer = 0; }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.layer-context-menu(0, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+              }
+            }
+          }
+        }
+
+        // Bring Up | Send Down (React .studio-edit-left-actions: padding 10/12, gap 6, border-top)
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          padding-top: 10px;
+          padding-bottom: 10px;
+          spacing: 6px;
+          UiButton { width: (parent.width - 30px) / 2; text: "Bring Up"; variant: "secondary"; size: "sm"; }
+          UiButton { width: (parent.width - 30px) / 2; text: "Send Down"; variant: "secondary"; size: "sm"; }
+        }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // CENTER COLUMN: Add Toolbar + 16:9 Stage Canvas + Bottom Slide Filmstrip (in Slide mode)
+  Rectangle {
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    background: Tokens.bg-canvas;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Top Add Toolbar
+      Rectangle {
+        height: root.bar-tall ? 43px : 39px;
+        background: Tokens.bg-base;
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: root.edit-target == 0 ? 14px : 11px;
+          spacing: 4px;
+
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Text"; variant: "secondary"; size: "sm"; }
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 7.5px; label-px: 11px; text: "+ Shape"; variant: "secondary"; size: "sm"; }
+          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Image"; variant: "secondary"; size: "sm"; }
+          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Media"; variant: "secondary"; size: "sm"; }
+          // React: slide editor order is Timer, Copyright; template editor order is Copyright, Timer
+          if root.edit-target == 0: UiButton { y: 6px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; }
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Copyright"; variant: "secondary"; size: "sm"; }
+          if root.edit-target == 1: UiButton { y: 8px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; }
+
+          Rectangle { horizontal-stretch: 1; }
+
+          UiButton {
+            y: root.bar-tall ? 8px : 6px;
+            pad-x: root.edit-target == 1 ? 8px : 7.5px; // template toolbar: React Snap 63 px, Safe Area 67 px
+            label-px: 11px;
+            text: root.snap-enabled ? "Snap ON" : "Snap OFF";
+            variant: root.snap-enabled ? "primary" : "secondary";
+            size: "sm";
+            clicked => { root.snap-enabled = !root.snap-enabled; }
+          }
+          UiButton {
+            y: root.bar-tall ? 8px : 6px;
+            pad-x: root.edit-target == 1 ? 7.5px : 8px;
+            label-px: 11px;
+            text: "Safe Area";
+            variant: root.show-safe-area ? "primary" : "secondary";
+            size: "sm";
+            clicked => { root.show-safe-area = !root.show-safe-area; }
+          }
+          // template toolbar: React gap label -> stepper is 2 px wider than the layout spacing
+          if root.edit-target == 1: Rectangle {
+            width: safe-label.preferred-width + 2px;
+            safe-label := Text { x: 0px; width: self.preferred-width; text: "Safe %"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
+          }
+          if root.bar-tall: UiNumberInput {
+            y: 6px;
+            width: 96px;
+            horizontal-stretch: 0;
+            height: 30px;
+            field-height: 30px;
+            value <=> root.safe-area-pct;
+            min: 0;
+            max: 15;
+            step: 1;
+          }
+          Rectangle { width: 1px; } // with the 4 px spacing on both sides: React's 9 px gap between stepper and label
+          // template mode: React gap stepper -> counter is 4 px, so the box is 5 px narrower and the text hangs left
+          Rectangle {
+            width: counter.preferred-width - (root.edit-target == 1 ? 5px : 0px);
+            counter := Text {
+              x: root.edit-target == 1 ? -5px : 0px;
+              width: self.preferred-width;
+              text: root.edit-target == 0 ? ("Slide " + (root.selected-slide + 1) + " / 10 · 1920×1080") : "1920×1080";
+              font-family: Tokens.font-mono;
+              font-size: root.edit-target == 0 ? 11px : 13px; // React template counter is 13 px
+              color: Tokens.text-muted;
+              vertical-alignment: center;
+            }
+          }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      // 16:9 Interactive-style Canvas Viewport
+      Rectangle {
+        vertical-stretch: 1;
+        background: Tokens.bg-canvas;
+        clip: true;
+
+        private property <length> max-w: max(320px, self.width - 40px);
+        private property <length> max-h: max(180px, self.height - 40px);
+        private property <length> frame-w: min(max-w, max-h * 16 / 9);
+        private property <length> frame-h: frame-w * 9 / 16;
+        private property <float> design-scale: frame-w / 1920px; // React draws 1920x1080 design units scaled to the frame
+
+        stage-frame := Rectangle {
+          x: (parent.width - frame-w) / 2;
+          y: (parent.height - frame-h) / 2;
+          width: frame-w;
+          height: frame-h;
+          background: #60370C; // React preview slide, both tabs
+          border-radius: Tokens.radius-sm;
+          border-width: 1px;
+          border-color: Tokens.border-default;
+          drop-shadow-offset-y: 14px;
+          drop-shadow-blur: 40px;
+          drop-shadow-color: #00000073;
+          clip: true;
+
+          // Slide mode: the two elements of template Title + Subtitle (header selected, body below)
+          if root.edit-target == 0: Rectangle {
+            Text {
+              x: parent.width * 0.1;
+              y: parent.height * 0.36 - 4px;
+              width: parent.width * 0.8;
+              height: parent.height * 0.48;
+              text: root.slide-lines-draft;
+              font-family: "Montserrat";
+              font-size: 56px * design-scale;
+              font-weight: 600;
+              line-height-factor: 1.24; // React line pitch 36 px vs 29 px natural at this size
+              color: #FFFFFF;
+              horizontal-alignment: center;
+              vertical-alignment: center;
+              wrap: word-wrap;
+            }
+
+            title-box := Rectangle {
+              x: parent.width * 0.1;
+              y: parent.height * 0.18;
+              width: parent.width * 0.8;
+              height: parent.height * 0.16;
+              background: transparent;
+              border-width: root.slide-layer == 1 ? 2px : 0px;
+              border-color: Tokens.accent-default;
+
+              Text {
+                y: 12px; // React draws the header text 12 px below the box centre
+                width: parent.width;
+                height: parent.height;
+                text: root.element-text-draft;
+                font-family: "Montserrat";
+                font-size: 40px * design-scale;
+                font-weight: 700;
+                color: #F2BB2D;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+              }
+
+              // 8 resize handles: 10 px, 2 px accent border, 2 px radius, centred on the box edge (React .studio-edit-handle)
+              if root.slide-layer == 1: Rectangle { x: -3px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: (parent.width - 10px) / 2; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+              if root.slide-layer == 1: Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            }
+          }
+
+          // Template mode: Lyric Content element inside the safe inset (React content_inset), Inter 600 at 64 pt scaled
+          if root.edit-target == 1: elem-box := Rectangle {
+            // React lays the element out inside the frame's 1 px border: 1 px offset, (size - 2 px) basis
+            x: 1px + (parent.width - 2px) * (root.safe-area-pct / 100 + 0.08 * (1 - 2 * root.safe-area-pct / 100));
+            y: 1px + (parent.height - 2px) * (root.safe-area-pct / 100 + 0.14 * (1 - 2 * root.safe-area-pct / 100));
+            width: (parent.width - 2px) * 0.84 * (1 - 2 * root.safe-area-pct / 100);
+            height: (parent.height - 2px) * 0.72 * (1 - 2 * root.safe-area-pct / 100);
+            background: transparent;
+            border-width: 2px;
+            border-color: Tokens.accent-default;
+
+            Text {
+              width: parent.width;
+              height: parent.height;
+              text: "Amazing grace, how sweet the sound\nThat saved a wretch like me";
+              font-family: Tokens.font-ui;
+              font-size: 64px * design-scale;
+              font-weight: 600;
+              line-height-factor: 1.19; // React line pitch 40 px at this size
+              color: #FFFFFF;
+              horizontal-alignment: root.text-align == 0 ? left : (root.text-align == 2 ? right : center);
+              vertical-alignment: center;
+              wrap: word-wrap;
+            }
+
+            // 8 resize handles: 10 px, 2 px accent border, 2 px radius, centred on the box edge (React .studio-edit-handle)
+            Rectangle { x: -3px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: (parent.width - 10px) / 2; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: parent.width - 7px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: parent.width - 7px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: parent.width - 7px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+            Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+          }
+
+          // Safe area guide: 1 px dashed line (3 px on, 2 px off, white 32 %) inset by safe-area-pct, tag chip top-left
+          if root.show-safe-area: safe-guide := Rectangle {
+            x: parent.width * root.safe-area-pct / 100;
+            y: parent.height * root.safe-area-pct / 100;
+            width: parent.width * (100 - 2 * root.safe-area-pct) / 100;
+            height: parent.height * (100 - 2 * root.safe-area-pct) / 100;
+
+            for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: 0px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
+            for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: parent.height - 1px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
+            for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: 0px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
+            for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: parent.width - 1px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
+
+            Rectangle {
+              x: 6px;
+              y: 6px;
+              width: tag-text.preferred-width + 10px;
+              height: tag-text.preferred-height;
+              border-radius: 3px;
+              background: #0D0B08A6;
+              tag-text := Text {
+                x: 5px;
+                y: 0px;
+                text: "Title Safe (" + root.safe-area-pct + "%)";
+                font-family: Tokens.font-ui; // React shows this chip in the UI font (its --font-mono is unset)
+                font-size: 10px;
+                color: #FFFFFF8C;
+              }
+            }
+          }
+        }
+      }
+
+      // Bottom Slide Filmstrip (Slide mode only -- SlideEditor.tsx lines 1320-1370)
+      if root.edit-target == 0: Rectangle {
+        height: 110px;
+        background: Tokens.bg-base;
+
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+
+        // React: padding 10/14, gap 10, 15 px classic scrollbar; 10 cards of 124x74 + the + Slide card of the same size
+        UiHScroll {
+          y: 1px;
+          width: parent.width;
+          height: parent.height - 1px;
+          content-w: 1492px;
+
+          HorizontalLayout {
+            width: 1492px;
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 10px;
+            spacing: 10px;
+            alignment: start;
+
+            for i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
+              width: 124px;
+              height: 74px;
+              border-radius: Tokens.radius-sm;
+              border-width: 1px;
+              border-color: i == root.selected-slide ? Tokens.accent-default : Tokens.border-default;
+              background: Tokens.bg-surface;
+
+              // thumbnail: black 16:9 render of the slide, centred in the card (React .studio-edit-filmstrip-thumb)
+              Rectangle {
+                x: 0px;
+                y: (parent.height - 69px) / 2;
+                width: parent.width;
+                height: 69px;
+                background: #000000;
+                clip: true;
+
+                Text {
+                  y: parent.height * 0.18;
+                  width: parent.width;
+                  height: parent.height * 0.16;
+                  text: "SERMON NOTES";
+                  font-family: "Montserrat";
+                  font-size: 40px * 124 / 1920;
+                  font-weight: 700;
+                  color: #F2BB2D;
+                  horizontal-alignment: center;
+                  vertical-alignment: center;
+                }
+                Text {
+                  y: parent.height * 0.36;
+                  width: parent.width;
+                  height: parent.height * 0.48;
+                  text: i == 0 ? "Sermon: Grace Abounds\nEphesians 2:8–9" : ("Point " + i);
+                  font-family: "Montserrat";
+                  font-size: 56px * 124 / 1920;
+                  font-weight: 600;
+                  color: #FFFFFF;
+                  horizontal-alignment: center;
+                  vertical-alignment: center;
+                }
+              }
+
+              // number label top-left (Rust card layout), OVR badge top-right only for an overridden slide (React)
+              Text {
+                x: 7px;
+                y: 5px;
+                text: i < 9 ? ("0" + (i + 1)) : "10";
+                font-family: Tokens.font-mono;
+                font-size: 9px;
+                color: Tokens.text-secondary;
+              }
+              if i == root.selected-slide && root.slide-has-override: Rectangle {
+                x: parent.width - 34px;
+                y: 4px;
+                width: 28px;
+                height: 14px;
+                border-radius: 3px;
+                background: Tokens.accent-default;
+                Text { text: "OVR"; width: parent.width; height: parent.height; font-family: Tokens.font-mono; font-size: 8px; font-weight: 700; color: Tokens.text-on-accent; horizontal-alignment: center; vertical-alignment: center; }
+              }
+
+              // selection ring: React adds box-shadow 0 0 0 1px accent outside the 1 px accent border
+              if i == root.selected-slide: Rectangle {
+                x: -1px;
+                y: -1px;
+                width: 126px;
+                height: 76px;
+                border-radius: Tokens.radius-sm + 1px;
+                border-width: 1px;
+                border-color: Tokens.accent-default;
+              }
+
+              TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-slide = i; }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.slide-thumb-context-menu(i, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                }
+              }
+            }
+
+            // + Slide card: same size as a slide card (user decision C7)
+            Rectangle {
+              width: 124px;
+              height: 74px;
+              border-radius: Tokens.radius-md;
+              border-width: 1px;
+              border-color: add-touch.has-hover ? Tokens.border-strong : Tokens.border-default;
+              background: add-touch.has-hover ? Tokens.bg-hover : Tokens.bg-surface;
+
+              VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                // React: IconPlus size 14 stroke 2
+                Rectangle {
+                  height: 14px;
+                  Image { source: @image-url("../../../../resources/icons/tabler/plus.svg"); width: 14px; height: 14px; colorize: Tokens.text-secondary; }
+                }
+                Text { text: "Slide"; font-family: Tokens.font-ui; font-size: 12px; font-weight: 500; color: Tokens.text-primary; horizontal-alignment: center; }
+              }
+              add-touch := TouchArea { mouse-cursor: pointer; }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // RIGHT COLUMN (310px incl. the 1 px divider): ElementProps Inspector (ElementProps.tsx)
+  Rectangle {
+    width: 309px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Header: 40 px, 11 px / 700 / 0.08em title, kind badge (React .studio-edit-pane-header)
+      Rectangle {
+        height: 40px;
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          Text { horizontal-stretch: 1; text: "ELEMENT INSPECTOR"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+          UiBadge { y: 9px; text: root.edit-target == 0 ? "Text Box" : "Lyric Content"; tone: "neutral"; pad-x: root.edit-target == 0 ? 6px : 7px; }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      // Live banner: margin 10 12 0, 32 px, amber, 7 px dot (React .studio-edit-live-banner)
+      Rectangle {
+        height: 42px;
+        Rectangle {
+          x: 12px;
+          y: 10px;
+          width: parent.width - 24px;
+          height: 32px;
+          border-radius: Tokens.radius-md;
+          border-width: 1px;
+          border-color: #F59E0B73;
+          background: #F59E0B1A;
+          HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            Rectangle { width: 7px; height: 7px; y: (parent.height - self.height) / 2; border-radius: Tokens.radius-full; background: Tokens.accent-default; }
+            Text {
+              horizontal-stretch: 1;
+              text: root.edit-target == 0 ? "Applies to output on re-select" : "Live template — updates output on Save";
+              font-family: Tokens.font-ui;
+              font-size: 11px;
+              font-weight: 500;
+              color: Tokens.accent-default;
+              vertical-alignment: center;
+            }
+          }
+        }
+      }
+
+      UiVScroll {
+        vertical-stretch: 1;
+        classic: true;
+        content-h: content-col.preferred-height;
+
+        content-col := VerticalLayout {
+          width: parent.inner-width;
+          alignment: start;
+
+          // Section 1: Position & Size (percent, label inline, 30 px fields), align bar, Rotation
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { text: "POSITION & SIZE"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            HorizontalLayout {
+              spacing: 16px;
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value <=> root.pos-x-pct; min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value <=> root.pos-y-pct; min: 0; max: 100; step: 1; suffix: "%"; }
+            }
+            HorizontalLayout {
+              spacing: 16px;
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value <=> root.pos-w-pct; min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value <=> root.pos-h-pct; min: 4; max: 100; step: 1; suffix: "%"; }
+            }
+            // 6 buttons over the full width, 12 px between the horizontal and the vertical group
+            HorizontalLayout {
+              spacing: 12px;
+              HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); } }
+              }
+              HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); } }
+              }
+            }
+            HorizontalLayout {
+              spacing: 8px;
+              VerticalLayout {
+                horizontal-stretch: 0;
+                width: (parent.width - 8px) / 2; // one grid column, like React's .studio-edit-grid-2
+                spacing: 4px;
+                Text { text: "Rotation (°)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.rotation-deg; min: -180; max: 180; step: 1; }
+              }
+              Rectangle { horizontal-stretch: 1; }
+            }
+          }
+
+          Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+          // Section 2: Typography & Auto-Fit
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { text: "TYPOGRAPHY & AUTO-FIT"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            if root.edit-target == 0: UiTextarea {
+              label: "Text";
+              text-px: 13px;
+              pad-x: 11px;
+              pad-y: 10px;
+              text <=> root.element-text-draft;
+              box-height: 60px;
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+            }
+            HorizontalLayout {
+              spacing: 6px;
+              UiSelect {
+                horizontal-stretch: 1;
+                options: ["Inter", "Noto Sans", "Montserrat", "Lora", "Playfair Display", "Bebas Neue"];
+                selected-index <=> root.font-idx;
+                text-px: 13px;
+                pad-x: 10px;
+                compact: true;
+              }
+              UiSelect {
+                width: 112px;
+                options: ["Regular (400)", "Medium (500)", "SemiBold (600)", "Bold (700)"];
+                selected-index <=> root.weight-idx;
+                text-px: 13px;
+                pad-x: 10px;
+                compact: true;
+              }
+            }
+            HorizontalLayout {
+              spacing: 8px;
+              VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: "Size (pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.font-size-pt; min: 12; max: 160; step: 2; }
+              }
+              VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: "Line Height"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.line-height-pct; min: 90; max: 220; step: 5; divisor: 100; }
+              }
+            }
+            // Auto-Shrink: label left, toggle right
+            HorizontalLayout {
+              height: 18px;
+              Text { text: "Auto-Shrink (min " + root.min-size-pt + "pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
+              Rectangle { horizontal-stretch: 1; }
+              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.auto-shrink; }
+            }
+            if root.auto-shrink: UiNumberInput { field-height: 30px; label: "Min Size (pt)"; value <=> root.min-size-pt; min: 8; max: 72; step: 1; }
+            HorizontalLayout {
+              spacing: 4px;
+              UiButton { horizontal-stretch: 1; text: "Left"; variant: root.text-align == 0 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 0; } }
+              UiButton { horizontal-stretch: 1; text: "Center"; variant: root.text-align == 1 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 1; } }
+              UiButton { horizontal-stretch: 1; text: "Right"; variant: root.text-align == 2 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 2; } }
+            }
+            // Uppercase: label left, toggle right
+            HorizontalLayout {
+              height: 18px;
+              Text { text: "Uppercase"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
+              Rectangle { horizontal-stretch: 1; }
+              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.uppercase; }
+            }
+          }
+
+          Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+          // Section 3: Fill - Stroke - Shadow, Opacity at the end
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { text: "FILL · STROKE · SHADOW"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            UiTextInput { label: "Text Color"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-color-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Text Stroke"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-stroke-draft; placeholder: "2px #000000"; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Text Shadow"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-shadow-draft; placeholder: "0 4px 20px rgba(0, 0, 0, 0.75)"; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            HorizontalLayout {
+              spacing: 8px;
+              VerticalLayout {
+                horizontal-stretch: 0;
+                width: (parent.width - 8px) / 2; // one grid column, like React's .studio-edit-grid-2
+                spacing: 4px;
+                Text { text: "Opacity"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.opacity-pct; min: 5; max: 100; step: 5; divisor: 100; }
+              }
+              Rectangle { horizontal-stretch: 1; }
+            }
+
+            if root.edit-target == 1: VerticalLayout {
+              spacing: 8px;
+              UiDivider {}
+              Text { text: "TEMPLATE TRANSITION"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+              HorizontalLayout {
+                spacing: 6px;
+                UiSelect { horizontal-stretch: 1; options: ["Fade", "None"]; selected-index <=> root.transition-type; compact: true; }
+                UiNumberInput { value <=> root.transition-ms; min: 0; max: 3000; step: 50; suffix: "ms"; }
+              }
+            }
+          }
+        }
+      }
+
+      UiDivider {}
+
+      // Sticky Inspector Footer
+      VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        UiButton {
+          text: root.edit-target == 0 ? "Save Slide Override" : "Save Template";
+          variant: "primary";
+          size: "md";
+        }
+        if root.edit-target == 1: UiButton {
+          text: "Apply to Live Output";
+          variant: "secondary";
+          size: "sm";
+        }
+      }
+    }
+  }
+}

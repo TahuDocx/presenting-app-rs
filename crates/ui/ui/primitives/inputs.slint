@@ -1,0 +1,359 @@
+// ui/primitives/inputs.slint -- TextInput, Textarea, NumberInput, and Slider primitives (M0.2).
+// Layer: ui  Rank: 1 (strict primitive leaf; emits right-click hook for dark input ContextMenu)
+// Invariant: Zero hardcoded hex colors; inputs expose context-menu-requested for studio dark menus.
+
+import { Tokens } from "../tokens.slint";
+
+// 12. TextInput -- studio-dense input + optional label/helper/error + right-click context menu hook
+export component UiTextInput inherits VerticalLayout {
+  in property <string> label: "";
+  in-out property <string> text: "";
+  in property <string> placeholder: "";
+  in property <string> helper: "";
+  in property <string> error: "";
+  in property <bool> mono: false;
+  in property <bool> compact: true;
+  in property <length> field-height: 0px; // > 0 overrides the compact / regular height
+  in property <length> text-px: 12px; // value / placeholder size (React edit-mode inspector inputs use 13 px)
+  in property <length> pad-x: 8px; // left / right padding of the value
+  in property <bool> focus-ring: false; // React-style 2 px outer ring while focused (Bible reference input)
+  in property <bool> has-leading-icon: false;
+  in property <image> leading-icon;
+  callback edited(string);
+  callback accepted(string);
+  callback context-menu-requested(length, length);
+
+  spacing: Tokens.space-4;
+
+  if root.label != "": Text {
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-12;
+    font-weight: 500;
+    color: Tokens.text-secondary;
+  }
+
+  field := Rectangle {
+    height: root.field-height > 0px ? root.field-height : (root.compact ? 26px : 32px);
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    background: Tokens.bg-surface;
+    border-color: root.error != ""
+      ? Tokens.danger-fg
+      : (input.has-focus ? Tokens.ring-focus : Tokens.border-default);
+
+    if root.focus-ring && input.has-focus: Rectangle {
+      x: -2px;
+      y: -2px;
+      width: parent.width + 4px;
+      height: parent.height + 4px;
+      border-radius: Tokens.radius-md + 2px;
+      border-width: 2px;
+      border-color: Tokens.ring-focus;
+    }
+
+    HorizontalLayout {
+      padding-left: root.pad-x;
+      padding-right: root.pad-x;
+      spacing: Tokens.space-6;
+
+      if root.has-leading-icon: Image {
+        source: root.leading-icon;
+        width: 14px;
+        height: 14px;
+        y: (parent.height - self.height) / 2;
+        colorize: Tokens.text-muted;
+      }
+
+      Rectangle {
+        horizontal-stretch: 1;
+        clip: true;
+
+        if root.text == "" && root.placeholder != "": Text {
+          width: parent.width;
+          height: parent.height;
+          text: root.placeholder;
+          font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+          font-size: root.text-px;
+          color: Tokens.text-muted;
+          vertical-alignment: center;
+        }
+
+        input := TextInput {
+          width: parent.width;
+          height: parent.height;
+          text <=> root.text;
+          font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+          font-size: root.text-px;
+          color: Tokens.text-primary;
+          selection-background-color: Tokens.accent-subtle;
+          selection-foreground-color: Tokens.text-primary;
+          vertical-alignment: center;
+          edited => { root.edited(self.text); }
+          accepted => { root.accepted(self.text); }
+        }
+      }
+    }
+
+    // Intercept right-click to open the app-drawn dark input context menu.
+    TouchArea {
+      pointer-event(event) => {
+        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+      }
+      clicked => { input.focus(); }
+    }
+  }
+
+  if root.error != "": Text {
+    text: root.error;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-11;
+    color: Tokens.danger-fg;
+  }
+
+  if root.error == "" && root.helper != "": Text {
+    text: root.helper;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-11;
+    color: Tokens.text-muted;
+  }
+}
+
+// 13. Textarea -- multiline input with dark context-menu hook
+export component UiTextarea inherits VerticalLayout {
+  in property <string> label: "";
+  in-out property <string> text: "";
+  in property <string> placeholder: "";
+  in property <length> box-height: 76px;
+  in property <length> text-px: 12px; // React edit-mode inspector textarea uses 13 px
+  in property <length> pad-x: 8px;
+  in property <length> pad-y: 6px;
+  callback edited(string);
+  callback context-menu-requested(length, length);
+
+  spacing: Tokens.space-4;
+
+  if root.label != "": Text {
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-12;
+    font-weight: 500;
+    color: Tokens.text-secondary;
+  }
+
+  Rectangle {
+    height: root.box-height;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    background: Tokens.bg-surface;
+    border-color: area.has-focus ? Tokens.ring-focus : Tokens.border-default;
+    clip: true;
+
+    if root.text == "" && root.placeholder != "": Text {
+      x: root.pad-x;
+      y: root.pad-y;
+      text: root.placeholder;
+      font-family: Tokens.font-ui;
+      font-size: root.text-px;
+      color: Tokens.text-muted;
+    }
+
+    area := TextInput {
+      x: root.pad-x;
+      y: root.pad-y;
+      width: parent.width - 2 * root.pad-x;
+      height: parent.height - 2 * root.pad-y;
+      single-line: false;
+      wrap: word-wrap;
+      text <=> root.text;
+      font-family: Tokens.font-ui;
+      font-size: root.text-px;
+      color: Tokens.text-primary;
+      selection-background-color: Tokens.accent-subtle;
+      selection-foreground-color: Tokens.text-primary;
+      edited => { root.edited(self.text); }
+    }
+
+    TouchArea {
+      pointer-event(event) => {
+        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+      }
+      clicked => { area.focus(); }
+    }
+  }
+}
+
+// 14. NumberInput -- spinbutton with - / + steppers & min/max clamping
+export component UiNumberInput inherits HorizontalLayout {
+  in property <string> label: "";
+  in-out property <int> value: 1;
+  in property <int> min: 0;
+  in property <int> max: 100;
+  in property <int> step: 1;
+  in property <string> suffix: "";
+  in property <length> field-height: 26px; // React toolbar Safe % stepper is 30 px
+  in property <int> divisor: 1; // shown value = value / divisor (Line Height 115 shows 1.15)
+  in property <bool> fill: false; // true: the field grows to the row width (label inline, React grid)
+  in property <length> label-width: 0px; // minimum width of the inline label, so X/Y/W/H fields share one width
+  callback changed(int);
+
+  spacing: Tokens.space-6;
+  alignment: root.fill ? stretch : start;
+
+  if root.label != "": Text {
+    min-width: root.label-width;
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-12;
+    color: Tokens.text-secondary;
+    vertical-alignment: center;
+  }
+
+  Rectangle {
+    horizontal-stretch: root.fill ? 1 : 0;
+    height: root.field-height;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border-default;
+    background: Tokens.bg-surface;
+    clip: true;
+
+    HorizontalLayout {
+      spacing: 0px;
+
+      Rectangle {
+        width: 27px;
+        background: dec-touch.has-hover ? Tokens.bg-hover : transparent;
+        // React: IconMinus size 14 stroke 2
+        Image {
+          source: @image-url("../../../../resources/icons/tabler/minus.svg");
+          width: 14px;
+          height: 14px;
+          colorize: root.value <= root.min ? Tokens.text-muted : Tokens.text-primary;
+        }
+        dec-touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => {
+            if (root.value - root.step >= root.min) {
+              root.value -= root.step;
+            } else {
+              root.value = root.min;
+            }
+            root.changed(root.value);
+          }
+        }
+      }
+
+      Rectangle { width: 1px; background: Tokens.border-default; }
+
+      Rectangle {
+        min-width: 40px; // 27 + 1 + 40 + 1 + 27 = 96, the React toolbar stepper width
+        HorizontalLayout {
+          padding-left: 8px;
+          padding-right: 8px;
+          alignment: center;
+          Text {
+            text: root.suffix != "" ? (root.value + root.suffix) : (root.divisor > 1 ? ("" + root.value / root.divisor) : ("" + root.value));
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-12;
+            color: Tokens.text-primary;
+            vertical-alignment: center;
+          }
+        }
+      }
+
+      Rectangle { width: 1px; background: Tokens.border-default; }
+
+      Rectangle {
+        width: 27px;
+        background: inc-touch.has-hover ? Tokens.bg-hover : transparent;
+        // React: IconPlus size 14 stroke 2
+        Image {
+          source: @image-url("../../../../resources/icons/tabler/plus.svg");
+          width: 14px;
+          height: 14px;
+          colorize: root.value >= root.max ? Tokens.text-muted : Tokens.text-primary;
+        }
+        inc-touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => {
+            if (root.value + root.step <= root.max) {
+              root.value += root.step;
+            } else {
+              root.value = root.max;
+            }
+            root.changed(root.value);
+          }
+        }
+      }
+    }
+  }
+}
+
+// 15. Slider -- continuous range control (volume, opacity, scrub)
+export component UiSlider inherits Rectangle {
+  in-out property <float> value: 50.0;
+  in property <float> min: 0.0;
+  in property <float> max: 100.0;
+  in property <bool> disabled: false;
+  callback changed(float);
+
+  private property <float> ratio: root.max > root.min
+    ? clamp((root.value - root.min) / (root.max - root.min), 0.0, 1.0)
+    : 0.0;
+
+  height: 18px;
+  min-width: 80px;
+  background: transparent;
+  opacity: root.disabled ? 0.45 : 1.0;
+
+  track := Rectangle {
+    x: 6px;
+    width: parent.width - 12px;
+    height: 4px;
+    y: (parent.height - self.height) / 2;
+    border-radius: Tokens.radius-full;
+    background: Tokens.bg-active;
+
+    Rectangle {
+      x: 0px;
+      y: 0px;
+      width: parent.width * root.ratio;
+      height: parent.height;
+      border-radius: Tokens.radius-full;
+      background: Tokens.accent-default;
+    }
+  }
+
+  thumb := Rectangle {
+    width: 12px;
+    height: 12px;
+    x: track.x + track.width * root.ratio - self.width / 2;
+    y: (parent.height - self.height) / 2;
+    border-radius: Tokens.radius-full;
+    background: Tokens.text-primary;
+    border-width: 2px;
+    border-color: Tokens.accent-default;
+  }
+
+  touch := TouchArea {
+    enabled: !root.disabled;
+    mouse-cursor: pointer;
+    moved => {
+      if (self.pressed && track.width > 0px) {
+        root.value = root.min + clamp((self.mouse-x - track.x) / track.width, 0.0, 1.0) * (root.max - root.min);
+        root.changed(root.value);
+      }
+    }
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down && track.width > 0px) {
+        root.value = root.min + clamp((self.mouse-x - track.x) / track.width, 0.0, 1.0) * (root.max - root.min);
+        root.changed(root.value);
+      }
+    }
+  }
+}

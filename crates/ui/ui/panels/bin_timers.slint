@@ -1,0 +1,439 @@
+// ui/panels/bin_timers.slint -- Bottom Bin Timers tab (1:1 Electron TimersTab.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { TimerRowData } from "../models.slint";
+import { UiButton, UiIconButton, UiSelect, UiTextInput, UiVScroll } from "../primitives/mod.slint";
+
+export component BinTimersTab inherits Rectangle {
+  in property <[TimerRowData]> timers: [];
+  in-out property <int> selected-timer-index: 0;
+  in-out property <int> mode-tab-index: 0; // 0=CD, 1=To Time, 2=Up, 3=Clock
+  in-out property <string> duration-draft: "05:00";
+  in-out property <string> end-message-draft: "";
+  in-out property <string> threshold-draft: "";
+  in-out property <int> placement-index: 0;
+  in-out property <int> clock-format-index: 0; // 0=Auto, 1=12H, 2=24H
+  in-out property <bool> show-out: false;
+  in-out property <bool> show-stg: true;
+  in-out property <bool> allow-overrun: false;
+  in-out property <bool> timer-running: false;
+  in-out property <bool> clock-12h: true; // React clock format auto = 12 h in the shot
+  in-out property <int> renaming-timer-index: -1;
+  in-out property <string> rename-draft: "";
+
+  callback timer-context-menu(int, length, length);
+  callback timer-renamed(string, string);
+  callback input-context-menu(length, length);
+
+  background: Tokens.bg-base;
+
+  // React grid: minmax(0, 1.35fr) | minmax(360px, 1fr) -> pane = max(360, width / 2.35)
+  private property <length> pane-w: max(360px, root.width / 2.35);
+
+  // Left: 4 built-in timers list with per-row Play/Pause (or 12h/24h on Clock) + Out + Stg buttons
+  // (.studio-timers-list: padding 8/10, gap 6, rows 44 px, right border)
+  Rectangle {
+    x: 0px;
+    width: root.width - root.pane-w;
+    height: root.height;
+
+    UiVScroll {
+      classic: true;
+      width: parent.width - 1px;
+      height: parent.height;
+      content-h: 8px * 2 + root.timers.length * 44px + max(0, root.timers.length - 1) * 6px;
+
+      for timer[idx] in root.timers: Rectangle {
+        private property <bool> is-sel: idx == root.selected-timer-index;
+        x: 10px;
+        y: 8px + idx * 50px;
+        width: parent.width - 20px;
+        height: 44px;
+        border-radius: Tokens.radius-md;
+        border-width: 1px;
+        background: timer.is-running ? Tokens.accent-subtle : (is-sel ? Tokens.select-bg : (row-t.has-hover ? Tokens.bg-hover : Tokens.bg-surface));
+        border-color: timer.is-running ? Tokens.accent-default : (is-sel ? Tokens.select-border : Tokens.border-subtle); // inactive: no visible border
+
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          padding-top: 7px;
+          padding-bottom: 7px;
+          spacing: 10px;
+
+          // Kind pill: min 34 x 22, bg-canvas, 10/700
+          Rectangle {
+            width: max(34px, pill-txt.preferred-width + 12px);
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tokens.radius-sm;
+            border-width: 1px;
+            background: timer.is-running ? Tokens.accent-subtle : Tokens.bg-elevated;
+            border-color: timer.is-running ? Tokens.accent-default : Tokens.border-default;
+            pill-txt := Text {
+              width: parent.width;
+              height: parent.height;
+              text: timer.kind-badge;
+              font-family: Tokens.font-mono;
+              font-size: 10px;
+              font-weight: 700;
+              color: timer.is-running ? Tokens.accent-text : Tokens.text-secondary;
+              horizontal-alignment: center;
+              vertical-alignment: center;
+            }
+          }
+
+          if idx != root.renaming-timer-index: Text {
+            horizontal-stretch: 1;
+            text: timer.label;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-13;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            vertical-alignment: center;
+            overflow: elide;
+          }
+
+          if idx == root.renaming-timer-index: UiTextInput {
+            horizontal-stretch: 1;
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+            text <=> root.rename-draft;
+            accepted(val) => {
+              root.timer-renamed(timer.id, val);
+              root.renaming-timer-index = -1;
+            }
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+
+          Text {
+            text: timer.display;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-14;
+            font-weight: 700;
+            color: timer.is-running ? Tokens.accent-text : Tokens.text-primary;
+            vertical-alignment: center;
+          }
+
+          // Per-row actions grouped tightly (gap 4 px) matching TimersTab.tsx
+          HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 4px;
+
+            if timer.kind == "clock": UiButton {
+              y: (parent.height - self.height) / 2;
+              height: 24px;
+              pad-x: 8px;
+              label-px: 11px;
+              width: 36px;
+              text: root.clock-12h ? "12h" : "24h";
+              variant: "secondary";
+              size: "sm";
+              mono: true;
+              clicked => { root.clock-12h = !root.clock-12h; }
+            }
+
+            if timer.kind != "clock": UiIconButton {
+              y: (parent.height - self.height) / 2;
+              size: "sm";
+              variant: timer.is-running ? "primary" : "ghost";
+              label: timer.is-running ? "Pause" : "Start";
+              icon: timer.is-running
+                ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+                : @image-url("../../../../resources/icons/tabler/player-play.svg");
+              icon-size: 14px;
+            }
+
+            UiButton {
+              y: (parent.height - self.height) / 2;
+              height: 24px;
+              pad-x: 8px;
+              label-px: 11px;
+              width: 36px;
+              text: "Out";
+              variant: "secondary";
+              size: "sm";
+              active: timer.show-output;
+              active-tone: "accent-subtle";
+            }
+
+            UiButton {
+              y: (parent.height - self.height) / 2;
+              height: 24px;
+              pad-x: 8px;
+              label-px: 11px;
+              width: 36px;
+              text: "Stg";
+              variant: "secondary";
+              size: "sm";
+              active: timer.show-stage;
+              active-tone: "success-subtle";
+            }
+          }
+        }
+
+        row-t := TouchArea {
+          mouse-cursor: pointer;
+          clicked => {
+            root.selected-timer-index = idx;
+            root.mode-tab-index = idx;
+          }
+          double-clicked => {
+            root.selected-timer-index = idx;
+            root.renaming-timer-index = idx;
+            root.rename-draft = timer.label;
+          }
+          pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+              root.selected-timer-index = idx;
+              root.timer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+          }
+        }
+      }
+    }
+
+    Rectangle {
+      x: parent.width - 1px;
+      width: 1px;
+      background: Tokens.border-subtle;
+    }
+  }
+
+  // Right: Adjust Display pane (.studio-timers-adjust: padding 10/12, gap 8, scrolls with the 15 px bar)
+  Rectangle {
+    x: root.width - root.pane-w;
+    width: root.pane-w;
+    height: root.height;
+
+    UiVScroll {
+      classic: true;
+      width: parent.width;
+      height: parent.height;
+      content-h: pane-col.preferred-height;
+
+      pane-col := VerticalLayout {
+        width: parent.inner-width;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: start;
+
+        // Header: ADJUST DISPLAY + position in accent colour
+        HorizontalLayout {
+          height: 14px;
+          Text {
+            horizontal-stretch: 1;
+            text: "ADJUST DISPLAY";
+            font-family: Tokens.font-ui;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+          Text {
+            text: root.placement-index == 0 ? "Top-Right" : (root.placement-index == 1 ? "Top-Left" : (root.placement-index == 2 ? "Bottom-Right" : "Bottom-Left"));
+            font-family: Tokens.font-mono;
+            font-size: 11px;
+            font-weight: 600;
+            color: Tokens.accent-text;
+            vertical-alignment: center;
+          }
+        }
+
+        // Mode tabs: full width, 4 equal columns (.studio-timers-mode-tabs)
+        Rectangle {
+          height: 34px;
+          border-radius: Tokens.radius-md;
+          border-width: 1px;
+          border-color: Tokens.border-subtle;
+          background: Tokens.bg-base;
+
+          HorizontalLayout {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            padding: 2px;
+            spacing: 0px;
+
+            for label[idx] in ["CD", "To Time", "Up", "Clock"]: Rectangle {
+              border-radius: Tokens.radius-sm;
+              border-width: idx == root.mode-tab-index ? 1px : 0px;
+              border-color: Tokens.select-border;
+              background: idx == root.mode-tab-index ? Tokens.select-bg : (mode-t.has-hover ? Tokens.bg-hover : transparent);
+              Text {
+                width: parent.width;
+                height: parent.height;
+                text: label;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                font-weight: idx == root.mode-tab-index ? 600 : 500;
+                color: idx == root.mode-tab-index ? Tokens.text-primary : Tokens.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+              }
+              mode-t := TouchArea { mouse-cursor: pointer; clicked => { root.mode-tab-index = idx; } }
+            }
+          }
+        }
+
+        // Row 1 (Rust button layout): time input + -1m / +1m / +5m, placement select aligned right
+        HorizontalLayout {
+          height: 32px;
+          spacing: 6px;
+          UiTextInput {
+            width: 82px;
+            field-height: 32px;
+            text <=> root.duration-draft;
+            placeholder: root.mode-tab-index == 1 ? "10:30" : "05:00";
+            mono: true;
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+          UiButton { y: 3px; text: "-1m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
+          UiButton { y: 3px; text: "+1m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
+          UiButton { y: 3px; text: "+5m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
+          Rectangle { horizontal-stretch: 1; }
+          UiSelect {
+            width: 140px;
+            height: 32px;
+            options: ["Top-Right", "Top-Left", "Bottom-Right", "Bottom-Left"];
+            selected-index <=> root.placement-index;
+            compact: true;
+          }
+        }
+
+        // Row 2: quick values
+        HorizontalLayout {
+          height: 26px;
+          spacing: 6px;
+          alignment: start;
+          UiButton {
+            text: "05:00";
+            variant: "secondary";
+            size: "sm";
+            mono: true;
+            clicked => { root.duration-draft = "05:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+          }
+          UiButton {
+            text: "10:00";
+            variant: "secondary";
+            size: "sm";
+            mono: true;
+            clicked => { root.duration-draft = "10:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+          }
+          UiButton {
+            text: "15:00";
+            variant: "secondary";
+            size: "sm";
+            mono: true;
+            clicked => { root.duration-draft = "15:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+          }
+          UiButton {
+            text: "Target 10:30 AM";
+            variant: "secondary";
+            size: "sm";
+            clicked => { root.duration-draft = "10:30"; root.mode-tab-index = 1; root.selected-timer-index = 1; }
+          }
+        }
+
+        // Row 3: Show: ● Out | ● Stg | ● Overrun + End message / Limit / Format
+        HorizontalLayout {
+          height: 32px;
+          spacing: 6px;
+          Text { text: "Show:"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+          UiButton {
+            y: 3px;
+            text: "● Out";
+            variant: "secondary";
+            size: "sm";
+            active: root.show-out;
+            active-tone: "accent-subtle";
+            clicked => { root.show-out = !root.show-out; }
+          }
+          UiButton {
+            y: 3px;
+            text: "● Stg";
+            variant: "secondary";
+            size: "sm";
+            active: root.show-stg;
+            active-tone: "success-subtle";
+            clicked => { root.show-stg = !root.show-stg; }
+          }
+          if root.mode-tab-index <= 1: UiButton {
+            y: 3px;
+            text: "● Overrun";
+            variant: "secondary";
+            size: "sm";
+            active: root.allow-overrun;
+            active-tone: "danger-subtle";
+            clicked => { root.allow-overrun = !root.allow-overrun; }
+          }
+          if root.mode-tab-index <= 1: UiTextInput {
+            horizontal-stretch: 1;
+            field-height: 32px;
+            placeholder: "End message (optional)";
+            text <=> root.end-message-draft;
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+          if root.mode-tab-index == 2: HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            Text { text: "Limit:"; font-family: Tokens.font-ui; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
+            UiTextInput {
+              horizontal-stretch: 1;
+              field-height: 32px;
+              placeholder: "Off (e.g. 35:00)";
+              text <=> root.threshold-draft;
+              mono: true;
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+            }
+          }
+          if root.mode-tab-index == 3: HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: "Format:"; font-family: Tokens.font-ui; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
+            UiButton { y: 3px; text: "Auto"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 0; clicked => { root.clock-format-index = 0; } }
+            UiButton { y: 3px; text: "12H"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 1; clicked => { root.clock-format-index = 1; } }
+            UiButton { y: 3px; text: "24H"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 2; clicked => { root.clock-format-index = 2; } }
+          }
+        }
+
+        // CTA row: grid 1.4fr 1fr 1fr, gap 8
+        HorizontalLayout {
+          spacing: 8px;
+          private property <length> unit: (self.width - 16px) / 3.4;
+          UiButton {
+            width: parent.unit * 1.4;
+            text: root.timer-running ? "Pause" : "Start";
+            variant: "primary";
+            size: "md";
+            disabled: root.mode-tab-index == 3;
+            has-icon: true;
+            icon: root.timer-running
+              ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+              : @image-url("../../../../resources/icons/tabler/player-play.svg");
+            clicked => { root.timer-running = !root.timer-running; }
+          }
+          UiButton {
+            width: parent.unit;
+            text: "Reset";
+            variant: "secondary";
+            size: "md";
+            disabled: root.mode-tab-index == 3;
+          }
+          UiButton {
+            width: parent.unit;
+            text: "Hide";
+            variant: "danger";
+            size: "md";
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,9 @@
-//! presenting_ui -- Slint views, primitives, and shortcut routing.
+//! presenting_ui -- Slint views, primitives, layout math, and shortcut routing.
 //! Layer: ui  Rank: 3 (depends on core + slint; never services or infra)
 
 pub mod control;
+pub mod mock_data;
+pub mod resize;
 pub mod shortcuts;
 
 /// Slint-generated views. Generated code calls `unwrap`, so the workspace lint is relaxed here only.
@@ -10,6 +12,6 @@ mod generated {
   slint::include_modules!();
 }
 
-pub use generated::ControlWindow;
+pub use generated::{ControlWindow, Tokens};
 
 pub use control::ControlHandle;

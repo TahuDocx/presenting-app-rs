@@ -1,0 +1,89 @@
+// ui/primitives/scroll_h.slint -- Horizontal scroll area with the 15 px Chromium classic scrollbar (React filmstrip).
+// Layer: ui  Rank: 1 (primitive leaf; Tokens only)
+// Mirror of UiVScroll `classic`: 15 px track (rgb 44,44,44), 15 px arrow buttons, 9 px thumb 3 px in from the arrows.
+// The bar (and its 15 px gutter) exists only while the content overflows.
+
+import { Tokens } from "../tokens.slint";
+
+export component UiHScroll inherits Rectangle {
+  in property <length> content-w: 0px; // total width of the children
+  private property <length> bar-h: 15px;
+  out property <bool> overflow: root.content-w > root.width;
+  out property <length> inner-height: list.height;
+
+  clip: true;
+
+  list := Flickable {
+    x: 0px;
+    y: 0px;
+    width: parent.width;
+    height: parent.height - (root.overflow ? root.bar-h : 0px);
+    content-width: root.content-w;
+    interactive: false;
+    @children
+  }
+
+  if root.overflow: Rectangle {
+    y: parent.height - root.bar-h;
+    width: parent.width;
+    height: root.bar-h;
+    background: #2c2c2c; // Chromium dark classic track
+
+    private property <length> arrow-w: 15px;
+    private property <length> inset: 3px;
+    private property <length> track-w: self.width - 2 * self.arrow-w - 2 * self.inset;
+    private property <length> thumb-w: max(24px, self.track-w * root.width / root.content-w);
+    private property <length> travel: self.track-w - self.thumb-w;
+    private property <length> scroll-range: root.content-w - root.width;
+
+    Rectangle {
+      y: 3px;
+      height: 9px;
+      x: parent.arrow-w + parent.inset + (parent.scroll-range > 0px ? parent.travel * (-list.content-x / parent.scroll-range) : 0px);
+      width: parent.thumb-w;
+      border-radius: Tokens.radius-full;
+      background: #9f9f9f; // Chromium dark classic thumb
+    }
+
+    bar-touch := TouchArea {
+      function scrub() {
+        if (parent.travel > 0px) {
+          list.content-x = -clamp((self.mouse-x - parent.arrow-w - parent.inset - parent.thumb-w / 2) / parent.travel, 0, 1) * parent.scroll-range;
+        }
+      }
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) { scrub(); }
+      }
+      moved => { if (self.pressed) { scrub(); } }
+    }
+
+    Path {
+      x: 4px;
+      y: 2px;
+      width: 7px;
+      height: 11px;
+      commands: "M 7 0 L 7 11 L 0 5.5 Z";
+      fill: #9f9f9f;
+    }
+    Path {
+      x: parent.width - 11px;
+      y: 2px;
+      width: 7px;
+      height: 11px;
+      commands: "M 0 0 L 0 11 L 7 5.5 Z";
+      fill: #9f9f9f;
+    }
+    TouchArea {
+      x: 0px;
+      width: parent.arrow-w;
+      height: parent.height;
+      clicked => { list.content-x = min(0px, list.content-x + 40px); }
+    }
+    TouchArea {
+      x: parent.width - parent.arrow-w;
+      width: parent.arrow-w;
+      height: parent.height;
+      clicked => { list.content-x = max(-parent.scroll-range, list.content-x - 40px); }
+    }
+  }
+}

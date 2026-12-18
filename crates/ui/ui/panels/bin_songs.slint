@@ -1,0 +1,345 @@
+// ui/panels/bin_songs.slint -- Bottom Bin Songs tab (1:1 Electron SongsTab.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
+
+import { ScrollView } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import { SongRowData } from "../models.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiTextInput } from "../primitives/mod.slint";
+
+export component BinSongsTab inherits HorizontalLayout {
+  in property <[SongRowData]> songs: [];
+  in-out property <int> selected-collection: 0;
+  in-out property <int> selected-tag: 0;
+  in-out property <string> search-query: "";
+  in-out property <int> selected-song-index: 1; // Amazing Grace, as in the React seed
+
+  callback song-selected(int);
+  callback add-to-service(int);
+  callback row-context-menu(int, length, length);
+  callback input-context-menu(length, length);
+
+  spacing: 0px;
+
+  // Left 180px COLLECTIONS sidebar (React .studio-media-sidebar: padding 6, gap 2; items 26 px, padding 4 8)
+  Rectangle {
+    width: 180px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      padding: 6px;
+      spacing: 2px;
+      alignment: start;
+
+      HorizontalLayout {
+        height: 20px;
+        padding-left: 6px; // React .studio-media-sidebar-label: padding 2px 6px
+        Text {
+          text: "COLLECTIONS";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          font-weight: 700;
+          letter-spacing: 0.66px; // 0.06em
+          color: Tokens.text-muted;
+          vertical-alignment: center;
+        }
+      }
+
+      for col[idx] in [
+        { label: "All Songs", count: "6" },
+        { label: "Recent", count: "" },
+        { label: "Flagged", count: "" },
+      ]: Rectangle {
+        height: 26px;
+        border-radius: Tokens.radius-sm;
+        // Item styling follows Rust (user, 2026-12-17): filled highlight on the selected row
+        background: idx == root.selected-collection
+          ? Tokens.select-bg
+          : (c-touch.has-hover ? Tokens.bg-hover : transparent);
+
+        HorizontalLayout {
+          padding-left: 8px;
+          padding-right: 8px;
+          spacing: 6px;
+          Text {
+            horizontal-stretch: 1;
+            text: col.label;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            font-weight: idx == root.selected-collection ? 600 : 400;
+            color: idx == root.selected-collection ? Tokens.text-primary : Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+          if col.count != "": Text {
+            text: col.count;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+        }
+
+        c-touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { root.selected-collection = idx; }
+        }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // Main song search + tag chips + 7-column table (plain muted tags matching SongsTab.tsx line 429)
+  Rectangle {
+    horizontal-stretch: 1;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Filter toolbar (41 px: React's filter border sits 1 px lower; the column header below is 1 px shorter to keep the table where it was)
+      Rectangle {
+        height: 41px;
+        background: Tokens.bg-base;
+
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          spacing: 10px;
+
+          // React .studio-songs-search: 320 px wide, boxed "/" key hint at the right (18 px, 5 px inset)
+          Rectangle {
+            width: 320px;
+            height: 26px;
+            y: (parent.height - 26px) / 2;
+
+            UiTextInput {
+              width: parent.width;
+              placeholder: "Search songs, lyrics, author, CCLI...";
+              text <=> root.search-query;
+              has-leading-icon: true;
+              leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+            }
+
+            Rectangle {
+              x: parent.width - 18px - 5px;
+              y: 4px;
+              width: 18px;
+              height: 18px;
+              border-radius: Tokens.radius-sm;
+              border-width: 1px;
+              border-color: Tokens.border-default;
+              background: Tokens.bg-surface;
+              Text {
+                text: "/";
+                width: parent.width;
+                height: parent.height;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-11;
+                color: Tokens.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+              }
+            }
+          }
+
+          HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            height: 24px;
+            y: (parent.height - 24px) / 2;
+            for tag[idx] in ["All", "Grace", "Hymn", "Modern", "Praise", "Worship"]: UiChip {
+              text: tag;
+              medium: true;
+              selected: idx == root.selected-tag;
+              clicked => { root.selected-tag = idx; }
+            }
+          }
+        }
+      }
+
+      UiDivider {}
+
+      // Table column headers
+      Rectangle {
+        height: 23px;
+        background: Tokens.bg-canvas;
+
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          spacing: 8px;
+
+          Text { width: 260px; text: "TITLE"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { horizontal-stretch: 1; text: "AUTHOR"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { width: 52px; text: "KEY"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { width: 140px; text: "TAGS"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { width: 56px; text: "SLIDES"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { width: 80px; text: "LAST USED"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; }
+          Text { width: 84px; text: "ACTION"; font-size: 10px; font-weight: 700; color: Tokens.text-muted; vertical-alignment: center; horizontal-alignment: right; }
+        }
+      }
+
+      UiDivider {}
+
+      // Song list with an always-visible scrollbar (React shows one here; its native look is not copied).
+      Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+
+        list := Flickable {
+          x: 0px;
+          y: 0px;
+          width: parent.width - 15px;
+          height: parent.height;
+
+        VerticalLayout {
+          x: 0px;
+          y: 0px;
+          width: list.width;
+          spacing: 0px;
+          alignment: start;
+
+          for song[idx] in root.songs: Rectangle {
+            height: 32px;
+            background: idx == root.selected-song-index
+              ? Tokens.select-bg
+              : (r-touch.has-hover ? Tokens.bg-hover : transparent);
+
+            HorizontalLayout {
+              padding-left: 10px;
+              padding-right: 10px;
+              spacing: 8px;
+
+              Text {
+                width: 260px;
+                text: song.title;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                font-weight: idx == root.selected-song-index ? 600 : 500;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+                overflow: elide;
+              }
+              Text {
+                horizontal-stretch: 1;
+                text: song.author;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                color: Tokens.text-secondary;
+                vertical-alignment: center;
+                overflow: elide;
+              }
+              Text {
+                width: 52px;
+                text: song.song-key;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-12;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+              }
+              HorizontalLayout {
+                width: 140px;
+                alignment: start;
+                if song.is-flagged: UiBadge {
+                  y: (parent.height - self.height) / 2;
+                  text: "Flagged";
+                  tone: "warning";
+                }
+                if !song.is-flagged: Text {
+                  text: song.tags;
+                  font-family: Tokens.font-ui;
+                  font-size: Tokens.font-size-12;
+                  color: Tokens.text-muted;
+                  vertical-alignment: center;
+                  overflow: elide;
+                }
+              }
+              Text {
+                width: 56px;
+                text: song.slides-count;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-11;
+                color: Tokens.text-muted;
+                vertical-alignment: center;
+              }
+              Text {
+                width: 80px;
+                text: song.last-used;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-11;
+                color: Tokens.text-muted;
+                vertical-alignment: center;
+              }
+              HorizontalLayout {
+                width: 84px;
+                alignment: end;
+                UiButton {
+                  y: (parent.height - self.height) / 2;
+                  text: "+ Service";
+                  variant: "ghost";
+                  size: "sm";
+                  clicked => { root.add-to-service(idx); }
+                }
+              }
+            }
+
+            Rectangle {
+              y: parent.height - 1px;
+              width: parent.width;
+              height: 1px;
+              background: Tokens.border-subtle;
+            }
+
+            r-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => {
+                root.selected-song-index = idx;
+                root.song-selected(idx);
+              }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+              }
+            }
+          }
+        }
+        }
+
+        // Scrollbar: 15 px track on the right (React's gutter width), thumb scaled to the visible part; click or drag to scroll.
+        if list.content-height > list.height: Rectangle {
+          x: parent.width - 15px;
+          width: 15px;
+          height: parent.height;
+          background: Tokens.bg-canvas;
+
+          private property <length> thumb-h: max(24px, self.height * list.height / list.content-height);
+          private property <length> travel: self.height - thumb-h;
+          private property <length> scroll-range: list.content-height - list.height;
+
+          Rectangle {
+            x: 3px;
+            y: parent.scroll-range > 0px ? parent.travel * (-list.content-y / parent.scroll-range) : 0px;
+            width: 9px;
+            height: parent.thumb-h;
+            border-radius: Tokens.radius-full;
+            background: track-touch.has-hover || track-touch.pressed ? Tokens.text-muted : Tokens.border-strong;
+          }
+
+          track-touch := TouchArea {
+            function scrub() {
+              if (parent.travel > 0px) {
+                list.content-y = -clamp((self.mouse-y - parent.thumb-h / 2) / parent.travel, 0, 1) * parent.scroll-range;
+              }
+            }
+            pointer-event(event) => {
+              if (event.kind == PointerEventKind.down) { scrub(); }
+            }
+            moved => { if (self.pressed) { scrub(); } }
+          }
+        }
+      }
+    }
+  }
+}

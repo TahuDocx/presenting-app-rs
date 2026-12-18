@@ -70,6 +70,9 @@ fn run_primary(
   instance: &single_instance::PrimaryInstance,
 ) -> AppResult<ExitCode> {
   let handle = build_control(ctx)?;
+  if std::env::args().any(|arg| arg == "--ui-gallery") {
+    handle.window().set_gallery_open(true);
+  }
   fill_focus_slot(slot, &handle);
   if e2e {
     write_e2e_status(

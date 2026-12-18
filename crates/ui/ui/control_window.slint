@@ -1,34 +1,316 @@
-// ui/control_window.slint -- control window: frameless dark titlebar, shortcut capture, app-drawn context menu.
-// Layer: ui  Rank: 5 (view only; key routing decided in Rust by shortcuts::route_key)
-// Invariant: chrome uses Text (not TextInput) so it is not selectable; the context menu is app-drawn.
+// ui/control_window.slint -- ProPresenter-style Control Studio Window (Layout v2, Slint 1.19).
+// Layer: ui  Rank: 6 (view root; composes TitleBar, WorkspaceLayout panels, BottomBin, Gallery, ContextMenu)
+// Invariant: Zero backend logic; preserves M0 shortcut routing & app-drawn dark ContextMenu contract.
+
+import { Tokens } from "./tokens.slint";
+import {
+  ArrangementChipData,
+  BibleVerseData,
+  DeckCardData,
+  MediaCardData,
+  SectionGroupRowData,
+  ServiceItemData,
+  SlideCardData,
+  SongRowData,
+  TemplateCardData,
+  TimerRowData,
+} from "./models.slint";
+import {
+  UiContextMenuItem,
+  UiContextMenuSurface,
+  UiMenuGroupData,
+  UiToastHost,
+  UiToastItem,
+} from "./primitives/mod.slint";
+import { UiGalleryView } from "./primitives/ui_gallery.slint";
+import { TitleBarPanel } from "./panels/title_bar.slint";
+import { ServicePanel } from "./panels/service_panel.slint";
+import { SlidesPanel } from "./panels/slides_panel.slint";
+import { PreviewPanel } from "./panels/preview_panel.slint";
+import { InspectorPanel } from "./panels/inspector_panel.slint";
+import { BottomBinPanel } from "./panels/bottom_bin.slint";
+import { EditModePanel } from "./panels/edit_mode.slint";
+import { StageModePanel } from "./panels/stage_mode.slint";
+
+export {
+  Tokens,
+  ArrangementChipData,
+  BibleVerseData,
+  DeckCardData,
+  MediaCardData,
+  SectionGroupRowData,
+  ServiceItemData,
+  SlideCardData,
+  SongRowData,
+  TemplateCardData,
+  TimerRowData,
+  UiContextMenuItem,
+  UiMenuGroupData,
+  UiToastItem,
+}
 
 export component ControlWindow inherits Window {
   no-frame: true;
   title: "Presenting App";
+  preferred-width: 1440px;
+  preferred-height: 900px;
   min-width: 1280px;
   min-height: 720px;
-  background: #0D0B08;
+  background: Tokens.bg-canvas;
 
+  // M0 public properties (preserved for M0 lockdown & E2E suites)
   in-out property <string> last-shortcut: "";
   in property <string> session-token;
   in property <string> app-data-dir;
+  in property <bool> is-macos: false;
   in-out property <bool> context-menu-open: false;
   in-out property <length> context-menu-x: 0px;
   in-out property <length> context-menu-y: 0px;
+  property <bool> context-slide-has-bg: false; // set before opening the slide menu; React lists Clear Slide Background only then
+  in-out property <[UiContextMenuItem]> context-menu-items: [
+    { id: "present", label: "Present Live", shortcut: "Enter", is-separator: false, danger: false, disabled: false, has-submenu: false },
+    { id: "quick-edit", label: "Quick Edit Lyrics…", shortcut: "Ctrl+E", is-separator: false, danger: false, disabled: false, has-submenu: false },
+    { id: "section-type", label: "Section Type", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+    { id: "sep-1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+    { id: "duplicate", label: "Duplicate Slide", shortcut: "Ctrl+D", is-separator: false, danger: false, disabled: false, has-submenu: false },
+    { id: "clear-text", label: "Clear Slide Text", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+    { id: "sep-2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+    { id: "delete", label: "Delete Slide", shortcut: "Del", is-separator: false, danger: true, disabled: false, has-submenu: false },
+  ];
 
+  // Studio shell UI-only state
+  in-out property <int> active-mode: 0; // 0=Show, 1=Edit, 2=Stage
+  in-out property <bool> gallery-open: false;
+  in-out property <bool> bottom-bin-collapsed: false;
+  in-out property <int> active-bottom-tab: 0;
+  in-out property <int> active-slide-index: 1;
+  in-out property <int> slides-view-mode: 0; // 0=Grid, 1=List
+  in-out property <bool> output-open: false; // off at start, like React
+  in-out property <bool> stage-open: false;
+  in-out property <bool> confidence-open: false;
+
+  // Workspace Layout v2 splitter sizes
+  // Defaults match presenting-app DEFAULT_WORKSPACE_LAYOUT (shared/types.ts): 260 / 340 / 256.
+  in-out property <length> left-col-width: 260px;
+  in-out property <length> right-col-width: 340px;
+  in-out property <length> bottom-bin-height: 256px;
+
+  // Mock data models (pure frontend, zero backend wiring)
+  in property <[UiMenuGroupData]> menubar-menus: [];
+  in property <[ServiceItemData]> service-items: [];
+  in property <string> active-deck-title: "Amazing Grace";
+  in property <[ArrangementChipData]> arrangement-chips: [];
+  in property <[SlideCardData]> slides: [];
+  in property <[SectionGroupRowData]> section-rows: [];
+  in property <[SongRowData]> songs: [];
+  in property <[DeckCardData]> decks: [];
+  in property <[MediaCardData]> media-items: [];
+  in property <[BibleVerseData]> bible-verses: [];
+  in property <[TemplateCardData]> templates: [];
+  in property <[TimerRowData]> timers: [];
+  in-out property <[UiToastItem]> toasts: [];
+
+  // Live preview mirror (updated locally when clicking mock slides)
+  in-out property <string> live-line-1: "Amazing grace, how sweet the sound";
+  in-out property <string> live-line-2: "That saved a wretch like me";
+  in-out property <bool> output-locked: false;
+  in-out property <bool> layer-content: true;
+  in-out property <bool> layer-bg: true;
+  in-out property <bool> layer-message: false;
+  in-out property <bool> layer-overlay: false;
+  in-out property <bool> layer-audio: false;
+
+  // M0 + Studio callbacks
   callback minimize-clicked();
   callback maximize-clicked();
   callback close-clicked();
   callback titlebar-drag-start();
   callback key-pressed(text: string, ctrl: bool, shift: bool, alt: bool, meta: bool) -> bool;
   callback menu-action(label: string);
+  callback menubar-command(id: string);
+  callback slide-selected(index: int);
+  callback step-slide(delta: int);
+  callback next-group-clicked();
+  callback timer-renamed(id: string, name: string);
+  callback resize-left-col(start: float, delta: float, container: float, other: float) -> float;
+  callback resize-right-col(start: float, delta: float, container: float, other: float) -> float;
+  callback resize-bottom-bin(start: float, delta: float, container: float) -> float;
+  callback dismiss-toast(id: string);
 
   forward-focus: key-scope;
 
-  // Mirrors the popup's open state (any click outside or on an item closes it).
   property <bool> popup-open: context-popup.is-open;
   changed popup-open => {
     root.context-menu-open = self.popup-open;
+  }
+
+  function open-context-menu(x: length, y: length, kind: string) {
+    root.context-menu-x = clamp(x, 4px, max(4px, root.width - 232px));
+    root.context-menu-y = clamp(y, 4px, max(4px, root.height - 320px));
+    if (kind == "input") {
+      root.context-menu-items = [
+        { id: "undo", label: "Undo", shortcut: "Ctrl+Z", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "redo", label: "Redo", shortcut: "Ctrl+Y", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-in-1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "cut", label: "Cut", shortcut: "Ctrl+X", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "copy", label: "Copy", shortcut: "Ctrl+C", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "paste", label: "Paste", shortcut: "Ctrl+V", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "paste-plain", label: "Paste as Plain Text", shortcut: "Ctrl+Shift+V", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-in-2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "select-all", label: "Select All", shortcut: "Ctrl+A", is-separator: false, danger: false, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "preview") {
+      root.context-menu-items = [
+        { id: "clear-content", label: "Clear Content", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "clear-bg", label: "Clear Background", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "clear-all", label: "Clear All", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+        { id: "sep-p1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "show-program", label: "Program", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "show-black", label: "Black", shortcut: "F10", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "show-logo", label: "Logo", shortcut: "F11", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "clear-hold", label: "Clear", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "clear-logo-media", label: "Clear Logo Media", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-p2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "lock-output", label: "Lock Output", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "service") {
+      root.context-menu-items = [
+        { id: "present", label: "Present", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "loop-playback", label: "Loop Playback", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "edit-note", label: "Edit Note…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "move-up", label: "Move Up", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "move-down", label: "Move Down", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "duplicate-item", label: "Duplicate Item", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-sv1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "remove-service", label: "Remove from Service", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "song") {
+      root.context-menu-items = [
+        { id: "present", label: "Present", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "add-service", label: "Add to Service", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "quick-edit", label: "Quick Edit Lyrics…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "edit-props", label: "Edit Properties…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "collections", label: "Collections", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+        { id: "duplicate", label: "Duplicate", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "convert-pres", label: "Convert to Presentation…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "reveal", label: "Reveal in File Manager", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-sg1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "delete", label: "Delete…", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "presentation") {
+      root.context-menu-items = [
+        { id: "present", label: "Present", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "add-service", label: "Add to Service", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "open-slide-editor", label: "Open in Slide Editor", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "collections", label: "Collections", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+        { id: "duplicate", label: "Duplicate", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "reveal", label: "Reveal in File Manager", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-pr1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "delete", label: "Delete…", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "media") {
+      root.context-menu-items = [
+        { id: "set-bg", label: "Set as Background", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "add-service", label: "Add to Service", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "set-logo", label: "Set as Logo", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "loop-playback", label: "Loop Playback", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "copy-media", label: "Copy into Media Folder", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "transcode", label: "Transcode to MP4…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "collections", label: "Collections", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+        { id: "reveal", label: "Reveal in File Manager", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-md1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "remove", label: "Remove", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "bible") {
+      root.context-menu-items = [
+        { id: "present-verses", label: "Present Verse(s)", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "add-service", label: "Add to Service", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "copy-ref", label: "Copy Reference & Text", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "verses-per-slide", label: "Verses per Slide", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+      ];
+    } else if (kind == "template") {
+      root.context-menu-items = [
+        { id: "apply-live", label: "Apply to Live", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "edit-template", label: "Edit Template", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "duplicate", label: "Duplicate", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "set-default-for", label: "Set as Default for", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true },
+        { id: "sep-tp1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "delete", label: "Delete…", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "timer") {
+      root.context-menu-items = [
+        { id: "start-pause", label: "Start/Pause", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "reset", label: "Reset", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "rename-timer", label: "Rename…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-tm1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "toggle-output", label: "Show/Hide on Output", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "toggle-stage", label: "Show/Hide on Stage", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "hide-everywhere", label: "Hide Everywhere", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "edit-slide-layer") {
+      root.context-menu-items = [
+        { id: "bring-front", label: "Bring to Front", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "bring-forward", label: "Bring Forward", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "send-backward", label: "Send Backward", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "send-back", label: "Send to Back", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-esl1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "duplicate", label: "Duplicate", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "toggle-lock", label: "Lock/Unlock", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "toggle-vis", label: "Show/Hide Layer", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-esl2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "delete", label: "Delete", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "edit-slide-thumb") {
+      root.context-menu-items = [
+        { id: "duplicate-slide", label: "Duplicate Slide", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "reset-slide", label: "Reset Slide to Template", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-est1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "delete-slide", label: "Delete Slide", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "edit-template-layer") {
+      root.context-menu-items = [
+        { id: "bring-forward", label: "Bring Forward", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "send-backward", label: "Send Backward", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "bring-front", label: "Bring to Front", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "send-back", label: "Send to Back", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-etl1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "duplicate-layer", label: "Duplicate Layer", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "delete-layer", label: "Delete Layer", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else if (kind == "stage-item") {
+      root.context-menu-items = [
+        { id: "duplicate-item", label: "Duplicate Item", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false },
+        { id: "sep-si1", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false },
+        { id: "remove-canvas", label: "Remove from Canvas", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false },
+      ];
+    } else {
+      if (root.context-slide-has-bg) {
+        root.context-menu-items = [
+          { id: "present", label: "Present Live", shortcut: "Enter", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/player-play.svg") },
+          { id: "duplicate", label: "Duplicate Slide", shortcut: "Ctrl+D", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/copy.svg") },
+          { id: "section-type", label: "Section Type", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true, icon: @image-url("../../../resources/icons/tabler/tag.svg") },
+          { id: "set-bg", label: "Set Slide Background", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true, icon: @image-url("../../../resources/icons/tabler/photo.svg") },
+          { id: "clear-bg", label: "Clear Slide Background", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/photo-off.svg") },
+          { id: "quick-edit", label: "Quick Edit Lyrics…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/edit.svg") },
+          { id: "convert-pres", label: "Convert to Presentation…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/presentation.svg") },
+          { id: "sep-s2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false, icon: @image-url("") },
+          { id: "delete", label: "Delete Slide", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/trash.svg") },
+        ];
+      } else {
+        root.context-menu-items = [
+          { id: "present", label: "Present Live", shortcut: "Enter", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/player-play.svg") },
+          { id: "duplicate", label: "Duplicate Slide", shortcut: "Ctrl+D", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/copy.svg") },
+          { id: "section-type", label: "Section Type", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true, icon: @image-url("../../../resources/icons/tabler/tag.svg") },
+          { id: "set-bg", label: "Set Slide Background", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: true, icon: @image-url("../../../resources/icons/tabler/photo.svg") },
+          { id: "quick-edit", label: "Quick Edit Lyrics…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/edit.svg") },
+          { id: "convert-pres", label: "Convert to Presentation…", shortcut: "", is-separator: false, danger: false, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/presentation.svg") },
+          { id: "sep-s2", label: "", shortcut: "", is-separator: true, danger: false, disabled: false, has-submenu: false, icon: @image-url("") },
+          { id: "delete", label: "Delete Slide", shortcut: "", is-separator: false, danger: true, disabled: false, has-submenu: false, icon: @image-url("../../../resources/icons/tabler/trash.svg") },
+        ];
+      }
+    }
+    context-popup.show();
+    root.context-menu-open = true;
   }
 
   key-scope := FocusScope {
@@ -43,155 +325,285 @@ export component ControlWindow inherits Window {
     VerticalLayout {
       spacing: 0px;
 
-      // Custom titlebar (36px). Dragging it starts a native window move in Rust.
-      titlebar := Rectangle {
-        height: 36px;
-        background: #1E1B15;
-
-        drag-area := TouchArea {
-          x: 0px;
-          width: parent.width - 3 * 46px;
-          height: parent.height;
-          pointer-event(event) => {
-            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-              root.titlebar-drag-start();
-            }
+      // 36px Integrated Dark/Light TitleBar + Menubar
+      titlebar := TitleBarPanel {
+        menus: root.menubar-menus;
+        active-mode <=> root.active-mode;
+        output-open <=> root.output-open;
+        stage-open <=> root.stage-open;
+        confidence-open <=> root.confidence-open;
+        is-macos: root.is-macos;
+        menu-item-selected(id) => {
+          if (id == "view-gallery") {
+            root.gallery-open = !root.gallery-open;
+          } else if (id == "view-toggle-theme") {
+            Tokens.is-light = !Tokens.is-light;
+          } else if (id == "view-toggle-bottom-bin") {
+            root.bottom-bin-collapsed = !root.bottom-bin-collapsed;
+          } else if (id == "view-show-mode") {
+            root.gallery-open = false;
+            root.active-mode = 0;
+          } else if (id == "view-edit-mode") {
+            root.gallery-open = false;
+            root.active-mode = 1;
+          } else if (id == "view-stage-mode") {
+            root.gallery-open = false;
+            root.active-mode = 2;
+          } else if (id == "file-close-window") {
+            root.close-clicked();
+          } else {
+            root.menubar-command(id);
           }
         }
-
-        HorizontalLayout {
-          padding-left: 12px;
-          padding-right: 0px;
-          spacing: 2px;
-          alignment: start;
-
-          Text {
-            text: "Presenting App";
-            color: #E8E6E3;
-            font-size: 13px;
-            vertical-alignment: center;
-            font-family: "Inter";
-          }
-
-          for label in ["File", "Edit", "View", "Presentation", "Window", "Help"]: Text {
-            text: label;
-            color: #E8E6E3;
-            font-size: 13px;
-            vertical-alignment: center;
-            font-family: "Inter";
-            horizontal-alignment: center;
-          }
-        }
-
-        HorizontalLayout {
-          x: parent.width - 3 * 46px;
-          width: 3 * 46px;
-          height: parent.height;
-
-          minimize-button := Rectangle {
-            background: transparent;
-            Text { text: "\u{2013}"; color: #E8E6E3; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { clicked => { root.minimize-clicked(); } }
-          }
-          maximize-button := Rectangle {
-            background: transparent;
-            Text { text: "\u{25A1}"; color: #E8E6E3; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { clicked => { root.maximize-clicked(); } }
-          }
-          close-button := Rectangle {
-            background: transparent;
-            Text { text: "\u{2715}"; color: #E8E6E3; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { clicked => { root.close-clicked(); } }
-          }
-        }
+        mode-changed(_idx) => { root.gallery-open = false; }
+        minimize-clicked => { root.minimize-clicked(); }
+        maximize-clicked => { root.maximize-clicked(); }
+        close-clicked => { root.close-clicked(); }
+        titlebar-drag-start => { root.titlebar-drag-start(); }
       }
 
-      // Body: right-click opens the app-drawn context menu.
+      // Main studio body
       body := Rectangle {
         vertical-stretch: 1;
-        background: #0D0B08;
+        background: Tokens.bg-canvas;
+        clip: true;
 
-        // Fill the body explicitly: an implicitly sized Text here kept the preferred width of the
-        // empty initial string under the Skia renderer and showed a ~3 px sliver after updates.
-        shortcut-label := Text {
-          width: parent.width;
-          height: parent.height;
-          text: root.last-shortcut;
-          color: #E8E6E3;
-          font-size: 20px;
-          horizontal-alignment: center;
-          vertical-alignment: center;
-          font-family: "Inter";
-        }
-
+        // Fallback right-click surface anywhere in body
         body-touch := TouchArea {
           pointer-event(event) => {
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-              root.context-menu-x = self.mouse-x;
-              root.context-menu-y = self.mouse-y;
-              context-popup.show();
-              root.context-menu-open = true;
+              root.context-slide-has-bg = false;
+              root.open-context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, "slide");
             }
           }
         }
-      }
 
-      // Footer: session token and app data directory.
-      footer := Rectangle {
-        height: 24px;
-        background: #1E1B15;
+        // UI Primitives Gallery (M0.2 showcase)
+        if root.gallery-open: UiGalleryView {
+          width: parent.width;
+          height: parent.height;
+          close-gallery => { root.gallery-open = false; }
+          open-sample-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+        }
 
-        Text {
-          x: 12px;
-          text: "Session " + root.session-token + "  |  Data " + root.app-data-dir;
-          color: #A8A49E;
-          font-size: 11px;
-          vertical-alignment: center;
-          font-family: "Inter";
+        // Show Mode (Workspace Layout v2)
+        if !root.gallery-open && root.active-mode == 0: VerticalLayout {
+          width: parent.width;
+          height: parent.height;
+          spacing: 0px;
+
+          // Top 3-column row: Service Plan | Slides | Preview + Inspector
+          top-row := HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 0px;
+
+            // Left column: Full-height Service Plan
+            service-col := ServicePanel {
+              width: root.left-col-width;
+              items: root.service-items;
+              item-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "service"); }
+            }
+
+            // Left vertical splitter
+            Rectangle {
+              width: 4px;
+              background: left-split.has-hover || left-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
+              property <length> drag-start-w: root.left-col-width;
+              left-split := TouchArea {
+                mouse-cursor: ew-resize;
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    drag-start-w = root.left-col-width;
+                  }
+                }
+                moved => {
+                  if (self.pressed) {
+                    root.left-col-width = root.resize-left-col(
+                      drag-start-w / 1px,
+                      (self.mouse-x - self.pressed-x) / 1px,
+                      root.width / 1px,
+                      root.right-col-width / 1px
+                    ) * 1px;
+                  }
+                }
+              }
+            }
+
+            // Center column: Slides Grid / List
+            slides-col := SlidesPanel {
+              preferred-width: 0px;
+              horizontal-stretch: 1;
+              deck-title: root.active-deck-title;
+              arrangement-chips: root.arrangement-chips;
+              slides: root.slides;
+              active-slide-index <=> root.active-slide-index;
+              view-mode <=> root.slides-view-mode;
+              last-shortcut: root.last-shortcut;
+              slide-clicked(idx) => { root.slide-selected(idx); }
+              slide-context-menu(idx, x, y) => { root.context-slide-has-bg = idx >= 0 && idx < root.slides.length && root.slides[idx].has-bg; root.open-context-menu(x, y, "slide"); }
+            }
+
+            // Right vertical splitter
+            Rectangle {
+              width: 4px;
+              background: right-split.has-hover || right-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
+              property <length> drag-start-w: root.right-col-width;
+              right-split := TouchArea {
+                mouse-cursor: ew-resize;
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    drag-start-w = root.right-col-width;
+                  }
+                }
+                moved => {
+                  if (self.pressed) {
+                    root.right-col-width = root.resize-right-col(
+                      drag-start-w / 1px,
+                      (self.mouse-x - self.pressed-x) / 1px,
+                      root.width / 1px,
+                      root.left-col-width / 1px
+                    ) * 1px;
+                  }
+                }
+              }
+            }
+
+            // Right column: Live Preview + Inspector
+            right-col := Rectangle {
+              width: root.right-col-width;
+              background: Tokens.bg-base;
+
+              VerticalLayout {
+                spacing: 0px;
+
+                preview-pane := PreviewPanel {
+                  live-line-1: root.live-line-1;
+                  live-line-2: root.live-line-2;
+                  output-open: root.output-open;
+                  output-locked <=> root.output-locked;
+                  layer-content <=> root.layer-content;
+                  layer-bg <=> root.layer-bg;
+                  layer-message <=> root.layer-message;
+                  layer-overlay <=> root.layer-overlay;
+                  layer-audio <=> root.layer-audio;
+                  prev-clicked => { root.step-slide(-1); }
+                  next-clicked => { root.step-slide(1); }
+                  next-group-clicked => { root.next-group-clicked(); }
+                  canvas-context-menu(x, y) => { root.open-context-menu(x, y, "preview"); }
+                }
+
+                inspector-pane := InspectorPanel {
+                  vertical-stretch: 1;
+                  section-rows: root.section-rows;
+                  arrangement: root.arrangement-chips;
+                  meta-title: root.active-deck-title;
+                  content-live: root.layer-content;
+                  bg-live: root.layer-bg;
+                  msg-live: root.layer-message;
+                  overlay-live: root.layer-overlay;
+                  output-locked: root.output-locked;
+                  clear-layer(target) => {
+                    if (target == "content") { root.layer-content = false; }
+                    if (target == "bg") { root.layer-bg = false; }
+                    if (target == "message") { root.layer-message = false; }
+                    if (target == "overlay") { root.layer-overlay = false; }
+                  }
+                }
+              }
+            }
+          }
+
+          // Horizontal BottomBin splitter (visible when expanded)
+          if !root.bottom-bin-collapsed: Rectangle {
+            height: 4px;
+            background: bin-split.has-hover || bin-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
+            property <length> drag-start-h: root.bottom-bin-height;
+            bin-split := TouchArea {
+              mouse-cursor: ns-resize;
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                  drag-start-h = root.bottom-bin-height;
+                }
+              }
+              moved => {
+                if (self.pressed) {
+                  root.bottom-bin-height = root.resize-bottom-bin(
+                    drag-start-h / 1px,
+                    (self.mouse-y - self.pressed-y) / 1px,
+                    body.height / 1px
+                  ) * 1px;
+                }
+              }
+            }
+          }
+
+          // Edge-to-edge collapsible Bottom Bin (7 tabs)
+          bottom-bin := BottomBinPanel {
+            active-tab <=> root.active-bottom-tab;
+            collapsed <=> root.bottom-bin-collapsed;
+            expanded-height: root.bottom-bin-height;
+            songs: root.songs;
+            decks: root.decks;
+            media-items: root.media-items;
+            bible-verses: root.bible-verses;
+            templates: root.templates;
+            timers: root.timers;
+            song-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "song"); }
+            presentation-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "presentation"); }
+            media-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "media"); }
+            bible-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "bible"); }
+            template-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "template"); }
+            timer-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "timer"); }
+            timer-renamed(id, name) => { root.timer-renamed(id, name); }
+            input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+          }
+        }
+
+        // Edit Mode (1:1 Electron SlideEditor.tsx + EditMode.tsx)
+        if !root.gallery-open && root.active-mode == 1: edit-panel := EditModePanel {
+          width: parent.width;
+          height: parent.height;
+          slides: root.slides;
+          layer-context-menu(_idx, x, y) => {
+            root.open-context-menu(x, y, edit-panel.edit-target == 0 ? "edit-slide-layer" : "edit-template-layer");
+          }
+          slide-thumb-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "edit-slide-thumb"); }
+          input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+        }
+
+        // Stage Mode (1:1 Electron StageMode.tsx)
+        if !root.gallery-open && root.active-mode == 2: StageModePanel {
+          width: parent.width;
+          height: parent.height;
+          item-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "stage-item"); }
+          input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+        }
+
+        // Non-blocking bottom-right ToastHost overlay
+        if root.toasts.length > 0: UiToastHost {
+          x: parent.width - 356px;
+          y: parent.height - self.preferred-height - 16px;
+          width: 340px;
+          toasts: root.toasts;
+          dismissed(id) => { root.dismiss-toast(id); }
         }
       }
     }
   }
 
-  // App-drawn dark context menu, anchored at the last right-click position.
+  // App-drawn dark ContextMenu popup
   context-popup := PopupWindow {
     x: root.context-menu-x;
     y: root.context-menu-y;
-    width: 220px;
+    width: menu-surface.width;
+    height: menu-surface.height;
 
-    Rectangle {
-      background: #2B2622;
-      border-color: #474339;
-      border-width: 1px;
-      border-radius: 6px;
-      width: parent.width;
-      height: menu-column.preferred-height + 8px;
-
-      menu-column := VerticalLayout {
-        padding: 4px;
-        spacing: 0px;
-
-        for label in ["Undo", "Redo", "Cut", "Copy", "Paste", "Paste as Plain Text", "Select All"]: Rectangle {
-          height: 28px;
-          background: transparent;
-
-          Text {
-            x: 10px;
-            text: label;
-            color: #E8E6E3;
-            font-size: 13px;
-            vertical-alignment: center;
-            font-family: "Inter";
-          }
-
-          TouchArea {
-            clicked => {
-              root.menu-action(label);
-              root.context-menu-open = false;
-              context-popup.close();
-            }
-          }
-        }
+    menu-surface := UiContextMenuSurface {
+      items: root.context-menu-items;
+      item-clicked(id) => {
+        root.menu-action(id);
+        root.context-menu-open = false;
+        context-popup.close();
       }
     }
   }

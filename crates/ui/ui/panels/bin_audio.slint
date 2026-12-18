@@ -1,0 +1,18 @@
+// ui/panels/bin_audio.slint -- Bottom Bin Audio tab (1:1 Electron ControlRoot.tsx lines 136-148).
+// Layer: ui  Rank: 5 (composes primitives/* and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { UiEmptyState } from "../primitives/mod.slint";
+
+export component BinAudioTab inherits Rectangle {
+  background: Tokens.bg-base;
+
+  UiEmptyState {
+    width: parent.width;
+    height: parent.height;
+    has-icon: true;
+    icon: @image-url("../../../../resources/icons/tabler/volume.svg");
+    title: "Audio Bin";
+    description: "Background audio deck and fade controls connect in M12.";
+  }
+}

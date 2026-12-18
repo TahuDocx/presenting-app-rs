@@ -2,3 +2,7 @@
 .tools/
 *.tmp
 .claude/scheduled_tasks.lock
+graphify-out/
+docs/wire/log/
+__pycache__/
+docs/compare/**/shoot_rs/target/

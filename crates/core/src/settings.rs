@@ -2,6 +2,8 @@
 //! Layer: core  Rank: 0 (pure data; serde only)
 //! Invariant: Serialized keys are camelCase and match presenting-app's settings.machine.json and settings.library.json.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Current on-disk schema version of `settings.machine.json`.
@@ -259,6 +261,9 @@ pub struct LibrarySettings {
   pub empty_background: EmptyBackground,
   /// Clicker key rejection settings.
   pub clicker_rejection: ClickerRejection,
+  /// Optional user-chosen names for built-in timers (`timerId -> name`).
+  #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+  pub timer_names: BTreeMap<String, String>,
 }
 
 impl Default for RemoteSettings {
@@ -361,6 +366,7 @@ impl Default for LibrarySettings {
       background_priority: BackgroundPriority::Slide,
       empty_background: EmptyBackground::Black,
       clicker_rejection: ClickerRejection::default(),
+      timer_names: BTreeMap::new(),
     }
   }
 }

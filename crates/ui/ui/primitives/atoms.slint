@@ -1,0 +1,659 @@
+// ui/primitives/atoms.slint -- 12 core atom & control primitives (M0.2).
+// Layer: ui  Rank: 1 (strict primitive leaf; imports Tokens only, zero domain state)
+// Invariant: Zero hardcoded hex colors; every control binds Tokens.*.
+
+import { Tokens } from "../tokens.slint";
+
+// 1. Button -- primary | secondary | ghost | danger x sm | md | lg
+export component UiButton inherits Rectangle {
+  in property <string> text: "";
+  in property <string> variant: "secondary"; // primary | secondary | ghost | danger
+  in property <string> size: "md";           // sm | md | lg
+  in property <bool> disabled: false;
+  in property <bool> loading: false;
+  in property <bool> active: false;
+  in property <string> active-tone: "solid"; // solid | accent-subtle | success-subtle | danger-subtle
+  in property <bool> has-icon: false;
+  in property <image> icon;
+  in property <bool> has-dot: false;
+  in property <color> dot-color: Tokens.text-muted;
+  in property <bool> mono: false;
+  // Toggles: keep the width of the bold (active) label when off, so turning on never widens it.
+  in property <bool> reserve-active-width: false;
+  in property <bool> secondary-text: false;
+  // Icon after the label (React 'Next >'); pad-x / gap < 0 keep the size defaults.
+  in property <bool> icon-trailing: false;
+  in property <length> pad-x: -1px;
+  in property <length> gap: -1px;
+  in property <length> label-px: -1px; // label font size override (< 0 keeps the size default)
+  callback clicked();
+
+  private property <bool> hovered: touch.has-hover && !root.disabled;
+  private property <bool> pressed: touch.pressed && !root.disabled;
+  private property <length> label-size: root.label-px >= 0px ? root.label-px : (root.size == "sm" ? Tokens.font-size-12 : (root.size == "lg" ? Tokens.font-size-14 : Tokens.font-size-13));
+  private property <length> bold-extra: max(0px, bold-probe.preferred-width - plain-probe.preferred-width);
+
+  height: root.size == "sm" ? 26px : (root.size == "lg" ? 38px : 32px);
+  min-width: layout.preferred-width
+    + (root.reserve-active-width && !root.is-solid-active && !root.is-subtle-active ? root.bold-extra : 0px);
+
+  // Invisible width probes for reserve-active-width (outside the layout, never drawn).
+  plain-probe := Text {
+    visible: false;
+    text: root.text;
+    font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+    font-size: root.label-size;
+    font-weight: 500;
+  }
+  bold-probe := Text {
+    visible: false;
+    text: root.text;
+    font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+    font-size: root.label-size;
+    font-weight: 600;
+  }
+  border-radius: Tokens.radius-md;
+  border-width: 1px;
+  opacity: root.disabled ? 0.45 : 1.0;
+
+  private property <bool> is-solid-active: root.variant == "primary" || (root.active && root.active-tone == "solid");
+  private property <bool> is-subtle-active: root.active && root.active-tone != "solid";
+
+  background: root.is-solid-active
+    ? (root.pressed ? Tokens.accent-active : (root.hovered ? Tokens.accent-hover : Tokens.accent-default))
+    : root.is-subtle-active
+      ? (root.active-tone == "success-subtle" ? Tokens.success-bg : (root.active-tone == "danger-subtle" ? Tokens.danger-bg : Tokens.accent-subtle))
+      : root.variant == "danger"
+        ? (root.hovered ? Tokens.danger-hover : Tokens.danger-bg)
+        : root.variant == "ghost"
+          ? (root.pressed ? Tokens.bg-active : (root.hovered ? Tokens.bg-hover : transparent))
+          : (root.pressed ? Tokens.bg-active : (root.hovered ? Tokens.bg-hover : Tokens.bg-surface));
+
+  border-color: root.is-solid-active
+    ? (root.hovered ? Tokens.accent-hover : Tokens.accent-default)
+    : root.is-subtle-active
+      ? (root.active-tone == "success-subtle" ? Tokens.success-fg : (root.active-tone == "danger-subtle" ? Tokens.danger-fg : Tokens.accent-default))
+      : root.variant == "danger"
+        ? Tokens.danger-fg
+        : root.variant == "ghost"
+          ? transparent
+          : (root.hovered ? Tokens.border-strong : Tokens.border-default);
+
+  animate background { duration: Tokens.motion-fast; }
+  animate border-color { duration: Tokens.motion-fast; }
+
+  layout := HorizontalLayout {
+    padding-left: root.pad-x >= 0px ? root.pad-x : (root.size == "sm" ? 8px : (root.size == "lg" ? 16px : 12px));
+    padding-right: root.pad-x >= 0px ? root.pad-x : (root.size == "sm" ? 8px : (root.size == "lg" ? 16px : 12px));
+    spacing: root.gap >= 0px ? root.gap : 5px;
+    alignment: center;
+
+    if root.has-dot: Rectangle {
+      width: 6px;
+      height: 6px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-full;
+      background: root.active ? Tokens.text-on-accent : root.dot-color;
+    }
+
+    if root.has-icon && !root.loading && !root.icon-trailing: Image {
+      source: root.icon;
+      width: root.size == "sm" ? 14px : 16px;
+      height: root.size == "sm" ? 14px : 16px;
+      y: (parent.height - self.height) / 2;
+      colorize: root.is-solid-active
+        ? Tokens.text-on-accent
+        : root.is-subtle-active
+          ? (root.active-tone == "success-subtle" ? Tokens.success-fg : (root.active-tone == "danger-subtle" ? Tokens.danger-fg : Tokens.accent-text))
+          : (root.variant == "danger" ? (root.hovered ? Tokens.text-primary : Tokens.danger-fg) : Tokens.text-secondary);
+    }
+
+    if root.loading: Rectangle {
+      width: 12px;
+      height: 12px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-full;
+      border-width: 2px;
+      border-color: root.variant == "primary" ? Tokens.text-on-accent : Tokens.accent-default;
+    }
+
+    if root.text != "": Text {
+      text: root.text;
+      font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+      font-size: root.label-size;
+      font-weight: root.is-solid-active || root.is-subtle-active ? 600 : 500;
+      vertical-alignment: center;
+      color: root.is-solid-active
+        ? Tokens.text-on-accent
+        : root.is-subtle-active
+          ? (root.active-tone == "success-subtle" ? Tokens.success-fg : (root.active-tone == "danger-subtle" ? Tokens.danger-fg : Tokens.accent-text))
+          : root.variant == "danger"
+            ? (root.hovered ? Tokens.text-primary : Tokens.danger-fg)
+            : (root.variant == "ghost" || root.secondary-text)
+              ? (root.hovered ? Tokens.text-primary : Tokens.text-secondary)
+              : Tokens.text-primary;
+    }
+
+    if root.has-icon && !root.loading && root.icon-trailing: Image {
+      source: root.icon;
+      width: root.size == "sm" ? 14px : 16px;
+      height: root.size == "sm" ? 14px : 16px;
+      y: (parent.height - self.height) / 2;
+      colorize: root.is-solid-active
+        ? Tokens.text-on-accent
+        : root.is-subtle-active
+          ? (root.active-tone == "success-subtle" ? Tokens.success-fg : (root.active-tone == "danger-subtle" ? Tokens.danger-fg : Tokens.accent-text))
+          : (root.variant == "danger" ? (root.hovered ? Tokens.text-primary : Tokens.danger-fg) : Tokens.text-secondary);
+    }
+
+  }
+
+  touch := TouchArea {
+    enabled: !root.disabled;
+    mouse-cursor: root.disabled ? default : pointer;
+    clicked => { root.clicked(); }
+  }
+}
+
+// 2. IconButton -- ghost | primary | secondary | danger x sm (26px) | md (34px)
+export component UiIconButton inherits Rectangle {
+  in property <image> icon;
+  in property <string> label: "";
+  in property <string> variant: "ghost"; // ghost | primary | secondary | danger
+  in property <string> size: "sm";       // sm | md
+  in property <bool> active: false;
+  in property <string> active-tone: "solid"; // solid | accent-subtle
+  in property <bool> disabled: false;
+  in property <length> icon-size: root.size == "md" ? 18px : 15px;
+  callback clicked();
+
+  private property <bool> hovered: touch.has-hover && !root.disabled;
+  private property <bool> pressed: touch.pressed && !root.disabled;
+
+  width: root.size == "md" ? 34px : 26px;
+  height: root.size == "md" ? 34px : 26px;
+  border-radius: Tokens.radius-sm;
+  border-width: (root.variant == "secondary" || root.active || root.variant == "primary") ? 1px : 0px;
+  opacity: root.disabled ? 0.45 : 1.0;
+
+  private property <bool> is-solid-active: root.variant == "primary" || (root.active && root.active-tone == "solid");
+  private property <bool> is-subtle-active: root.active && root.active-tone != "solid";
+
+  background: root.is-solid-active
+    ? (root.hovered ? Tokens.accent-hover : Tokens.accent-default)
+    : root.is-subtle-active
+      ? Tokens.accent-subtle
+      : root.variant == "danger"
+        ? (root.hovered ? Tokens.danger-hover : Tokens.danger-bg)
+        : root.variant == "secondary"
+          ? (root.pressed ? Tokens.bg-active : (root.hovered ? Tokens.bg-hover : Tokens.bg-surface))
+          : (root.pressed ? Tokens.bg-active : (root.hovered ? Tokens.bg-hover : transparent));
+
+  border-color: root.is-solid-active
+    ? Tokens.accent-default
+    : root.is-subtle-active
+      ? Tokens.accent-default
+      : root.variant == "danger"
+        ? Tokens.danger-fg
+        : (root.hovered ? Tokens.border-strong : Tokens.border-default);
+
+  accessible-role: button;
+  accessible-label: root.label;
+
+  Image {
+    source: root.icon;
+    width: root.icon-size;
+    height: root.icon-size;
+    x: (parent.width - self.width) / 2;
+    y: (parent.height - self.height) / 2;
+    colorize: root.is-solid-active
+      ? Tokens.text-on-accent
+      : root.is-subtle-active
+        ? Tokens.accent-text
+        : root.variant == "danger"
+          ? (root.hovered ? Tokens.text-primary : Tokens.danger-fg)
+          : (root.hovered ? Tokens.text-primary : Tokens.text-secondary);
+  }
+
+  touch := TouchArea {
+    enabled: !root.disabled;
+    mouse-cursor: root.disabled ? default : pointer;
+    clicked => { root.clicked(); }
+  }
+}
+
+// 3. Toggle -- accessible switch with sliding thumb
+export component UiToggle inherits HorizontalLayout {
+  in-out property <bool> checked: false;
+  in property <bool> disabled: false;
+  in property <string> label: "";
+  callback toggled(bool);
+
+  spacing: Tokens.space-8;
+  alignment: start;
+
+  track := Rectangle {
+    width: 34px;
+    height: 18px;
+    y: (parent.height - self.height) / 2;
+    border-radius: Tokens.radius-full;
+    border-width: 1px;
+    background: root.checked ? Tokens.accent-default : Tokens.bg-surface;
+    border-color: root.checked ? Tokens.accent-default : Tokens.border-strong;
+    opacity: root.disabled ? 0.45 : 1.0;
+
+    animate background { duration: Tokens.motion-fast; }
+
+    thumb := Rectangle {
+      width: 14px;
+      height: 14px;
+      x: root.checked ? 17px : 2px;
+      y: 2px;
+      border-radius: Tokens.radius-full;
+      background: root.checked ? Tokens.text-on-accent : Tokens.text-secondary;
+      animate x { duration: Tokens.motion-fast; }
+    }
+
+    TouchArea {
+      enabled: !root.disabled;
+      mouse-cursor: pointer;
+      clicked => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+      }
+    }
+  }
+
+  if root.label != "": Text {
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-13; // React .ui-toggle-label
+    color: Tokens.text-secondary;
+    vertical-alignment: center;
+  }
+}
+
+// 4. Checkbox -- checked | unchecked | indeterminate
+export component UiCheckbox inherits HorizontalLayout {
+  in-out property <bool> checked: false;
+  in property <bool> indeterminate: false;
+  in property <bool> disabled: false;
+  in property <string> label: "";
+  callback toggled(bool);
+
+  spacing: Tokens.space-8;
+  alignment: start;
+
+  box := Rectangle {
+    width: 16px;
+    height: 16px;
+    y: (parent.height - self.height) / 2;
+    border-radius: Tokens.radius-sm;
+    border-width: 1px;
+    background: (root.checked || root.indeterminate) ? Tokens.accent-default : Tokens.bg-surface;
+    border-color: (root.checked || root.indeterminate) ? Tokens.accent-default : Tokens.border-strong;
+    opacity: root.disabled ? 0.45 : 1.0;
+
+    if root.checked && !root.indeterminate: Image {
+      source: @image-url("../../../../resources/icons/tabler/check.svg");
+      width: 12px;
+      height: 12px;
+      x: 2px;
+      y: 2px;
+      colorize: Tokens.text-on-accent;
+    }
+
+    if root.indeterminate: Rectangle {
+      width: 8px;
+      height: 2px;
+      x: 4px;
+      y: 7px;
+      border-radius: 1px;
+      background: Tokens.text-on-accent;
+    }
+
+    TouchArea {
+      enabled: !root.disabled;
+      mouse-cursor: pointer;
+      clicked => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+      }
+    }
+  }
+
+  if root.label != "": Text {
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-13;
+    color: Tokens.text-primary;
+    vertical-alignment: center;
+  }
+}
+
+// 5. Radio & RadioGroup
+export component UiRadio inherits HorizontalLayout {
+  in property <bool> selected: false;
+  in property <bool> disabled: false;
+  in property <string> label: "";
+  callback clicked();
+
+  spacing: Tokens.space-8;
+  alignment: start;
+
+  ring := Rectangle {
+    width: 16px;
+    height: 16px;
+    y: (parent.height - self.height) / 2;
+    border-radius: Tokens.radius-full;
+    border-width: 1px;
+    background: Tokens.bg-surface;
+    border-color: root.selected ? Tokens.accent-default : Tokens.border-strong;
+    opacity: root.disabled ? 0.45 : 1.0;
+
+    if root.selected: Rectangle {
+      width: 8px;
+      height: 8px;
+      x: 4px;
+      y: 4px;
+      border-radius: Tokens.radius-full;
+      background: Tokens.accent-default;
+    }
+
+    TouchArea {
+      enabled: !root.disabled;
+      mouse-cursor: pointer;
+      clicked => { root.clicked(); }
+    }
+  }
+
+  if root.label != "": Text {
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-13;
+    color: Tokens.text-primary;
+    vertical-alignment: center;
+  }
+}
+
+export component UiRadioGroup inherits HorizontalLayout {
+  in property <[string]> options: [];
+  in-out property <int> selected-index: 0;
+  callback changed(int);
+
+  spacing: Tokens.space-12;
+  alignment: start;
+
+  for option[idx] in root.options: UiRadio {
+    label: option;
+    selected: idx == root.selected-index;
+    clicked => {
+      root.selected-index = idx;
+      root.changed(idx);
+    }
+  }
+}
+
+// 6. Spinner -- sm | md | lg
+export component UiSpinner inherits Rectangle {
+  in property <string> size: "md";
+
+  width: root.size == "sm" ? 14px : (root.size == "lg" ? 24px : 18px);
+  height: self.width;
+  border-radius: Tokens.radius-full;
+  border-width: 2px;
+  border-color: Tokens.border-strong;
+  background: transparent;
+
+  Rectangle {
+    width: parent.width * 0.45;
+    height: parent.height * 0.45;
+    x: parent.width - self.width;
+    y: 0px;
+    border-radius: Tokens.radius-full;
+    background: Tokens.accent-default;
+  }
+}
+
+// 7. Divider -- horizontal / vertical 1px border/subtle
+export component UiDivider inherits Rectangle {
+  in property <bool> vertical: false;
+  min-width: root.vertical ? 1px : 0px;
+  max-width: root.vertical ? 1px : 100000px;
+  min-height: root.vertical ? 0px : 1px;
+  max-height: root.vertical ? 100000px : 1px;
+  horizontal-stretch: root.vertical ? 0 : 1;
+  vertical-stretch: root.vertical ? 1 : 0;
+  background: Tokens.border-subtle;
+}
+
+// 8. Badge -- 6 semantic tones (neutral, accent, success, warning, danger, info)
+export component UiBadge inherits Rectangle {
+  in property <string> text: "";
+  in property <string> tone: "neutral"; // neutral | accent | success | warning | danger | info
+  in property <bool> mono: false;
+  in property <bool> has-dot: false;
+  in property <length> pad-x: 6px; // React .ui-badge: 6 px; Slint's narrower 11/600 text needs 7 px in the service footer
+
+  height: 20px;
+  width: layout.preferred-width;
+  horizontal-stretch: 0;
+  border-radius: Tokens.radius-sm;
+  border-width: 1px;
+
+  background: root.tone == "accent"
+    ? Tokens.accent-subtle
+    : root.tone == "success"
+      ? Tokens.success-bg
+      : root.tone == "warning"
+        ? Tokens.warning-bg
+        : root.tone == "danger"
+          ? Tokens.danger-bg
+          : root.tone == "info"
+            ? Tokens.info-bg
+            : Tokens.bg-elevated; // neutral: filled like React .ui-badge (bg-elevated)
+
+  border-color: root.tone == "accent"
+    ? Tokens.accent-default
+    : root.tone == "success"
+      ? Tokens.success-fg
+      : root.tone == "warning"
+        ? Tokens.warning-fg
+        : root.tone == "danger"
+          ? Tokens.danger-fg
+          : root.tone == "info"
+            ? Tokens.info-fg
+            : Tokens.border-default;
+
+  layout := HorizontalLayout {
+    padding-left: root.pad-x;
+    padding-right: root.pad-x;
+    spacing: 4px;
+    alignment: center;
+
+    if root.has-dot: Rectangle {
+      width: 6px;
+      height: 6px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-full;
+      background: root.tone == "success"
+        ? Tokens.success-fg
+        : root.tone == "accent"
+          ? Tokens.accent-default
+          : Tokens.text-muted;
+    }
+
+    Text {
+      text: root.text;
+      font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+      font-size: Tokens.font-size-11;
+      font-weight: 600;
+      vertical-alignment: center;
+      color: root.tone == "accent"
+        ? Tokens.accent-text
+        : root.tone == "success"
+          ? Tokens.success-fg
+          : root.tone == "warning"
+            ? Tokens.warning-fg
+            : root.tone == "danger"
+              ? Tokens.danger-fg
+              : root.tone == "info"
+                ? Tokens.info-fg
+                : Tokens.text-secondary;
+    }
+  }
+}
+
+// 9. Chip -- selectable / removable filter & arrangement pill
+export component UiChip inherits Rectangle {
+  in property <string> text: "";
+  in property <bool> selected: false;
+  in property <bool> removable: false;
+  in property <bool> has-swatch: false;
+  in property <color> swatch-color: Tokens.section-verse;
+  // large: 26 px tall, 12 px text (Slides panel arrangement chips); default stays 22 px / 11 px.
+  in property <bool> large: false;
+  // medium: React .ui-chip default (24 px tall, 12 px text, 8 px padding), used by the bin filter chips.
+  in property <bool> medium: false;
+  // square: React quick-translation chip (28 px tall, radius-md, 12 px text) used next to the Bible select.
+  in property <bool> square: false;
+  callback clicked();
+  callback removed();
+
+  private property <bool> hovered: touch.has-hover;
+
+  height: root.square ? 28px : (root.large ? 26px : (root.medium ? 24px : 22px));
+  min-width: layout.preferred-width;
+  border-radius: root.square ? Tokens.radius-md : Tokens.radius-full;
+  border-width: 1px;
+  background: root.selected ? Tokens.select-bg : (root.hovered ? Tokens.bg-hover : Tokens.bg-surface);
+  border-color: root.selected ? Tokens.select-border : (root.hovered ? Tokens.border-strong : Tokens.border-default);
+
+  layout := HorizontalLayout {
+    padding-left: root.large ? 12px : 8px;
+    padding-right: root.removable ? 4px : (root.large ? 12px : 8px);
+    spacing: root.large ? 6px : (root.medium ? 4px : 5px);
+    alignment: center;
+
+    if root.has-swatch: Rectangle {
+      width: 7px;
+      height: 7px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-full;
+      background: root.swatch-color;
+    }
+
+    Text {
+      text: root.text;
+      font-family: Tokens.font-ui;
+      font-size: (root.large || root.medium || root.square) ? Tokens.font-size-12 : Tokens.font-size-11;
+      font-weight: 500;
+      color: root.selected ? Tokens.text-primary : Tokens.text-secondary;
+      vertical-alignment: center;
+    }
+
+    if root.removable: Rectangle {
+      width: 14px;
+      height: 14px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-full;
+      background: rm-touch.has-hover ? Tokens.bg-active : transparent;
+
+      Image {
+        source: @image-url("../../../../resources/icons/tabler/x.svg");
+        width: 10px;
+        height: 10px;
+        x: 2px;
+        y: 2px;
+        colorize: Tokens.text-muted;
+      }
+
+      rm-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.removed(); }
+      }
+    }
+  }
+
+  touch := TouchArea {
+    mouse-cursor: pointer;
+    clicked => { root.clicked(); }
+  }
+}
+
+// 10. Card -- default | elevated | selected | live
+export component UiCard inherits Rectangle {
+  in property <string> variant: "default"; // default | elevated | selected | live
+  border-radius: Tokens.radius-md;
+  border-width: root.variant == "live" ? 2px : 1px;
+  background: root.variant == "elevated" ? Tokens.bg-elevated : Tokens.bg-surface;
+  border-color: root.variant == "live"
+    ? Tokens.accent-default
+    : root.variant == "selected"
+      ? Tokens.select-border
+      : Tokens.border-default;
+  clip: true;
+
+  @children
+}
+
+// 11. EmptyState -- icon + title + description + optional action
+export component UiEmptyState inherits VerticalLayout {
+  in property <bool> has-icon: false;
+  in property <image> icon;
+  in property <string> title: "";
+  in property <string> description: "";
+  in property <string> action-label: "";
+  callback action-clicked();
+
+  // React .ui-empty-state: column from the top of its box, gap 8, padding 32 / 24; bare 24 px muted icon.
+  spacing: Tokens.space-8;
+  alignment: start;
+  padding-top: Tokens.space-32;
+  padding-bottom: Tokens.space-32;
+  padding-left: Tokens.space-24;
+  padding-right: Tokens.space-24;
+
+  if root.has-icon: HorizontalLayout {
+    alignment: center;
+    Image {
+      source: root.icon;
+      width: 24px;
+      height: 24px;
+      colorize: Tokens.text-muted;
+    }
+  }
+
+  Text {
+    text: root.title;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-14;
+    font-weight: 600;
+    color: Tokens.text-primary;
+    horizontal-alignment: center;
+  }
+
+  // padding-top 1: React line-height 1.45 puts the first line 1 px lower than Slint's default line box.
+  if root.description != "": VerticalLayout {
+    padding-top: 1px;
+    Text {
+      text: root.description;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-12;
+      color: Tokens.text-muted;
+      horizontal-alignment: center;
+      wrap: word-wrap;
+    }
+  }
+
+  if root.action-label != "": HorizontalLayout {
+    alignment: center;
+    padding-top: Tokens.space-4;
+    UiButton {
+      text: root.action-label;
+      variant: "primary";
+      size: "sm";
+      clicked => { root.action-clicked(); }
+    }
+  }
+}

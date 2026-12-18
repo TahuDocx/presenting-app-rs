@@ -1,0 +1,280 @@
+// ui/panels/title_bar.slint -- Integrated 36px dark/light desktop TitleBar & Menubar.
+// Layer: ui  Rank: 5 (composes primitives/* and Tokens; zero backend IO)
+// Invariant: Non-selectable chrome text; neutral Show|Edit|Stage tabs; amber live screen toggles.
+
+import { Tokens } from "../tokens.slint";
+import {
+  UiButton,
+  UiIconButton,
+  UiMenubar,
+  UiMenuGroupData,
+  UiTabs,
+} from "../primitives/mod.slint";
+
+export component TitleBarPanel inherits Rectangle {
+  in property <[UiMenuGroupData]> menus: [];
+  in-out property <int> active-mode: 0; // 0=Show, 1=Edit, 2=Stage
+  in-out property <bool> output-open: true;
+  in-out property <bool> stage-open: false;
+  in-out property <bool> confidence-open: false;
+  in-out property <bool> remote-active: false;
+  in property <bool> is-macos: false;
+
+  callback menu-item-selected(string);
+  callback mode-changed(int);
+  callback toggle-output();
+  callback toggle-stage();
+  callback toggle-confidence();
+  callback toggle-remote();
+  callback toggle-theme();
+  callback minimize-clicked();
+  callback maximize-clicked();
+  callback close-clicked();
+  callback titlebar-drag-start();
+
+  height: 36px;
+  background: Tokens.bg-titlebar;
+
+  // Background drag hit target (sits beneath interactive controls)
+  drag-area := TouchArea {
+    x: 0px;
+    y: 0px;
+    width: parent.width;
+    height: parent.height;
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+        root.titlebar-drag-start();
+      }
+    }
+  }
+
+  HorizontalLayout {
+    padding-left: root.is-macos ? 76px : 8px;
+    padding-right: 0px;
+    spacing: 8px;
+
+    // Left: Monogram + Menubar (no stretch, so the mode pill centres between left and right)
+    HorizontalLayout {
+      horizontal-stretch: 0;
+      spacing: 6px;
+      alignment: start;
+
+      Rectangle {
+        width: 20px;
+        height: 20px;
+        y: (parent.height - self.height) / 2;
+        border-radius: Tokens.radius-sm;
+        background: Tokens.accent-default;
+
+        Text {
+          text: "P";
+          width: parent.width;
+          height: parent.height;
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-12;
+          font-weight: 700;
+          color: Tokens.text-on-accent;
+          horizontal-alignment: center;
+          vertical-alignment: center;
+        }
+      }
+
+      UiMenubar {
+        height: 26px;
+        y: (parent.height - 26px) / 2;
+        menus: root.menus;
+        item-selected(id) => { root.menu-item-selected(id); }
+      }
+    }
+
+    // Center: Mode Switcher (Show | Edit | Stage)
+    HorizontalLayout {
+      horizontal-stretch: 1;
+      alignment: center;
+
+      UiTabs {
+        height: 26px;
+        y: (parent.height - 26px) / 2;
+        items: ["Show", "Edit", "Stage"];
+        active-index <=> root.active-mode;
+        variant: "pill";
+        compact: true;
+        tab-padding-x: 13px; // React: 12 px padding + 1 px border
+        active-weight: 500; // React keeps the active mode label at 500
+        tab-width-trim: -0.34px; // 3 tabs: React pill is 175 px, Slint 174 px (round 28)
+        tab-selected(idx) => { root.mode-changed(idx); }
+      }
+    }
+
+    // Right: Remote + Output/Stage/Confidence + Theme + Window Controls
+    HorizontalLayout {
+      horizontal-stretch: 0;
+      spacing: 4px;
+      alignment: end;
+
+      UiButton {
+        y: (parent.height - self.height) / 2;
+        height: 22px;
+        size: "sm";
+        variant: "secondary";
+        text: "Remote";
+        reserve-active-width: true;
+        secondary-text: true;
+        has-icon: true;
+        icon: @image-url("../../../../resources/icons/tabler/wifi.svg");
+        // Like React: no amber fill; an amber dot shows only while the remote server runs.
+        has-dot: root.remote-active;
+        dot-color: Tokens.accent-default;
+        clicked => {
+          root.remote-active = !root.remote-active;
+          root.toggle-remote();
+        }
+      }
+
+      UiButton {
+        y: (parent.height - self.height) / 2;
+        width: 68px;
+        height: 22px;
+        size: "sm";
+        variant: "secondary";
+        text: "Output";
+        reserve-active-width: true;
+        secondary-text: true;
+        has-dot: true;
+        active: root.output-open;
+        clicked => {
+          root.output-open = !root.output-open;
+          root.toggle-output();
+        }
+      }
+
+      UiButton {
+        y: (parent.height - self.height) / 2;
+        width: 62px;
+        height: 22px;
+        size: "sm";
+        variant: "secondary";
+        text: "Stage";
+        reserve-active-width: true;
+        secondary-text: true;
+        has-dot: true;
+        active: root.stage-open;
+        clicked => {
+          root.stage-open = !root.stage-open;
+          root.toggle-stage();
+        }
+      }
+
+      UiButton {
+        y: (parent.height - self.height) / 2;
+        width: 96px;
+        height: 22px;
+        size: "sm";
+        variant: "secondary";
+        text: "Confidence";
+        reserve-active-width: true;
+        secondary-text: true;
+        has-dot: true;
+        active: root.confidence-open;
+        clicked => {
+          root.confidence-open = !root.confidence-open;
+          root.toggle-confidence();
+        }
+      }
+
+      Rectangle {
+        width: 5px; // React: 2 px margin each side of the 1 px divider (+ 4 px layout gap)
+        height: parent.height;
+        Rectangle {
+          x: 2px;
+          y: 10px;
+          width: 1px;
+          height: 16px;
+          background: Tokens.border-default;
+        }
+      }
+
+      UiIconButton {
+        y: (parent.height - self.height) / 2;
+        width: 24px;
+        height: 24px;
+        size: "sm";
+        variant: "secondary";
+        label: Tokens.is-light ? "Switch to Dark theme" : "Switch to Light theme";
+        icon: Tokens.is-light
+          ? @image-url("../../../../resources/icons/tabler/moon.svg")
+          : @image-url("../../../../resources/icons/tabler/sun.svg");
+        icon-size: 14px;
+        clicked => {
+          Tokens.is-light = !Tokens.is-light;
+          root.toggle-theme();
+        }
+      }
+
+      // Windows / Linux native-feel window control strip
+      if !root.is-macos: HorizontalLayout {
+        padding-left: 4px;
+        spacing: 0px;
+
+        Rectangle {
+          width: 38px;
+          height: 36px;
+          background: min-touch.has-hover ? Tokens.bg-hover : transparent;
+          Image {
+            source: @image-url("../../../../resources/icons/tabler/minus.svg");
+            width: 14px;
+            height: 14px;
+            x: 12px;
+            y: 11px;
+            colorize: Tokens.text-secondary;
+          }
+          min-touch := TouchArea {
+            clicked => { root.minimize-clicked(); }
+          }
+        }
+
+        Rectangle {
+          width: 38px;
+          height: 36px;
+          background: max-touch.has-hover ? Tokens.bg-hover : transparent;
+          Image {
+            source: @image-url("../../../../resources/icons/tabler/square.svg");
+            width: 12px;
+            height: 12px;
+            x: 13px;
+            y: 12px;
+            colorize: Tokens.text-secondary;
+          }
+          max-touch := TouchArea {
+            clicked => { root.maximize-clicked(); }
+          }
+        }
+
+        Rectangle {
+          width: 38px;
+          height: 36px;
+          background: close-touch.has-hover ? Tokens.danger-hover : transparent;
+          Image {
+            source: @image-url("../../../../resources/icons/tabler/x.svg");
+            width: 14px;
+            height: 14px;
+            x: 12px;
+            y: 11px;
+            colorize: close-touch.has-hover ? #FFFFFF : Tokens.text-secondary;
+          }
+          close-touch := TouchArea {
+            clicked => { root.close-clicked(); }
+          }
+        }
+      }
+    }
+  }
+
+  // Bottom 1px hairline border
+  Rectangle {
+    y: parent.height - 1px;
+    width: parent.width;
+    height: 1px;
+    background: Tokens.border-subtle;
+  }
+}

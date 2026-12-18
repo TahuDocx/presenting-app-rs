@@ -1,0 +1,115 @@
+// ui/models.slint -- Pure UI view-model structs shared between Studio Shell panels and Rust.
+// Layer: ui  Rank: 1 (pure data structs; zero logic or domain store imports)
+
+export struct ServiceItemData {
+  id: string,
+  index-label: string,
+  kind: string,       // song | verse | media | audio | presentation | countdown | note
+  kind-badge: string, // SONG | BIBLE | VID | IMG | AUD | DECK | TIME | NOTE
+  title: string,
+  subtitle: string,
+  is-live: bool,
+  is-selected: bool,
+}
+
+export struct ArrangementChipData {
+  section-id: string,
+  label: string,
+  section-type: string,
+  slide-index: int,
+  is-active: bool,
+}
+
+export struct SlideCardData {
+  id: string,
+  flat-index: int,
+  number-label: string,
+  section-id: string,
+  section-label: string,
+  section-type: string,
+  show-section-label: bool,
+  line-1: string,
+  line-2: string,
+  is-live: bool,
+  is-selected: bool,
+  has-bg: bool,
+  bg-color-a: color,
+  bg-color-b: color,
+}
+
+export struct SectionGroupRowData {
+  section-id: string,
+  label: string,
+  section-type: string,
+  type-index: int,
+}
+
+export struct SongRowData {
+  slug: string,
+  title: string,
+  author: string,
+  song-key: string,
+  tags: string,
+  slides-count: string,
+  last-used: string,
+  is-selected: bool,
+  is-flagged: bool,
+}
+
+export struct DeckCardData {
+  slug: string,
+  title: string,
+  collection: string,
+  tags: string,
+  slides-count: string,
+  updated: string,
+  subtitle: string, // second line on the thumbnail (React: second preview line of the first slide)
+  is-live: bool,
+  bg-color-a: color,
+  bg-color-b: color,
+}
+
+export struct MediaCardData {
+  id: string,
+  name: string,
+  kind: string, // video | image | audio
+  duration: string,
+  resolution: string,
+  is-live: bool,
+  is-preview: bool,
+  is-outside: bool,
+  transcode-pct: int,
+  bg-color-a: color,
+  bg-color-b: color,
+}
+
+export struct BibleVerseData {
+  verse-num: int,
+  text: string,
+  is-selected: bool,
+}
+
+export struct TemplateCardData {
+  id: string,
+  name: string,
+  default-for: string,
+  is-live: bool,
+  sample-line-1: string,
+  sample-line-2: string,
+  layout-style: string, // center | top-half | lower-third | scripture | title
+}
+
+export struct TimerRowData {
+  id: string,
+  kind: string, // countdown | countdownTo | elapsed | clock
+  kind-badge: string,
+  label: string,
+  display: string,
+  is-running: bool,
+  show-output: bool,
+  show-stage: bool,
+  allow-overrun: bool,
+  is-selected: bool,
+  position: string,
+  end-message: string,
+}

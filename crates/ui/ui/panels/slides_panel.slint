@@ -1,0 +1,551 @@
+// ui/panels/slides_panel.slint -- Center Slides panel (1:1 Electron SlidesPanel.tsx + SlidesGrid.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, Tokens; display/* isolated on thumbnails)
+// Invariant: Grid uses 01/02 indices + 4px section top strip + photo bg badge; List groups slides in Section Group cards.
+
+import { ScrollView } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import { ArrangementChipData, SlideCardData } from "../models.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiTabs, UiVScroll } from "../primitives/mod.slint";
+
+export component SlidesPanel inherits Rectangle {
+  in property <string> deck-title: "Amazing Grace";
+  in property <[ArrangementChipData]> arrangement-chips: [];
+  in property <[SlideCardData]> slides: [];
+  in-out property <int> active-slide-index: 1;
+  in-out property <int> view-mode: 0; // 0=Grid, 1=List
+  in property <string> last-shortcut: "";
+
+  callback slide-clicked(int);
+  callback slide-context-menu(int, length, length);
+  callback quick-slide-clicked();
+  callback quick-edit-clicked();
+
+  min-width: 320px;
+  background: Tokens.bg-base;
+  clip: true;
+
+  VerticalLayout {
+    spacing: 0px;
+
+    // Header: Row 1 = Deck title + count badge + actions + Grid|List; Row 2 = arrangement jump chips
+    Rectangle {
+      height: 71px;
+      background: Tokens.bg-base;
+      clip: true;
+
+      VerticalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 6px;
+
+        HorizontalLayout {
+          spacing: 8px;
+
+          Text {
+            text: root.deck-title;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-14;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            vertical-alignment: center;
+          }
+
+          UiBadge {
+            y: (parent.height - self.height) / 2;
+            text: root.slides.length + (root.slides.length == 1 ? " slide" : " slides");
+            tone: "neutral";
+            mono: true;
+          }
+
+          Rectangle { horizontal-stretch: 1; }
+
+          UiButton {
+            y: (parent.height - self.height) / 2;
+            text: "+ Quick Slide";
+            variant: "secondary";
+            size: "sm";
+            clicked => { root.quick-slide-clicked(); }
+          }
+
+          UiButton {
+            y: (parent.height - self.height) / 2;
+            text: "Quick Edit";
+            variant: "secondary";
+            size: "sm";
+            clicked => { root.quick-edit-clicked(); }
+          }
+
+          UiTabs {
+            y: (parent.height - self.height) / 2;
+            items: ["Grid", "List"];
+            active-index <=> root.view-mode;
+            variant: "pill";
+            compact: true;
+          }
+        }
+
+        // Row 2: Clipped arrangement pills container
+        Rectangle {
+          height: 26px;
+          clip: true;
+
+          HorizontalLayout {
+            x: 0px;
+            y: 0px;
+            height: 26px;
+            spacing: 4px;
+            alignment: start;
+
+            for chip in root.arrangement-chips: UiChip {
+              text: chip.label;
+              large: true;
+              has-swatch: true;
+              swatch-color: Tokens.section-color(chip.section-type);
+              selected: root.active-slide-index >= chip.slide-index && root.active-slide-index < chip.slide-index + 2;
+              clicked => {
+                root.active-slide-index = chip.slide-index;
+                root.slide-clicked(chip.slide-index);
+              }
+            }
+          }
+        }
+      }
+
+      Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Tokens.border-subtle;
+      }
+    }
+
+    // Body: Grid Mode (0) vs Section-Grouped List Mode (1)
+    Rectangle {
+      vertical-stretch: 1;
+      background: Tokens.bg-canvas;
+      clip: true;
+
+      if root.view-mode == 0: UiVScroll {
+        width: parent.width;
+        height: parent.height;
+        content-h: self.grid-content-h;
+
+        private property <length> pad: 12px;
+        private property <length> gap: 10px;
+        // React reserves the 6 px scrollbar gutter only when the grid overflows. Decide that from the full width
+        // (no feedback from the final width), then lay the cards out in the width that is left.
+        private property <length> full-w: max(300px, self.width - pad * 2);
+        private property <int> cols0: max(1, floor((full-w + gap) / 186px));
+        private property <length> card-h0: Math.ceil((4px + 27px + (full-w - gap * (cols0 - 1)) / cols0 * 9 / 16) / 1px) * 1px;
+        private property <int> rows0: root.slides.length == 0 ? 1 : floor((root.slides.length + cols0 - 1) / cols0);
+        private property <length> content-h0: pad * 2 + rows0 * card-h0 + max(0, rows0 - 1) * gap + 2px;
+        private property <length> gutter: content-h0 > self.height ? 6px : 0px;
+        private property <length> avail-w: max(300px, self.width - gutter - pad * 2);
+        private property <int> cols: max(1, floor((avail-w + gap) / 186px));
+        private property <length> card-w: (avail-w - gap * (cols - 1)) / cols;
+        private property <length> thumb-h: card-w * 9 / 16;
+        private property <length> thumb-font: card-w * 64 / 1920;
+        private property <length> card-h: Math.ceil((4px + 27px + thumb-h) / 1px) * 1px; // whole pixels, like React's laid-out grid
+        private property <int> rows: root.slides.length == 0 ? 1 : floor((root.slides.length + cols - 1) / cols);
+        // React grid: the live card's 2px border makes its row 2px taller; the other cards stretch to it.
+        private property <int> live-row: floor(root.active-slide-index / cols);
+        private property <length> live-extra: (root.active-slide-index >= 0 && root.active-slide-index < root.slides.length) ? 2px : 0px;
+
+        out property <length> grid-content-h: pad * 2 + rows * card-h + max(0, rows - 1) * gap + live-extra;
+
+        for slide[idx] in root.slides: Rectangle {
+          private property <int> col-idx: mod(idx, cols);
+          private property <int> row-idx: floor(idx / cols);
+          private property <bool> is-live-card: idx == root.active-slide-index;
+
+          x: pad + col-idx * (card-w + gap);
+          y: pad + row-idx * (card-h + gap) + (row-idx > live-row ? live-extra : 0px);
+          width: card-w;
+          height: card-h + (row-idx == live-row ? live-extra : 0px);
+          border-radius: Tokens.radius-md;
+          border-width: is-live-card ? 2px : 1px;
+          border-color: is-live-card
+            ? Tokens.accent-default
+            : (card-touch.has-hover ? Tokens.border-strong : Tokens.border-default);
+          background: Tokens.bg-surface;
+          clip: true;
+
+          VerticalLayout {
+            spacing: 0px;
+
+            // 4px Section Color Top Strip
+            Rectangle {
+              height: 4px;
+              background: Tokens.section-color(slide.section-type);
+            }
+
+            // Neutral Card Header: mono index (01, 02) + section label on section start + bg icon + LIVE badge
+            Rectangle {
+              height: 27px;
+              background: Tokens.bg-surface;
+
+              Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Tokens.border-subtle;
+              }
+
+              HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+
+                Text {
+                  text: slide.number-label;
+                  font-family: Tokens.font-mono;
+                  font-size: Tokens.font-size-11;
+                  font-weight: 600;
+                  color: Tokens.text-muted;
+                  vertical-alignment: center;
+                }
+
+                Text {
+                  text: slide.show-section-label ? slide.section-label : "";
+                  horizontal-stretch: 1;
+                  font-family: Tokens.font-ui;
+                  font-size: Tokens.font-size-12;
+                  font-weight: 600;
+                  color: Tokens.text-primary;
+                  vertical-alignment: center;
+                  overflow: elide;
+                }
+
+                // React .studio-slide-header-badges: gap 4 px; icon box 18x18, LIVE badge 40x20.
+                HorizontalLayout {
+                  spacing: 4px;
+                  alignment: end;
+
+                  if slide.has-bg: Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: Tokens.radius-sm;
+                    background: Tokens.bg-elevated;
+                    Image {
+                      source: @image-url("../../../../resources/icons/tabler/photo.svg");
+                      width: 12px;
+                      height: 12px;
+                      x: (parent.width - self.width) / 2;
+                      y: (parent.height - self.height) / 2;
+                      colorize: Tokens.info-fg;
+                    }
+                  }
+
+                  if is-live-card: Rectangle {
+                    width: 40px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: Tokens.radius-sm;
+                    background: Tokens.accent-default;
+                    Text {
+                      text: "LIVE";
+                      width: parent.width;
+                      height: parent.height;
+                      font-family: Tokens.font-ui;
+                      font-size: Tokens.font-size-11;
+                      font-weight: 700;
+                      letter-spacing: 0.33px;
+                      color: Tokens.text-on-accent;
+                      horizontal-alignment: center;
+                      vertical-alignment: center;
+                    }
+                  }
+                }
+              }
+            }
+
+            // 16:9 Theme-Independent Display Thumbnail (Preview == Output)
+            Rectangle {
+              vertical-stretch: 1;
+              background: slide.has-bg
+                ? @linear-gradient(135deg, slide.bg-color-a 0%, slide.bg-color-b 100%)
+                : Tokens.display-bg;
+
+              VerticalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                alignment: center;
+                spacing: 0px;
+
+                if slide.line-1 != "": Text {
+                  text: slide.line-1;
+                  font-family: Tokens.font-ui;
+                  font-size: thumb-font; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage, scaled to the card
+                  font-weight: 600;
+                  color: Tokens.display-text;
+                  horizontal-alignment: center;
+                  wrap: word-wrap;
+                }
+
+                if slide.line-2 != "": Text {
+                  text: slide.line-2;
+                  font-family: Tokens.font-ui;
+                  font-size: thumb-font; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage, scaled to the card
+                  font-weight: 600;
+                  color: Tokens.display-text;
+                  horizontal-alignment: center;
+                  wrap: word-wrap;
+                }
+              }
+            }
+          }
+
+          card-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+              root.active-slide-index = idx;
+              root.slide-clicked(idx);
+            }
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.slide-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
+        }
+      }
+
+      // List Mode: Section-Grouped cards matching Electron SlidesGrid.tsx list view (.studio-slide-group*, .studio-slide-row*)
+      if root.view-mode == 1: UiVScroll {
+        width: parent.width;
+        height: parent.height;
+        content-h: list-col.preferred-height;
+
+        list-col := VerticalLayout {
+          width: parent.inner-width;
+          padding: 12px;
+          spacing: 10px;
+          alignment: start;
+
+          for chip[grp-idx] in root.arrangement-chips: Rectangle {
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            background: Tokens.bg-surface;
+
+            // Card padding 8 + 1 border; each row slot carries its own 4 px gap, so the bottom padding is 4 + 4.
+            VerticalLayout {
+              padding-left: 9px;
+              padding-right: 9px;
+              padding-top: 9px;
+              padding-bottom: 5px;
+              spacing: 0px;
+
+              // Section Group Header: 20 px, then a 6 px gap to the rows
+              Rectangle {
+                height: 26px;
+
+                Rectangle {
+                  y: 0px;
+                  height: 20px;
+
+                HorizontalLayout {
+                  padding-left: 4px;
+                  padding-right: 4px;
+                  spacing: 8px;
+
+                  Rectangle {
+                    width: 3px;
+                    height: 14px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: Tokens.radius-full;
+                    background: Tokens.section-color(chip.section-type);
+                  }
+
+                  Text {
+                    text: chip.label;
+                    font-family: Tokens.font-ui;
+                    font-size: Tokens.font-size-12;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                    vertical-alignment: center;
+                  }
+
+                  Text {
+                    horizontal-stretch: 1;
+                    text: "2 slides";
+                    font-family: Tokens.font-ui;
+                    font-size: Tokens.font-size-11;
+                    color: Tokens.text-muted;
+                    vertical-alignment: center;
+                  }
+
+                  if grp-idx < 9: Rectangle {
+                    width: key-text.preferred-width + 14px;
+                    height: 20px;
+                    border-radius: Tokens.radius-sm;
+                    border-width: 1px;
+                    border-color: Tokens.border-default;
+                    background: Tokens.bg-base;
+
+                    key-text := Text {
+                      x: 7px;
+                      width: parent.width - 14px;
+                      height: parent.height - 2px;
+                      text: "Key " + (grp-idx + 1);
+                      font-family: Tokens.font-ui;
+                      font-size: Tokens.font-size-11;
+                      color: Tokens.text-muted;
+                      vertical-alignment: center;
+                    }
+                  }
+                }
+                }
+              }
+
+              // Rows belonging to this section occurrence: 38 px row + 4 px gap = 42 px slot
+              for slide[idx] in root.slides: Rectangle {
+                private property <bool> in-group: slide.section-id == chip.section-id;
+                private property <bool> is-live-row: idx == root.active-slide-index;
+
+                visible: in-group;
+                height: in-group ? 42px : 0px;
+
+                Rectangle {
+                  y: 0px;
+                  height: 38px;
+                  border-radius: Tokens.radius-sm;
+                  border-width: 1px;
+                  background: is-live-row
+                    ? Tokens.accent-subtle
+                    : (list-touch.has-hover ? Tokens.bg-hover : Tokens.bg-base);
+                  border-color: is-live-row
+                    ? Tokens.accent-default
+                    : (list-touch.has-hover ? Tokens.border-strong : Tokens.border-subtle);
+
+                  // React box-shadow: 0 0 0 1px accent (outside the row)
+                  if is-live-row: Rectangle {
+                    x: -1px;
+                    y: -1px;
+                    width: parent.width + 2px;
+                    height: parent.height + 2px;
+                    border-radius: Tokens.radius-sm + 1px;
+                    border-width: 1px;
+                    border-color: Tokens.accent-default;
+                  }
+
+                  if in-group: HorizontalLayout {
+                    padding-left: 11px;
+                    padding-right: 11px;
+                    spacing: 10px;
+
+                    Text {
+                      text: slide.number-label;
+                      font-family: Tokens.font-mono;
+                      font-size: Tokens.font-size-11;
+                      font-weight: 600;
+                      color: is-live-row ? Tokens.accent-text : Tokens.text-muted;
+                      vertical-alignment: center;
+                    }
+
+                    Text {
+                      horizontal-stretch: 1;
+                      text: slide.line-2 != "" ? (slide.line-1 + " · " + slide.line-2) : slide.line-1;
+                      font-family: Tokens.font-ui;
+                      font-size: Tokens.font-size-13;
+                      font-weight: is-live-row ? 600 : 500;
+                      color: is-live-row ? Tokens.text-primary : Tokens.text-secondary;
+                      vertical-alignment: center;
+                      overflow: elide;
+                    }
+
+                    if is-live-row: Rectangle {
+                      width: 40px;
+                      height: 20px;
+                      y: (parent.height - self.height) / 2;
+                      border-radius: Tokens.radius-sm;
+                      background: Tokens.accent-default;
+                      Text {
+                        text: "LIVE";
+                        width: parent.width;
+                        height: parent.height;
+                        font-family: Tokens.font-ui;
+                        font-size: Tokens.font-size-11;
+                        font-weight: 700;
+                        letter-spacing: 0.33px;
+                        color: Tokens.text-on-accent;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                      }
+                    }
+
+                    if !is-live-row: Text {
+                      text: slide.line-2 != "" ? "2 lines" : "1 line";
+                      font-family: Tokens.font-ui;
+                      font-size: Tokens.font-size-11;
+                      color: Tokens.text-muted;
+                      vertical-alignment: center;
+                    }
+                  }
+
+                  list-touch := TouchArea {
+                    enabled: in-group;
+                    mouse-cursor: pointer;
+                    clicked => {
+                      root.active-slide-index = idx;
+                      root.slide-clicked(idx);
+                    }
+                    pointer-event(event) => {
+                      if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                        root.slide-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Footer bar (matches Electron SlidesPanel.tsx lines 239-247)
+    UiDivider {}
+    Rectangle {
+      height: 27px;
+      background: Tokens.bg-base;
+
+      HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+
+        Text {
+          horizontal-stretch: 1;
+          text: "Right-click any slide for actions · Space / → Next";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          color: Tokens.text-muted;
+          vertical-alignment: center;
+          overflow: elide;
+        }
+
+        HorizontalLayout {
+          spacing: 4px;
+          Text {
+            text: "Shortcut:";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          shortcut-readout := Text {
+            text: root.last-shortcut != "" ? root.last-shortcut : "None";
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            font-weight: 600;
+            color: root.last-shortcut != "" ? Tokens.accent-text : Tokens.text-muted;
+            vertical-alignment: center;
+          }
+        }
+      }
+    }
+  }
+}

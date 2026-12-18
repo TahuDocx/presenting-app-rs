@@ -1,0 +1,297 @@
+// ui/primitives/ui_gallery.slint -- Interactive M0.2 gallery showcasing all 22 UI primitives.
+// Layer: ui  Rank: 2 (composes primitives/mod.slint and Tokens only)
+
+import { ScrollView } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import {
+  UiButton,
+  UiIconButton,
+  UiToggle,
+  UiCheckbox,
+  UiRadioGroup,
+  UiSpinner,
+  UiDivider,
+  UiBadge,
+  UiChip,
+  UiCard,
+  UiEmptyState,
+  UiTextInput,
+  UiTextarea,
+  UiNumberInput,
+  UiSlider,
+  UiTabs,
+  UiSelect,
+  UiTooltip,
+  UiContextMenuSurface,
+  UiContextMenuItem,
+  UiModal,
+  UiToastHost,
+  UiToastItem,
+} from "./mod.slint";
+
+export component UiGalleryView inherits Rectangle {
+  callback close-gallery();
+  callback open-sample-context-menu(length, length);
+
+  private property <bool> sample-toggle: true;
+  private property <bool> sample-check: true;
+  private property <int> sample-radio: 0;
+  private property <int> sample-num: 4;
+  private property <float> sample-slider: 72.0;
+  private property <int> sample-tab: 0;
+  private property <int> sample-select: 0;
+  private property <bool> sample-modal-open: false;
+  private property <string> sample-input: "Amazing Grace";
+  private property <string> sample-textarea: "Right-click here for dark studio text menu";
+
+  background: Tokens.bg-canvas;
+
+  VerticalLayout {
+    spacing: 0px;
+
+    // Gallery header bar
+    Rectangle {
+      height: 40px;
+      background: Tokens.bg-base;
+      border-width: 1px;
+      border-color: Tokens.border-subtle;
+
+      HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+
+        Text {
+          text: "UI Primitives Gallery (22 Components)";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-14;
+          font-weight: 600;
+          color: Tokens.text-primary;
+          vertical-alignment: center;
+        }
+
+        UiBadge {
+          text: Tokens.is-light ? "Light Theme" : "Dark Theme";
+          tone: "accent";
+          y: (parent.height - self.height) / 2;
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        UiButton {
+          text: Tokens.is-light ? "Switch to Dark" : "Switch to Light";
+          variant: "secondary";
+          size: "sm";
+          y: (parent.height - self.height) / 2;
+          clicked => { Tokens.is-light = !Tokens.is-light; }
+        }
+
+        UiButton {
+          text: "Back to Studio";
+          variant: "primary";
+          size: "sm";
+          y: (parent.height - self.height) / 2;
+          clicked => { root.close-gallery(); }
+        }
+      }
+    }
+
+    ScrollView {
+      vertical-stretch: 1;
+
+      VerticalLayout {
+        // React page: 20 px around the cards; the ScrollView adds 10 px on the left, so the side padding is 10 px
+        padding-top: 20px;
+        padding-bottom: 20px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 16px;
+        width: max(840px, parent.width - 20px);
+
+        // 1-2. Button & IconButton (React samples)
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 10px;
+            Text { text: "1-2. Button & IconButton"; font-size: 12px; font-weight: 600; color: Tokens.text-secondary; }
+            HorizontalLayout {
+              spacing: 8px;
+              alignment: start;
+              UiButton { text: "Present"; variant: "primary"; size: "sm"; }
+              UiButton { text: "Save song"; variant: "secondary"; size: "sm"; }
+              UiButton { text: "Cancel"; variant: "ghost"; size: "sm"; }
+              UiButton { text: "Delete"; variant: "danger"; size: "sm"; }
+              UiButton { text: "Transcoding"; variant: "primary"; size: "sm"; loading: true; }
+              UiIconButton { icon: @image-url("../../../../resources/icons/tabler/player-play.svg"); label: "Play"; variant: "primary"; }
+              UiIconButton { icon: @image-url("../../../../resources/icons/tabler/settings.svg"); label: "Settings"; variant: "ghost"; }
+            }
+          }
+        }
+
+        // 3-7. Toggle, Checkbox, RadioGroup, Spinner & Divider
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 10px;
+            Text { text: "3-7. Toggle, Checkbox, RadioGroup, Spinner & Divider"; font-size: 12px; font-weight: 600; color: Tokens.text-secondary; }
+            HorizontalLayout {
+              spacing: 18px;
+              alignment: start;
+              UiToggle { label: "Audience Output"; checked <=> root.sample-toggle; }
+              UiCheckbox { label: "Show Verse Numbers"; indeterminate: true; }
+              UiRadioGroup { options: ["Keep slide background", "Keep playing background"]; selected-index <=> root.sample-radio; }
+              UiSpinner { size: "sm"; y: 2px; }
+            }
+            UiDivider {}
+          }
+        }
+
+        // 8-10. Badge, Chip & Card
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 10px;
+            Text { text: "8-10. Badge, Chip & Card"; font-size: 12px; font-weight: 600; color: Tokens.text-secondary; }
+            HorizontalLayout {
+              spacing: 8px;
+              alignment: start;
+              UiBadge { text: "Neutral"; tone: "neutral"; }
+              UiBadge { text: "LIVE"; tone: "accent"; mono: true; }
+              UiBadge { text: "Ready"; tone: "success"; }
+              UiBadge { text: "Out of Folder"; tone: "warning"; }
+              UiBadge { text: "Missing"; tone: "danger"; }
+              UiBadge { text: "FTS5"; tone: "info"; }
+            }
+            HorizontalLayout {
+              spacing: 8px;
+              alignment: start;
+              UiChip { text: "Verse 1"; selected: true; removable: true; }
+              UiChip { text: "Chorus"; }
+              UiChip { text: "Bridge"; }
+            }
+            UiCard {
+              variant: "selected";
+              height: 46px;
+              HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                Text { horizontal-stretch: 1; text: "Right-click this selected Slide Card"; font-family: Tokens.font-ui; font-size: 15px; color: Tokens.text-primary; vertical-alignment: center; }
+                Image { source: @image-url("../../../../resources/icons/tabler/search.svg"); width: 16px; height: 16px; y: (parent.height - self.height) / 2; colorize: Tokens.text-secondary; }
+              }
+            }
+          }
+        }
+
+        // 12-15. TextInput, Textarea, NumberInput & Slider
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 10px;
+            Text { text: "12-15. TextInput, Textarea, NumberInput & Slider"; font-size: 12px; font-weight: 600; color: Tokens.text-secondary; }
+            HorizontalLayout {
+              spacing: 16px;
+              UiTextInput {
+                horizontal-stretch: 1;
+                label: "Song Title";
+                text <=> root.sample-input;
+                helper: "Right-click input for dark studio Undo/Redo/Paste menu";
+                context-menu-requested(x, y) => { root.open-sample-context-menu(x, y); }
+              }
+              VerticalLayout {
+                spacing: 4px;
+                Text { text: "Max lines per slide"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { field-height: 30px; value <=> root.sample-num; min: 1; max: 12; }
+              }
+              VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Text { text: "Master audio volume (" + round(root.sample-slider) + "%)"; font-size: 12px; color: Tokens.text-secondary; }
+                UiSlider { value <=> root.sample-slider; }
+              }
+            }
+            UiTextarea {
+              label: "Slide Lyrics";
+              text <=> root.sample-textarea;
+              context-menu-requested(x, y) => { root.open-sample-context-menu(x, y); }
+            }
+          }
+        }
+
+        // 11, 16-22. Tabs, Select, Tooltip, ContextMenu, Modal, ToastHost & EmptyState
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 12px;
+            Text { text: "11, 16-22. Tabs, Select, Tooltip, ContextMenu, Modal, ToastHost & EmptyState"; font-size: 12px; font-weight: 600; color: Tokens.text-secondary; }
+            UiTabs { items: ["Media", "Bible", "Timers"]; active-index <=> root.sample-tab; variant: "pill"; round: true; tab-padding-x: 12px; }
+            Text { text: root.sample-tab == 0 ? "Media Bin preview (neutral active border)" : (root.sample-tab == 1 ? "KJV / WEB FTS5 lookup" : "Countdown & Clock"); font-family: Tokens.font-ui; font-size: 15px; color: Tokens.text-primary; }
+            HorizontalLayout {
+              spacing: 16px;
+              alignment: start;
+              UiSelect { options: ["KJV (King James)", "WEB (World English)"]; selected-index <=> root.sample-select; }
+              UiButton {
+                text: "Open Modal Dialog";
+                variant: "secondary";
+                size: "sm";
+                clicked => { root.sample-modal-open = true; }
+              }
+              UiButton { text: "Push Toast"; variant: "ghost"; size: "sm"; }
+            }
+            UiEmptyState {
+              has-icon: true;
+              icon: @image-url("../../../../resources/icons/tabler/music.svg");
+              title: "No songs selected";
+              description: "Choose a song or presentation from the Library.";
+            }
+          }
+        }
+
+        // Offline fonts (React card below the groups)
+        UiCard {
+          VerticalLayout {
+            padding: 13px;
+            spacing: 8px;
+            HorizontalLayout {
+              spacing: 12px;
+              Text { horizontal-stretch: 1; text: "Inter — Studio UI & body text"; font-family: "Inter"; font-size: 14px; color: Tokens.text-primary; }
+              Text { horizontal-stretch: 1; text: "Noto Sans — International script fallback"; font-family: "Noto Sans"; font-size: 14px; color: Tokens.text-primary; }
+              Text { horizontal-stretch: 1; text: "Lora — Scripture & classic readings"; font-family: "Lora"; font-size: 14px; color: Tokens.text-primary; }
+              Text { horizontal-stretch: 1; text: "Playfair Display — Liturgy headers"; font-family: "Playfair Display"; font-size: 14px; color: Tokens.text-primary; }
+            }
+            HorizontalLayout {
+              spacing: 12px;
+              Text { horizontal-stretch: 1; text: "Montserrat — Worship display titles"; font-family: "Montserrat"; font-size: 14px; color: Tokens.text-primary; }
+              Text { horizontal-stretch: 1; text: "Bebas Neue — Condensed announcement"; font-family: "Bebas Neue"; font-size: 14px; color: Tokens.text-primary; }
+              Text { horizontal-stretch: 1; text: "JetBrains Mono — 04:59 · [G]"; font-family: "JetBrains Mono"; font-size: 14px; color: Tokens.text-primary; }
+              Rectangle { horizontal-stretch: 1; }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Toasts float over the page at the bottom right, like React's ToastHost
+  UiToastHost {
+    x: parent.width - 376px;
+    y: parent.height - self.height - 16px;
+    width: 360px;
+    height: self.preferred-height;
+    toasts: [
+      { id: "t1", tone: "info", title: "Design system synced", detail: "152 FigCraft variables active" },
+      { id: "t2", tone: "success", title: "Offline fonts loaded", detail: "7 bundled font families ready" },
+    ];
+  }
+
+  UiModal {
+    width: parent.width;
+    height: parent.height;
+    open: root.sample-modal-open;
+    title: "Song Properties";
+    description: "Edit metadata without altering the immutable song slug.";
+    confirm-label: "Save song";
+    cancel-label: "Cancel";
+    confirmed => { root.sample-modal-open = false; }
+    cancelled => { root.sample-modal-open = false; }
+  }
+}

@@ -1,0 +1,557 @@
+// ui/panels/stage_mode.slint -- Stage Layout Editor & Countdown Engine (1:1 Electron StageMode.tsx).
+// Layer: ui  Rank: 5 (composes primitives/* and Tokens; pure frontend UI, zero backend logic)
+// Round 24: columns 260 / 310, left column and canvas follow React, inspector follows the round 22 Element Inspector.
+
+import { Tokens } from "../tokens.slint";
+import {
+  UiBadge,
+  UiButton,
+  UiDivider,
+  UiIconButton,
+  UiNumberInput,
+  UiSelect,
+  UiTextInput,
+  UiVScroll,
+} from "../primitives/mod.slint";
+
+// One item box of the stage canvas (React .studio-stage-box): fill, 8 px radius, 1 px border in the item colour at 53 %,
+// 3 px solid accent border + 8 resize handles when selected. The body is placed by the caller (@children).
+component StageBox inherits Rectangle {
+  in property <string> label;
+  in property <color> accent;
+  in property <bool> selected: false;
+  callback clicked();
+  callback context-menu(length, length);
+
+  // border width: React 1 px, 3 px when selected
+  out property <length> bw: root.selected ? 3px : 1px;
+
+  background: #14120E;
+  border-radius: 8px;
+  clip: true; // React .studio-stage-box has overflow: hidden, so the resize handles are cut at the box edge
+  border-width: root.bw;
+  border-color: root.selected ? Tokens.accent-default : root.accent.with-alpha(0.53);
+
+  Text {
+    x: root.bw + 10px;
+    y: root.bw + 5px;
+    text: root.label;
+    font-family: Tokens.font-ui;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: root.accent;
+  }
+
+  @children
+
+  // 8 resize handles: 10 px, 2 px accent border, 2 px radius, centred on the padding-box edge (React .studio-edit-handle)
+  if root.selected: Rectangle { x: root.bw - 5px; y: root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: (root.width - 10px) / 2; y: root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: root.width - root.bw - 5px; y: root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: root.width - root.bw - 5px; y: (root.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: root.width - root.bw - 5px; y: root.height - root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: (root.width - 10px) / 2; y: root.height - root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: root.bw - 5px; y: root.height - root.bw - 5px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  if root.selected: Rectangle { x: root.bw - 5px; y: (root.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+
+  TouchArea {
+    mouse-cursor: pointer;
+    clicked => { root.clicked(); }
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+        root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+      }
+    }
+  }
+}
+
+export component StageModePanel inherits HorizontalLayout {
+  in-out property <int> selected-layout: 0;
+  in-out property <string> layout-name: "Default Stage";
+  in-out property <int> selected-item: 0; // 0=Current, 1=Next, 2=Clock, 3=Countdown, 4=Elapsed, 5=Speaker Cue, 6=Custom Text
+  in-out property <bool> snap-enabled: true;
+  in-out property <string> header-label-draft: ""; // React: empty, the box shows its kind title
+  in-out property <string> card-fill-draft: "#14120E";
+  in-out property <string> border-color-draft: "#EC9C14";
+  in-out property <int> radius-px: 8;
+  in-out property <int> font-pt: 64;
+
+  // Bounds of the selected item in percent (React shows Math.round(fraction * 100)), per item index
+  private property <[int]> item-x: [3, 65, 3, 34, 65, 3, 40];
+  private property <[int]> item-y: [4, 4, 64, 64, 64, 86, 40];
+  private property <[int]> item-w: [61, 32, 30, 29, 32, 95, 20];
+  private property <[int]> item-h: [56, 56, 19, 19, 19, 10, 10];
+  private property <[string]> item-kind: ["Current Slide", "Next Slide", "Clock (OS Locale)", "Countdown Timer", "Elapsed Timer", "Speaker Message", "Custom Text"];
+
+  callback item-context-menu(int, length, length);
+  callback input-context-menu(length, length);
+
+  // Chromium snaps layout boxes to whole pixels; do the same so box edges land on the same pixel
+  pure function snap(v: length) -> length {
+    return Math.round(v / 1px) * 1px;
+  }
+
+  spacing: 0px;
+
+  // LEFT COLUMN (260 px incl. the 1 px divider): Stage Layout Picker + 7-Item Palette (StageMode.tsx lines 501-606)
+  Rectangle {
+    width: 259px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Pane header: two-line title next to + New / Copy, 49 px (React border at y 84)
+      Rectangle {
+        height: 49px;
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          spacing: 8px;
+          Text {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: "STAGE ITEM PALETTE";
+            wrap: word-wrap;
+            font-family: Tokens.font-ui;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.88px;
+            color: Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+          UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; }
+          UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      // React .studio-edit-section: padding 10/12, gap 8, 32 px fields with 13 px text
+      VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 8px;
+        UiSelect {
+          options: ["Default Stage", "Worship Band", "Preacher Notes"];
+          selected-index <=> root.selected-layout;
+          compact: false;
+          text-px: 13px;
+          pad-x: 11px;
+        }
+        UiTextInput {
+          label: "Layout Name";
+          text <=> root.layout-name;
+          field-height: 32px;
+          text-px: 13px;
+          pad-x: 11px;
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+      }
+      Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+      VerticalLayout {
+        vertical-stretch: 1;
+        padding: 8px;
+        spacing: 4px;
+        alignment: start;
+
+        for entry in [
+          { id: 0, title: "Current Slide", active: true },
+          { id: 1, title: "Next Slide", active: true },
+          { id: 2, title: "Clock (OS Locale)", active: true },
+          { id: 3, title: "Countdown Timer", active: true },
+          { id: 5, title: "Speaker Message", active: true },
+          { id: 4, title: "Elapsed Timer", active: true },
+          { id: 6, title: "Custom Text", active: false },
+        ]: Rectangle {
+          height: 44px;
+          border-radius: Tokens.radius-md;
+          border-width: 1px;
+          background: entry.id == root.selected-item ? Tokens.select-bg : (pt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
+          border-color: entry.id == root.selected-item ? Tokens.select-border : Tokens.border-subtle;
+
+          VerticalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            alignment: center;
+            Text { text: entry.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
+            Text { text: entry.active ? "Active on canvas" : "+ Add to canvas"; font-family: Tokens.font-mono; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+          }
+
+          pt := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.selected-item = entry.id; }
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.item-context-menu(entry.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
+        }
+      }
+
+      // Delete Layout | Remove Item (React .studio-edit-left-actions: padding 10/12, gap 6, border-top; Delete Layout is disabled)
+      Rectangle { height: 1px; background: Tokens.border-subtle; }
+      HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 6px;
+        UiButton { width: (parent.width - 30px) / 2; text: "Delete Layout"; variant: "danger"; size: "sm"; disabled: true; }
+        UiButton { width: (parent.width - 30px) / 2; text: "Remove Item"; variant: "secondary"; size: "sm"; }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // CENTER COLUMN: Stage Layout Canvas (StageMode.tsx lines 608-732)
+  Rectangle {
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    background: Tokens.bg-canvas;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Top toolbar: 39 px (6 px padding around 26 px buttons + 1 px border)
+      Rectangle {
+        height: 39px;
+        background: Tokens.bg-base;
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          spacing: 4px;
+
+          HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 0px;
+            alignment: start;
+            padding-bottom: 2px;
+            Text { text: "Stage Layout Canvas · "; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; vertical-alignment: center; }
+            Text { text: "1920×1080"; font-family: Tokens.font-mono; font-size: 12px; font-weight: 600; color: Tokens.text-primary; vertical-alignment: center; }
+          }
+
+          UiButton {
+            y: 6px;
+            pad-x: 7px;
+            label-px: 11px;
+            text: root.snap-enabled ? "Snap ON" : "Snap OFF";
+            variant: root.snap-enabled ? "primary" : "secondary";
+            size: "sm";
+            clicked => { root.snap-enabled = !root.snap-enabled; }
+          }
+          UiButton { y: 6px; pad-x: 7px; label-px: 11px; text: "Save Layout"; variant: "primary"; size: "sm"; }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      // 16:9 Stage Layout Canvas (DEFAULT_STAGE_LAYOUT boxes)
+      Rectangle {
+        vertical-stretch: 1;
+        background: Tokens.bg-canvas;
+        clip: true;
+
+        private property <length> frame-w: max(320px, self.width - 40px);
+        private property <length> frame-h: frame-w * 9 / 16;
+
+        stage-frame := Rectangle {
+          x: (parent.width - frame-w) / 2;
+          y: (parent.height - frame-h) / 2;
+          width: frame-w;
+          height: frame-h;
+          background: #0B0907;
+          border-radius: Tokens.radius-sm;
+          border-width: 1px;
+          border-color: Tokens.border-default;
+          drop-shadow-offset-y: 14px;
+          drop-shadow-blur: 40px;
+          drop-shadow-color: #00000073;
+          clip: true;
+
+          // React lays the boxes out inside the frame's 1 px border: 1 px offset, (size - 2 px) basis
+
+          // Current Slide (x 0.025, y 0.037, w 0.608, h 0.563)
+          box0 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.025);
+            y: snap(1px + (parent.height - 2px) * 0.037);
+            width: snap((parent.width - 2px) * 0.608);
+            height: snap((parent.height - 2px) * 0.563);
+            label: "CURRENT SLIDE";
+            accent: #EC9C14;
+            selected: root.selected-item == 0;
+            clicked => { root.selected-item = 0; }
+            context-menu(x, y) => { root.item-context-menu(0, x, y); }
+            Text {
+              x: box0.bw + 10px;
+              y: box0.bw + 19px;
+              width: parent.width - box0.bw * 2 - 20px;
+              height: parent.height - box0.bw * 2 - 24px;
+              text: "Amazing grace, how sweet the sound\nThat saved a wretch like me";
+              font-family: Tokens.font-ui;
+              font-size: 12px;
+              line-height-factor: 1.115;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+              wrap: word-wrap;
+            }
+          }
+
+          // Next Slide (x 0.654, y 0.037, w 0.321, h 0.563)
+          box1 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.654);
+            y: snap(1px + (parent.height - 2px) * 0.037);
+            width: snap((parent.width - 2px) * 0.321);
+            height: snap((parent.height - 2px) * 0.563);
+            label: "NEXT SLIDE";
+            accent: #4284EF;
+            selected: root.selected-item == 1;
+            clicked => { root.selected-item = 1; }
+            context-menu(x, y) => { root.item-context-menu(1, x, y); }
+            Text {
+              x: box1.bw + 10px;
+              y: box1.bw + 19px;
+              width: parent.width - box1.bw * 2 - 20px;
+              height: parent.height - box1.bw * 2 - 24px;
+              text: "My chains are gone,\nI’ve been set free";
+              font-family: Tokens.font-ui;
+              font-size: 12px;
+              line-height-factor: 1.115;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+              wrap: word-wrap;
+            }
+          }
+
+          // Clock (x 0.025, y 0.637, w 0.296, h 0.193)
+          box2 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.025);
+            y: snap(1px + (parent.height - 2px) * 0.637);
+            width: snap((parent.width - 2px) * 0.296);
+            height: snap((parent.height - 2px) * 0.193);
+            label: "CLOCK";
+            accent: #06B6D4;
+            selected: root.selected-item == 2;
+            clicked => { root.selected-item = 2; }
+            context-menu(x, y) => { root.item-context-menu(2, x, y); }
+            Text {
+              x: box2.bw + 10px;
+              y: box2.bw + 19px;
+              width: parent.width - box2.bw * 2 - 20px;
+              height: parent.height - box2.bw * 2 - 24px;
+              text: "03:09:28 PM";
+              font-family: Tokens.font-mono;
+              font-size: 18px;
+              font-weight: 700;
+              color: #FFFFFF;
+              vertical-alignment: center;
+            }
+          }
+
+          // Countdown (x 0.342, y 0.637, w 0.291, h 0.193)
+          box3 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.342);
+            y: snap(1px + (parent.height - 2px) * 0.637);
+            width: snap((parent.width - 2px) * 0.291);
+            height: snap((parent.height - 2px) * 0.193);
+            label: "COUNTDOWN";
+            accent: #F59E0B;
+            selected: root.selected-item == 3;
+            clicked => { root.selected-item = 3; }
+            context-menu(x, y) => { root.item-context-menu(3, x, y); }
+            Text {
+              x: box3.bw + 10px;
+              y: box3.bw + 19px;
+              width: parent.width - box3.bw * 2 - 20px;
+              height: parent.height - box3.bw * 2 - 24px;
+              text: "05:00";
+              font-family: Tokens.font-mono;
+              font-size: 18px;
+              font-weight: 700;
+              color: Tokens.accent-text;
+              vertical-alignment: center;
+            }
+          }
+
+          // Elapsed Timer (x 0.654, y 0.637, w 0.321, h 0.193)
+          box4 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.654);
+            y: snap(1px + (parent.height - 2px) * 0.637);
+            width: snap((parent.width - 2px) * 0.321);
+            height: snap((parent.height - 2px) * 0.193);
+            label: "ELAPSED TIMER";
+            accent: #29BE60;
+            selected: root.selected-item == 4;
+            clicked => { root.selected-item = 4; }
+            context-menu(x, y) => { root.item-context-menu(4, x, y); }
+            Text {
+              x: box4.bw + 10px;
+              y: box4.bw + 19px;
+              width: parent.width - box4.bw * 2 - 20px;
+              height: parent.height - box4.bw * 2 - 24px;
+              text: "00:00";
+              font-family: Tokens.font-mono;
+              font-size: 18px;
+              font-weight: 700;
+              color: Tokens.success-fg;
+              vertical-alignment: center;
+            }
+          }
+
+          // Speaker Cue bar (x 0.025, y 0.863, w 0.95, h 0.10)
+          box5 := StageBox {
+            x: snap(1px + (parent.width - 2px) * 0.025);
+            y: snap(1px + (parent.height - 2px) * 0.863);
+            width: snap((parent.width - 2px) * 0.95);
+            height: snap((parent.height - 2px) * 0.10);
+            label: "SPEAKER CUE";
+            accent: #A855F7;
+            selected: root.selected-item == 5;
+            clicked => { root.selected-item = 5; }
+            context-menu(x, y) => { root.item-context-menu(5, x, y); }
+            Text {
+              x: box5.bw + 10px;
+              y: box5.bw + 19px;
+              width: parent.width - box5.bw * 2 - 20px;
+              height: parent.height - box5.bw * 2 - 24px;
+              text: "Speaker cue / message bar";
+              font-family: Tokens.font-ui;
+              font-size: 12px;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // RIGHT COLUMN (310 px incl. the divider): Style Inspector + Stage Behavior (round 22 Element Inspector look)
+  Rectangle {
+    width: 309px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      Rectangle {
+        height: 40px;
+        HorizontalLayout {
+          padding-left: 12px;
+          padding-right: 12px;
+          Text { horizontal-stretch: 1; text: "STYLE INSPECTOR"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+          UiBadge { y: 9px; text: root.item-kind[root.selected-item]; tone: "neutral"; }
+        }
+        Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+      }
+
+      UiVScroll {
+        vertical-stretch: 1;
+        classic: true;
+        content-h: content-col.preferred-height;
+
+        content-col := VerticalLayout {
+          width: parent.inner-width;
+          alignment: start;
+
+          // Layout Bounds: X / Y / W / H in percent (label inline, 30 px), align bar with 12 px between the two groups
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { height: 12px; text: "LAYOUT BOUNDS"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            HorizontalLayout {
+              spacing: 16px;
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value: root.item-x[root.selected-item]; min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value: root.item-y[root.selected-item]; min: 0; max: 100; step: 1; suffix: "%"; }
+            }
+            HorizontalLayout {
+              spacing: 16px;
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value: root.item-w[root.selected-item]; min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value: root.item-h[root.selected-item]; min: 4; max: 100; step: 1; suffix: "%"; }
+            }
+            HorizontalLayout {
+              spacing: 12px;
+              HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); } }
+              }
+              HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); } }
+              }
+            }
+          }
+          Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+          // Box & Text Style: 32 px inputs with 13 px text, Radius / Font as label-above 30 px steppers
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { height: 12px; text: "BOX & TEXT STYLE"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            UiTextInput { label: "Header Label"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.header-label-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Card Fill"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.card-fill-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Border Color"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.border-color-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            HorizontalLayout {
+              spacing: 8px;
+              VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: "Radius (px)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.radius-px; min: 0; max: 48; step: 2; }
+              }
+              VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: "Font (pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.font-pt; min: 16; max: 140; step: 2; }
+              }
+            }
+          }
+          Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+          // Stage Behavior: label left, value right
+          VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+
+            Text { height: 12px; text: "STAGE BEHAVIOR"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            HorizontalLayout {
+              Text { horizontal-stretch: 1; text: "Clock Format"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+              Text { text: "Auto · 12h (03:09:28 PM)"; font-family: Tokens.font-mono; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+              Text { horizontal-stretch: 1; text: "Cross-Item Next"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+              Text { text: "Show Next Item"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+              Text { horizontal-stretch: 1; text: "Target Monitor"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
+              Text { text: "Automatic (next free display)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+            }
+          }
+          Rectangle { height: 1px; background: Tokens.border-subtle; }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+// ui/tokens.slint -- design tokens; source of truth: ../presenting-app/src/renderer/tokens.css.
+// Layer: ui  Rank: 1 (pure token leaf; zero state or feature imports)
+// Invariant: Zero hardcoded hex in panels; display/* tokens never change when toggling Dark/Light.
+
+import "../../../resources/fonts/inter/inter-latin-400-normal.ttf";
+import "../../../resources/fonts/inter/inter-latin-500-normal.ttf";
+import "../../../resources/fonts/inter/inter-latin-600-normal.ttf";
+import "../../../resources/fonts/inter/inter-latin-700-normal.ttf";
+import "../../../resources/fonts/jetbrains-mono/jetbrains-mono-latin-400-normal.ttf";
+import "../../../resources/fonts/jetbrains-mono/jetbrains-mono-latin-500-normal.ttf";
+import "../../../resources/fonts/jetbrains-mono/jetbrains-mono-latin-600-normal.ttf";
+import "../../../resources/fonts/jetbrains-mono/jetbrains-mono-latin-700-normal.ttf";
+import "../../../resources/fonts/bebas-neue/bebas-neue-latin-400-normal.ttf";
+import "../../../resources/fonts/lora/lora-latin-400-normal.ttf";
+import "../../../resources/fonts/lora/lora-latin-500-normal.ttf";
+import "../../../resources/fonts/lora/lora-latin-600-normal.ttf";
+import "../../../resources/fonts/lora/lora-latin-700-normal.ttf";
+import "../../../resources/fonts/montserrat/montserrat-latin-400-normal.ttf";
+import "../../../resources/fonts/montserrat/montserrat-latin-500-normal.ttf";
+import "../../../resources/fonts/montserrat/montserrat-latin-600-normal.ttf";
+import "../../../resources/fonts/montserrat/montserrat-latin-700-normal.ttf";
+import "../../../resources/fonts/noto-sans/noto-sans-latin-400-normal.ttf";
+import "../../../resources/fonts/noto-sans/noto-sans-latin-500-normal.ttf";
+import "../../../resources/fonts/noto-sans/noto-sans-latin-600-normal.ttf";
+import "../../../resources/fonts/noto-sans/noto-sans-latin-700-normal.ttf";
+import "../../../resources/fonts/playfair-display/playfair-display-latin-400-normal.ttf";
+import "../../../resources/fonts/playfair-display/playfair-display-latin-500-normal.ttf";
+import "../../../resources/fonts/playfair-display/playfair-display-latin-600-normal.ttf";
+import "../../../resources/fonts/playfair-display/playfair-display-latin-700-normal.ttf";
+
+export global Tokens {
+  in-out property <bool> is-light: false;
+
+  // Semantic Theme -- Dark (default) & Light parity
+  out property <color> bg-titlebar: root.is-light ? #E8E6E3 : #0D0B08;
+  out property <color> bg-canvas: root.is-light ? #F5F5F4 : #0D0B08;
+  out property <color> bg-base: root.is-light ? #FFFFFF : #1E1B15;
+  out property <color> bg-surface: root.is-light ? #FAFAF9 : #2B2622;
+  out property <color> bg-elevated: root.is-light ? #FFFFFF : #474339;
+  out property <color> bg-hover: root.is-light ? #F5F5F4 : #474339;
+  out property <color> bg-active: root.is-light ? #E8E6E3 : #5B574A;
+
+  out property <color> text-primary: root.is-light ? #1E1B15 : #FAFAF9;
+  out property <color> text-secondary: root.is-light ? #5B574A : #D8D5CF;
+  out property <color> text-muted: root.is-light ? #81796A : #ACA59A;
+  out property <color> text-on-accent: #0D0B08;
+
+  out property <color> border-subtle: root.is-light ? #E8E6E3 : #2B2622;
+  out property <color> border-default: root.is-light ? #D8D5CF : #474339;
+  out property <color> border-strong: root.is-light ? #ACA59A : #5B574A;
+
+  out property <color> accent-default: root.is-light ? #D97706 : #EC9C14;
+  out property <color> accent-hover: root.is-light ? #F59E0B : #F2BB2D;
+  out property <color> accent-active: root.is-light ? #B45309 : #D1760E;
+  out property <color> accent-subtle: root.is-light ? #FEF3C7 : #421B06;
+  out property <color> accent-text: root.is-light ? #B45309 : #EC9C14;
+
+  out property <color> select-bg: root.is-light ? #E8E6E3 : #474339;
+  out property <color> select-border: root.is-light ? #ACA59A : #D8D5CF;
+  out property <color> ring-focus: root.is-light ? #B45309 : #F2BB2D;
+
+  out property <color> success-fg: root.is-light ? #16A34A : #50D882;
+  out property <color> success-bg: root.is-light ? #DCFCE7 : #072C16;
+  out property <color> danger-fg: root.is-light ? #DC2626 : #F37676;
+  out property <color> danger-bg: root.is-light ? #FEE2E2 : #430C0C;
+  out property <color> danger-hover: root.is-light ? #B91C1C : #E84B4B;
+  out property <color> warning-fg: root.is-light ? #D97706 : #F2BB2D;
+  out property <color> warning-bg: root.is-light ? #FEF3C7 : #421B06;
+  out property <color> info-fg: root.is-light ? #2563EB : #66A6F4;
+  out property <color> info-bg: root.is-light ? #DBEAFE : #192652;
+  out property <color> overlay-scrim: root.is-light ? #00000080 : #00000099;
+
+  // Theme-independent Display Output tokens (Preview == Output)
+  out property <color> display-bg: #000000;
+  out property <color> display-text: #FFFFFF;
+  out property <color> display-text-muted: #FFFFFF99;
+  out property <color> display-accent: #F2BB2D;
+
+  // Section-type Color Registry
+  out property <color> section-verse: #3B82F6;
+  out property <color> section-chorus: #E11D48;
+  out property <color> section-bridge: #A855F7;
+  out property <color> section-pre-chorus: #06B6D4;
+  out property <color> section-tag: #EC4899;
+  out property <color> section-intro: #22C55E;
+  out property <color> section-outro: #64748B;
+  out property <color> section-other: #71717A;
+
+  // Spacing Scale
+  out property <length> space-0: 0px;
+  out property <length> space-2: 2px;
+  out property <length> space-4: 4px;
+  out property <length> space-6: 6px;
+  out property <length> space-8: 8px;
+  out property <length> space-10: 10px;
+  out property <length> space-12: 12px;
+  out property <length> space-16: 16px;
+  out property <length> space-20: 20px;
+  out property <length> space-24: 24px;
+  out property <length> space-32: 32px;
+
+  // Radius Scale
+  out property <length> radius-none: 0px;
+  out property <length> radius-sm: 4px;
+  out property <length> radius-md: 6px;
+  out property <length> radius-lg: 10px;
+  out property <length> radius-xl: 14px;
+  out property <length> radius-full: 9999px;
+
+  // Icon Sizes
+  out property <length> icon-sm: 16px;
+  out property <length> icon-md: 20px;
+  out property <length> icon-lg: 24px;
+
+  // Typography
+  out property <string> font-ui: "Inter";
+  out property <string> font-mono: "JetBrains Mono";
+  out property <length> font-size-11: 11px;
+  out property <length> font-size-12: 12px;
+  out property <length> font-size-13: 13px;
+  out property <length> font-size-14: 14px;
+  out property <length> font-size-16: 16px;
+  out property <length> font-size-18: 18px;
+  out property <length> font-size-24: 24px;
+
+  // Motion
+  out property <duration> motion-fast: 120ms;
+  out property <duration> motion-base: 180ms;
+  out property <duration> motion-slow: 300ms;
+
+  // Helper: map section type id to its registry color
+  public pure function section-color(kind: string) -> color {
+    if (kind == "verse") { return root.section-verse; }
+    if (kind == "chorus") { return root.section-chorus; }
+    if (kind == "bridge") { return root.section-bridge; }
+    if (kind == "pre-chorus") { return root.section-pre-chorus; }
+    if (kind == "tag") { return root.section-tag; }
+    if (kind == "intro") { return root.section-intro; }
+    if (kind == "outro") { return root.section-outro; }
+    return root.section-other;
+  }
+}

@@ -22,9 +22,11 @@ tracing-subscriber = { version = "0.3", features = ["fmt"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 directories = "6"
 unicode-normalization = "0.1"
+regex = "1"
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-wgpu-30", "unstable-winit-030", "accessibility"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
+ttf-parser = "0.25" # dev-only: checks bundled font family names (already in the tree via Slint)
 
 [workspace.lints.rust]
 # deny, not forbid: Slint-generated code carries `allow(unsafe_code)`, which forbid rejects (E0453).

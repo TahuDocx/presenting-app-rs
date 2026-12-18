@@ -1,0 +1,269 @@
+// ui/panels/bottom_bin.slint -- Full-width collapsible Bottom Bin (1:1 Electron BottomBin.tsx + PanelRegistry header actions).
+// Layer: ui  Rank: 5 (composes Bin*Tab panels, primitives/*, and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import {
+  BibleVerseData,
+  DeckCardData,
+  MediaCardData,
+  SongRowData,
+  TemplateCardData,
+  TimerRowData,
+} from "../models.slint";
+import { UiBadge, UiButton, UiIconButton, UiTabs } from "../primitives/mod.slint";
+import { BinSongsTab } from "./bin_songs.slint";
+import { BinPresentationsTab } from "./bin_presentations.slint";
+import { BinMediaTab } from "./bin_media.slint";
+import { BinBibleTab } from "./bin_bible.slint";
+import { BinAudioTab } from "./bin_audio.slint";
+import { BinTemplatesTab } from "./bin_templates.slint";
+import { BinTimersTab } from "./bin_timers.slint";
+
+export component BottomBinPanel inherits Rectangle {
+  in-out property <int> active-tab: 0; // 0=Songs, 1=Presentations, 2=Media, 3=Bible, 4=Audio, 5=Templates, 6=Timers
+  in-out property <bool> collapsed: false;
+  in property <length> expanded-height: 248px;
+
+  in property <[SongRowData]> songs: [];
+  in property <[DeckCardData]> decks: [];
+  in property <[MediaCardData]> media-items: [];
+  in property <[BibleVerseData]> bible-verses: [];
+  in property <[TemplateCardData]> templates: [];
+  in property <[TimerRowData]> timers: [];
+
+  private property <bool> media-double-show: true;
+  private property <bool> header-timer-running: false;
+
+  callback song-selected(int);
+  callback deck-selected(int);
+  callback media-clicked(int);
+  callback template-selected(int);
+  callback song-context-menu(int, length, length);
+  callback presentation-context-menu(int, length, length);
+  callback media-context-menu(int, length, length);
+  callback bible-context-menu(int, length, length);
+  callback template-context-menu(int, length, length);
+  callback timer-context-menu(int, length, length);
+  callback timer-renamed(string, string);
+  callback input-context-menu(length, length);
+
+  height: root.collapsed ? 34px : root.expanded-height;
+  background: Tokens.bg-base;
+  clip: true;
+
+  VerticalLayout {
+    spacing: 0px;
+
+    // 34px BinTabBar matching Electron ControlRoot.tsx renderHeaderActions 1:1
+    Rectangle {
+      height: 34px;
+      background: Tokens.bg-base;
+
+      HorizontalLayout {
+        padding-left: 9.5px; // 10 px bar padding; the first glyph sits 1 px right of its box
+        padding-right: 10px;
+        spacing: 8px;
+
+        UiTabs {
+          items: ["Songs", "Presentations", "Media", "Bible", "Audio", "Templates", "Timers"];
+          active-index <=> root.active-tab;
+          variant: "underline";
+          tab-padding-x: 4px; // React .ui-tabs-trigger[underline]: padding 0 4px (beats the 2 px studio override)
+          active-weight: 500; // React keeps the active tab at 500
+          tab-gap: 16px; // React .studio-bottom-tabs .ui-tabs-list: gap 16px
+          tab-width-trim: 0.4px;
+          tab-selected(_idx) => {
+            if (root.collapsed) {
+              root.collapsed = false;
+            }
+          }
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        // SongsTabHeaderActions
+        if root.active-tab == 0: HorizontalLayout {
+          spacing: 8px;
+          Text {
+            text: root.songs.length + (root.songs.length == 1 ? " song" : " songs");
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          // React .studio-bottom-bin-actions .ui-btn[data-size=sm]: 24 px tall, padding 0 10, 11 px text
+          UiButton { y: 5px; height: 24px; pad-x: 10px; label-px: 11px; text: "+ New Song"; variant: "primary"; size: "sm"; }
+        }
+
+        // PresentationsTabHeaderActions
+        if root.active-tab == 1: HorizontalLayout {
+          spacing: 8px;
+          Text {
+            text: root.decks.length + (root.decks.length == 1 ? " deck" : " decks");
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          UiButton {
+            y: 5px;
+            height: 24px;
+            pad-x: 10px;
+            label-px: 11px;
+            text: "Quick Slide";
+            variant: "secondary";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+          }
+          UiButton {
+            y: 5px;
+            height: 24px;
+            pad-x: 10px;
+            label-px: 11px;
+            text: "New Presentation";
+            variant: "primary";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+          }
+        }
+
+        // MediaTabHeaderActions
+        if root.active-tab == 2: HorizontalLayout {
+          spacing: 8px;
+          UiButton {
+            y: 5px;
+            height: 24px;
+            pad-x: 10px;
+            label-px: 11px;
+            text: root.media-double-show ? "1× Prev · 2× Show" : "1× Show";
+            variant: "secondary";
+            size: "sm";
+            clicked => { root.media-double-show = !root.media-double-show; }
+          }
+          UiButton {
+            y: 5px;
+            height: 24px;
+            pad-x: 10px;
+            label-px: 11px;
+            text: "Import";
+            variant: "primary";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+          }
+        }
+
+        // Bible (3), Audio (4), Templates (5) have NO BinTabBar header actions in Electron ControlRoot.tsx
+
+        // TimersTabHeaderActions
+        if root.active-tab == 6: HorizontalLayout {
+          spacing: 6px;
+          UiBadge { y: 7px; text: "Ctrl+F5"; tone: "neutral"; mono: true; }
+          UiButton {
+            y: 4px;
+            text: root.header-timer-running ? "Pause" : "Start";
+            variant: root.header-timer-running ? "primary" : "secondary";
+            size: "sm";
+            has-icon: true;
+            icon: root.header-timer-running
+              ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+              : @image-url("../../../../resources/icons/tabler/player-play.svg");
+            clicked => { root.header-timer-running = !root.header-timer-running; }
+          }
+        }
+
+        UiIconButton {
+          y: 4px;
+          size: "sm";
+          variant: "ghost";
+          label: root.collapsed ? "Expand Bottom Bin" : "Collapse Bottom Bin";
+          icon: root.collapsed
+            ? @image-url("../../../../resources/icons/tabler/chevron-up.svg")
+            : @image-url("../../../../resources/icons/tabler/chevron-down.svg");
+          clicked => { root.collapsed = !root.collapsed; }
+        }
+      }
+
+      // Collapsed: the bar keeps its own 34 px border row; expanded: the border is drawn one row lower (see the overlay below)
+      Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: root.collapsed ? Tokens.border-subtle : transparent;
+      }
+    }
+
+    // Active tab body
+    if !root.collapsed: Rectangle {
+      vertical-stretch: 1;
+      background: Tokens.bg-base;
+      clip: true;
+
+      if root.active-tab == 0: BinSongsTab {
+        width: parent.width;
+        height: parent.height;
+        songs: root.songs;
+        song-selected(idx) => { root.song-selected(idx); }
+        row-context-menu(idx, x, y) => { root.song-context-menu(idx, x, y); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      if root.active-tab == 1: BinPresentationsTab {
+        width: parent.width;
+        height: parent.height;
+        decks: root.decks;
+        deck-selected(idx) => { root.deck-selected(idx); }
+        row-context-menu(idx, x, y) => { root.presentation-context-menu(idx, x, y); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      if root.active-tab == 2: BinMediaTab {
+        width: parent.width;
+        height: parent.height;
+        media-items: root.media-items;
+        media-clicked(idx) => { root.media-clicked(idx); }
+        item-context-menu(idx, x, y) => { root.media-context-menu(idx, x, y); }
+      }
+
+      if root.active-tab == 3: BinBibleTab {
+        width: parent.width;
+        height: parent.height;
+        verses: root.bible-verses;
+        verse-context-menu(idx, x, y) => { root.bible-context-menu(idx, x, y); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      if root.active-tab == 4: BinAudioTab {
+        width: parent.width;
+        height: parent.height;
+      }
+
+      if root.active-tab == 5: BinTemplatesTab {
+        width: parent.width;
+        height: parent.height;
+        templates: root.templates;
+        template-selected(idx) => { root.template-selected(idx); }
+        template-context-menu(idx, x, y) => { root.template-context-menu(idx, x, y); }
+      }
+
+      if root.active-tab == 6: BinTimersTab {
+        width: parent.width;
+        height: parent.height;
+        timers: root.timers;
+        timer-context-menu(idx, x, y) => { root.timer-context-menu(idx, x, y); }
+        timer-renamed(id, name) => { root.timer-renamed(id, name); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
+      }
+    }
+  }
+
+  // React's bin tab bar border sits on row 35 (Rust's 34 px bar put it on row 34): draw it one row lower, over the empty first row of the tab body
+  if !root.collapsed: Rectangle {
+    y: 34px;
+    width: parent.width;
+    height: 1px;
+    background: Tokens.border-subtle;
+  }
+}

@@ -1,0 +1,450 @@
+// ui/panels/bin_media.slint -- Bottom Bin Media tab (1:1 Electron MediaTab.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
+
+import { ScrollView } from "std-widgets.slint";
+import { Tokens } from "../tokens.slint";
+import { MediaCardData } from "../models.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiIconButton, UiSlider, UiTextInput } from "../primitives/mod.slint";
+
+export component BinMediaTab inherits HorizontalLayout {
+  in property <[MediaCardData]> media-items: [];
+  in-out property <int> selected-playlist: 0;
+  in-out property <int> preview-index: 1; // second clip previewed, as in the React scene (-1 = empty state)
+  in-out property <string> search-query: "";
+  in-out property <int> selected-kind: 0; // 0 All, 1 Video, 2 Image, 3 Audio (type chips)
+  in-out property <bool> preview-playing: false;
+  in-out property <float> scrub-pos: 0.0; // React starts a fresh preview at 0:00
+
+  callback media-clicked(int);
+  callback item-context-menu(int, length, length);
+
+  spacing: 0px;
+
+  // Left PLAYLISTS sidebar, 136 px with its divider (React .studio-media-sidebar: padding 6, gap 2)
+  Rectangle {
+    width: 135px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      padding: 6px;
+      spacing: 2px;
+      alignment: start;
+
+      HorizontalLayout {
+        height: 20px;
+        padding-left: 6px; // React .studio-media-sidebar-label: padding 2px 6px
+        Text {
+          text: "PLAYLISTS";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          font-weight: 700;
+          letter-spacing: 0.66px; // 0.06em
+          color: Tokens.text-muted;
+          vertical-alignment: center;
+        }
+      }
+
+      for pl[idx] in [
+        { label: "All Media", count: "6", warn: false },
+        { label: "Backgrounds", count: "0", warn: false },
+        { label: "Foregrounds", count: "0", warn: false },
+        { label: "Stills", count: "0", warn: false },
+        { label: "Outside", count: "0", warn: true },
+      ]: Rectangle {
+        height: 26px;
+        border-radius: Tokens.radius-sm;
+        background: idx == root.selected-playlist
+          ? Tokens.select-bg
+          : (p-touch.has-hover ? Tokens.bg-hover : transparent);
+
+        HorizontalLayout {
+          padding-left: 8px;
+          padding-right: 8px;
+          Text {
+            horizontal-stretch: 1;
+            text: pl.label;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            font-weight: idx == root.selected-playlist ? 600 : 400;
+            color: idx == root.selected-playlist ? Tokens.text-primary : Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+          Text {
+            text: pl.count;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            color: pl.warn ? Tokens.warning-fg : Tokens.text-muted;
+            vertical-alignment: center;
+          }
+        }
+
+        p-touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { root.selected-playlist = idx; }
+        }
+      }
+
+      Rectangle {
+        height: 26px;
+        border-radius: Tokens.radius-sm;
+        background: add-pl-t.has-hover ? Tokens.bg-hover : transparent;
+        HorizontalLayout {
+          padding-left: 8px;
+          spacing: 5px;
+          alignment: start;
+          Image {
+            source: @image-url("../../../../resources/icons/tabler/plus.svg");
+            width: 12px;
+            height: 12px;
+            y: 7px;
+            colorize: Tokens.text-muted;
+          }
+          Text {
+            text: "Playlist";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+        }
+        add-pl-t := TouchArea { mouse-cursor: pointer; }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // Center column: toolbar (search + type chips) above the fluid media grid
+  Rectangle {
+    horizontal-stretch: 1;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      spacing: 0px;
+
+      // Toolbar: React .studio-pres-toolbar look (38 px with its border), 260 px search with "/" hint, 24 px chips
+      Rectangle {
+        height: 37px;
+        background: Tokens.bg-base;
+        HorizontalLayout {
+          padding-left: 10px;
+          padding-right: 10px;
+          spacing: 10px;
+
+          Rectangle {
+            width: 260px;
+            height: 26px;
+            y: (parent.height - 26px) / 2;
+
+            UiTextInput {
+              width: parent.width;
+              placeholder: "Search media...";
+              text <=> root.search-query;
+              has-leading-icon: true;
+              leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
+            }
+
+            Rectangle {
+              x: parent.width - 18px - 5px;
+              y: 4px;
+              width: 18px;
+              height: 18px;
+              border-radius: Tokens.radius-sm;
+              border-width: 1px;
+              border-color: Tokens.border-default;
+              background: Tokens.bg-surface;
+              Text {
+                text: "/";
+                width: parent.width;
+                height: parent.height;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-11;
+                color: Tokens.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+              }
+            }
+          }
+
+          HorizontalLayout {
+            spacing: 6px;
+            height: 24px;
+            y: (parent.height - 24px) / 2;
+            for kind[idx] in ["All", "Video", "Image"]: UiChip {
+              text: kind;
+              medium: true;
+              selected: idx == root.selected-kind;
+              clicked => { root.selected-kind = idx; }
+            }
+          }
+
+          Rectangle { horizontal-stretch: 1; }
+        }
+      }
+
+      UiDivider {}
+
+      // Fluid grid: React repeat(auto-fill, minmax(156px, 1fr)), gap 8, padding 8 + 2
+      ScrollView {
+        vertical-stretch: 1;
+
+        private property <length> pad: 10px;
+        private property <length> gap: 8px;
+        private property <length> avail-w: max(156px, self.visible-width - pad * 2);
+        private property <int> cols: max(1, floor((avail-w + gap) / (156px + gap)));
+        private property <length> card-w: (avail-w - gap * (cols - 1)) / cols;
+        private property <length> thumb-h: (card-w - 2px) * 9 / 16;
+        private property <length> card-h: thumb-h + 22px + 2px;
+        private property <int> rows: root.media-items.length == 0 ? 1 : floor((root.media-items.length + cols - 1) / cols);
+
+        content-width: self.visible-width;
+        content-height: pad * 2 + rows * card-h + max(0, rows - 1) * gap;
+
+        for item[idx] in root.media-items: Rectangle {
+          private property <bool> is-prev: idx == root.preview-index && !item.is-live;
+          x: pad + mod(idx, cols) * (card-w + gap);
+          y: pad + floor(idx / cols) * (card-h + gap);
+          width: card-w;
+          height: card-h;
+          border-radius: Tokens.radius-md;
+          border-width: item.is-live ? 2px : 1px;
+          border-color: item.is-live
+            ? Tokens.accent-default
+            : (is-prev ? Tokens.info-fg : (m-touch.has-hover ? Tokens.border-strong : Tokens.border-default));
+          background: Tokens.bg-surface;
+          clip: true;
+
+          VerticalLayout {
+            spacing: 0px;
+
+            // 16:9 thumbnail: flat tint, type or outside badge top-left, LIVE / PREVIEW top-right
+            Rectangle {
+              height: thumb-h;
+              background: item.bg-color-a;
+
+              HorizontalLayout {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: 20px;
+
+                // Top-left: the type marker (LOOP / IMG) in the mono font
+                UiBadge {
+                  text: item.kind == "video" ? "LOOP" : "IMG";
+                  tone: "neutral";
+                  mono: true;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                // React: LIVE is a solid accent badge, PREVIEW the info tone, both in the UI font
+                if item.is-live: Rectangle {
+                  width: live-txt.preferred-width + 12px;
+                  height: 20px;
+                  border-radius: Tokens.radius-sm;
+                  background: Tokens.accent-default;
+                  live-txt := Text {
+                    text: "LIVE";
+                    width: parent.width;
+                    height: parent.height;
+                    font-family: Tokens.font-ui;
+                    font-size: Tokens.font-size-11;
+                    font-weight: 700;
+                    letter-spacing: 0.33px;
+                    color: Tokens.text-on-accent;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                  }
+                }
+                if is-prev: UiBadge { text: "PREVIEW"; tone: "info"; }
+                // Top-right slot holds one badge: LIVE, then PREVIEW, then "! outside" (hidden while live or previewed)
+                if item.is-outside && !item.is-live && !is-prev: UiBadge { text: "! outside"; tone: "warning"; }
+              }
+            }
+
+            // Footer: name left, mono duration or resolution right (React .studio-media-card-footer)
+            HorizontalLayout {
+              padding-left: 8px;
+              padding-right: 8px;
+              vertical-stretch: 1;
+              spacing: 6px;
+
+              Text {
+                horizontal-stretch: 1;
+                text: item.name;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-12;
+                font-weight: 500;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+                overflow: elide;
+              }
+              Text {
+                text: item.duration != "" ? item.duration : item.resolution;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-11;
+                color: Tokens.text-muted;
+                vertical-alignment: center;
+              }
+            }
+          }
+
+          m-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+              root.preview-index = idx;
+              root.media-clicked(idx);
+            }
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  UiDivider { vertical: true; }
+
+  // Right 222px dismissible PREVIEW · 1x pane (React persisted width; MediaTab.tsx lines 857-969)
+  Rectangle {
+    width: 222px;
+    background: Tokens.bg-base;
+
+    VerticalLayout {
+      padding: 8px;
+      padding-top: 6px;
+      padding-bottom: 4px; // shorter header band, as React's .studio-media-preview-pane
+      spacing: 6px;
+
+      HorizontalLayout {
+        height: 18px;
+        Text {
+          horizontal-stretch: 1;
+          text: "PREVIEW · 1×";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          font-weight: 700;
+          letter-spacing: 0.55px; // 0.05em
+          color: Tokens.info-fg;
+          vertical-alignment: center;
+        }
+        if root.preview-index >= 0: UiIconButton {
+          size: "sm";
+          width: 18px;
+          height: 18px;
+          y: 0px;
+          variant: "ghost";
+          label: "Close Preview";
+          icon: @image-url("../../../../resources/icons/tabler/x.svg");
+          icon-size: 14px;
+          clicked => { root.preview-index = -1; }
+        }
+      }
+
+      // Empty state: 16:9 canvas box (React draws a dashed border; Slint has none, so a solid one is used)
+      if root.preview-index < 0: Rectangle {
+        height: (parent.width - 16px) * 9 / 16;
+        border-radius: Tokens.radius-sm;
+        border-width: 1px;
+        border-color: Tokens.border-default;
+        background: Tokens.bg-canvas;
+
+        VerticalLayout {
+          alignment: center;
+          spacing: 6px;
+          HorizontalLayout {
+            alignment: center;
+            Image {
+              source: @image-url("../../../../resources/icons/tabler/photo.svg");
+              width: 20px;
+              height: 20px;
+              colorize: Tokens.text-muted;
+            }
+          }
+          Text {
+            text: "Select media to preview";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            horizontal-alignment: center;
+          }
+        }
+      }
+
+      if root.preview-index < 0: Rectangle { vertical-stretch: 1; }
+
+      if root.preview-index >= 0 && root.preview-index < root.media-items.length: VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 6px;
+        alignment: start; // keep natural heights; React stacks poster, info and buttons from the top
+
+        Rectangle {
+          height: (parent.width) * 9 / 16; // 16:9 poster across the pane, as React
+          border-radius: Tokens.radius-sm;
+          border-width: 1px;
+          border-color: Tokens.border-default;
+          background: @linear-gradient(135deg, root.media-items[root.preview-index].bg-color-a 0%, root.media-items[root.preview-index].bg-color-b 100%);
+          clip: true;
+
+          // Video scrub overlay bar
+          if root.media-items[root.preview-index].kind == "video": Rectangle {
+            y: parent.height - 26px;
+            width: parent.width;
+            height: 26px;
+            background: #0D0B08CC;
+
+            HorizontalLayout {
+              padding-left: 4px;
+              padding-right: 6px;
+              spacing: 4px;
+              UiIconButton {
+                size: "sm";
+                variant: "ghost";
+                label: root.preview-playing ? "Pause" : "Play";
+                icon: root.preview-playing
+                  ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+                  : @image-url("../../../../resources/icons/tabler/player-play.svg");
+                icon-size: 13px;
+                clicked => { root.preview-playing = !root.preview-playing; }
+              }
+              Text { text: "0:00"; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text; vertical-alignment: center; }
+              UiSlider { horizontal-stretch: 1; y: 4px; value <=> root.scrub-pos; }
+              Text { text: root.media-items[root.preview-index].duration; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text-muted; vertical-alignment: center; }
+            }
+          }
+        }
+
+        // Title and quick information: 2 px apart (React .studio-media-preview-info gap), 12/600 title, 10 px mono info
+        VerticalLayout {
+          spacing: 2px;
+          alignment: start;
+          Text {
+            text: root.media-items[root.preview-index].name;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            overflow: elide;
+          }
+
+          Text {
+            text: (root.media-items[root.preview-index].kind == "video" ? "H264 · " + root.media-items[root.preview-index].duration + " · Loop" : "IMAGE · " + root.media-items[root.preview-index].resolution);
+            font-family: Tokens.font-mono;
+            font-size: 10px;
+            color: Tokens.text-muted;
+            height: 12px;
+          }
+        }
+
+        HorizontalLayout {
+          spacing: 6px;
+          UiButton { horizontal-stretch: 1; text: "Set Background"; variant: "primary"; size: "sm"; }
+          UiButton { text: "+ Service"; variant: "secondary"; size: "sm"; }
+        }
+      }
+    }
+  }
+}

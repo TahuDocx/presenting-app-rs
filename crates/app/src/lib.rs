@@ -9,7 +9,9 @@ pub mod startup;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use presenting_core::timer_names::with_timer_name;
 use presenting_core::{AppError, AppErrorCode, AppResult};
+use presenting_infra::config::{load_library_settings, save_library_settings};
 use presenting_ui::{ControlHandle, ControlWindow};
 use slint::ComponentHandle;
 
@@ -70,9 +72,7 @@ pub fn write_e2e_status(
 /// The focus listener starts before the window is built, so it reads the window through this slot.
 pub type FocusSlot = Arc<Mutex<Option<slint::Weak<ControlWindow>>>>;
 
-/// Build the Control window for a started app and wire its titlebar buttons.
-///
-/// TODO(M0): titlebar window drag is not wired yet; `titlebar-drag-start` is ignored.
+/// Build the Control window for a started app and wire its titlebar buttons and window drag.
 ///
 /// # Errors
 /// Returns `Internal` when the Slint window cannot be created.
@@ -82,7 +82,35 @@ pub type FocusSlot = Arc<Mutex<Option<slint::Weak<ControlWindow>>>>;
 pub fn build_control(ctx: &StartupContext) -> AppResult<ControlHandle> {
   let app_data_dir = ctx.app_data_dir.display().to_string();
   let handle = ControlHandle::new(&ctx.session_token, &app_data_dir, cfg!(target_os = "macos"))?;
+  if let Ok(settings) = load_library_settings(&ctx.paths, true) {
+    handle.set_timer_names(&settings.timer_names);
+  }
   let window = handle.window();
+
+  let paths = ctx.paths.clone();
+  let weak = window.as_weak();
+  window.on_timer_renamed(move |timer_id, new_name| {
+    if let Ok(mut settings) = load_library_settings(&paths, false) {
+      settings.timer_names =
+        with_timer_name(&settings.timer_names, timer_id.as_str(), new_name.as_str());
+      let _ = save_library_settings(&paths, &settings);
+      if let Some(window) = weak.upgrade() {
+        window.set_timers(presenting_ui::mock_data::build_demo_timers_with_names(
+          &settings.timer_names,
+        ));
+      }
+    }
+  });
+
+  let weak = window.as_weak();
+  window.on_titlebar_drag_start(move || {
+    if let Some(window) = weak.upgrade() {
+      use slint::winit_030::WinitWindowAccessor;
+      window.window().with_winit_window(|winit_window| {
+        let _ = winit_window.drag_window();
+      });
+    }
+  });
 
   let weak = window.as_weak();
   window.on_minimize_clicked(move || {
