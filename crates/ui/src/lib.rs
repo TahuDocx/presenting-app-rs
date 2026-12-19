@@ -5,6 +5,7 @@ pub mod control;
 pub mod mock_data;
 pub mod resize;
 pub mod shortcuts;
+pub mod state;
 
 /// Slint-generated views. Generated code calls `unwrap`, so the workspace lint is relaxed here only.
 #[allow(clippy::unwrap_used, clippy::expect_used)]

@@ -3569,11 +3569,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "presenting-services"
+version = "0.1.0"
+dependencies = [
+ "presenting-core",
+ "presenting-infra",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "presenting-ui"
 version = "0.1.0"
 dependencies = [
  "i-slint-backend-testing",
  "presenting-core",
+ "serde_json",
  "slint",
  "slint-build",
  "ttf-parser",
