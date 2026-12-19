@@ -1,0 +1,51 @@
+  use crate::timers::create_default_timers;
+
+  fn labels(timers: &[TimerState]) -> Vec<Option<&str>> {
+    timers.iter().map(|t| t.label.as_deref()).collect()
+  }
+
+  fn names_of(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    pairs.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
+  }
+
+  #[test]
+  fn apply_saved_names_and_restore_defaults_for_the_rest() {
+    let defaults = create_default_timers();
+    let renamed = apply_timer_names(&defaults, &defaults, &names_of(&[("timer-elapsed", "Message")]));
+    assert_eq!(
+      labels(&renamed),
+      [Some("Pre-Service"), Some("Start 10:00"), Some("Message"), Some("System Clock")]
+    );
+    // only the label changes
+    assert_eq!(renamed[0], defaults[0]);
+    assert_eq!(renamed[2].kind, defaults[2].kind);
+
+    let doors = apply_timer_names(&defaults[1..2], &defaults, &names_of(&[("timer-countdown-to", "Doors")]));
+    assert_eq!(labels(&doors), [Some("Doors")]);
+  }
+
+  #[test]
+  fn apply_edge_values_match_react() {
+    let defaults = create_default_timers();
+    // an empty saved name still wins
+    let empty = apply_timer_names(&defaults, &defaults, &names_of(&[("timer-elapsed", "")]));
+    assert_eq!(
+      labels(&empty),
+      [Some("Pre-Service"), Some("Start 10:00"), Some(""), Some("System Clock")]
+    );
+    // an id with no default keeps its own label; without one it stays unlabelled
+    let own = TimerState { id: "x".to_string(), label: Some("Mine".to_string()), ..defaults[0].clone() };
+    assert_eq!(labels(&apply_timer_names(&[own], &defaults, &BTreeMap::new())), [Some("Mine")]);
+    let none = TimerState { id: "x".to_string(), label: None, ..defaults[0].clone() };
+    assert_eq!(labels(&apply_timer_names(&[none], &defaults, &BTreeMap::new())), [None]);
+    // the default label beats the timer's own label
+    let custom = TimerState { label: Some("Custom".to_string()), ..defaults[3].clone() };
+    assert_eq!(labels(&apply_timer_names(&[custom], &defaults, &BTreeMap::new())), [Some("System Clock")]);
+    // a default without a label falls back to the timer's own label
+    let unlabelled = TimerState { label: None, ..defaults[0].clone() };
+    let own_label = TimerState { label: Some("Own".to_string()), ..defaults[0].clone() };
+    assert_eq!(
+      labels(&apply_timer_names(&[own_label], &[unlabelled], &BTreeMap::new())),
+      [Some("Own")]
+    );
+  }

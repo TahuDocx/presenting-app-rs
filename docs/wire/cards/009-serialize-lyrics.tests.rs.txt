@@ -1,0 +1,126 @@
+  fn sections_of(value: serde_json::Value) -> Vec<Section> {
+    serde_json::from_value(value).unwrap()
+  }
+
+  fn serialize_only(title: Option<&str>, sections: &[Section]) -> String {
+    serialize_lyrics(&SerializeLyricsInput {
+      title,
+      author: None,
+      key: None,
+      ccli: None,
+      copyright: None,
+      sections,
+    })
+  }
+
+  #[test]
+  fn serialize_round_trips_headers_sections_notes_dwell_and_escaped_at() {
+    let source = [
+      "Title: Kasih Bapa",
+      "Author: Sidney Mohede",
+      "Key: G",
+      "CCLI: 551122",
+      "Copyright: Insight Unlimited",
+      "",
+      "[Verse 1]",
+      "Line one",
+      "Line two",
+      "",
+      "Line three",
+      "Line four",
+      "",
+      "[Chorus]",
+      "@note: Hold softly",
+      "@dwell: 4500",
+      "\\@Special literal at line",
+      "Chorus line two",
+    ]
+    .join("\n");
+    let options = ParseLyricsOptions {
+      max_lines_per_slide: Some(2),
+      ..ParseLyricsOptions::default()
+    };
+    let first = parse_lyrics_text(&source, &options);
+    let serialized = serialize_lyrics(&SerializeLyricsInput {
+      title: Some(&first.title),
+      author: first.author.as_deref(),
+      key: first.key.as_deref(),
+      ccli: first.ccli.as_deref(),
+      copyright: first.copyright.as_deref(),
+      sections: &first.sections,
+    });
+    let second = parse_lyrics_text(&serialized, &options);
+    assert_eq!(second, first);
+    assert!(serialized.contains("Title: Kasih Bapa"));
+    assert!(serialized.contains("@note: Hold softly"));
+    assert!(serialized.contains("@dwell: 4500"));
+    assert!(serialized.contains("\\@Special literal at line"));
+  }
+
+  #[test]
+  fn serialize_headers_and_section_layout_match_react() {
+    assert_eq!(serialize_only(None, &[]), "");
+    let headers = serialize_lyrics(&SerializeLyricsInput {
+      title: Some(" T "),
+      author: Some("  "),
+      key: Some("G"),
+      ccli: Some("5"),
+      copyright: Some(" C "),
+      sections: &[],
+    });
+    assert_eq!(headers, "Title: T\nKey: G\nCCLI: 5\nCopyright: C\n");
+
+    let only_header = sections_of(json!([
+      { "id": "sec-1-v", "label": " Verse 1 ", "type": "verse", "slides": [] }
+    ]));
+    assert_eq!(serialize_only(Some("T"), &only_header), "Title: T\n\n[Verse 1]\n");
+
+    let skip_blank = sections_of(json!([
+      { "id": "sec-blank-start-x", "label": "Blank", "type": "other",
+        "slides": [{ "id": "b", "lines": [] }] },
+      { "id": "sec-1-v", "label": "Verse 1", "type": "verse",
+        "slides": [
+          { "id": "a", "lines": ["one", "two"] },
+          { "id": "b", "lines": [] },
+          { "id": "c", "lines": ["three"] }
+        ] }
+    ]));
+    assert_eq!(
+      serialize_only(Some("T"), &skip_blank),
+      "Title: T\n\n[Verse 1]\none\ntwo\n\nthree\n"
+    );
+
+    let two = sections_of(json!([
+      { "id": "a", "label": "A", "type": "verse", "slides": [{ "id": "x", "lines": ["1"] }] },
+      { "id": "b", "label": "B", "type": "verse",
+        "slides": [{ "id": "y", "lines": ["2"] }, { "id": "z", "lines": ["3"] }] }
+    ]));
+    assert_eq!(serialize_only(Some("T"), &two), "Title: T\n\n[A]\n1\n\n[B]\n2\n\n3\n");
+  }
+
+  #[test]
+  fn serialize_notes_dwell_and_at_escapes_match_react() {
+    let notes = sections_of(json!([
+      { "id": "s", "label": "Chorus", "type": "chorus", "slides": [
+        { "id": "a", "lines": ["x"], "notes": " one \r\n\r\n two\rthree ", "dwellMs": 4500 },
+        { "id": "b", "lines": ["y"], "dwellMs": 0 },
+        { "id": "c", "lines": [], "notes": "only note" },
+        { "id": "d", "lines": ["z"] }
+      ] }
+    ]));
+    assert_eq!(
+      serialize_only(None, &notes),
+      "[Chorus]\n@note: one\n@note: two\n@note: three\n@dwell: 4500\nx\n\ny\n\n@note: only note\n\nz\n"
+    );
+
+    let at = sections_of(json!([
+      { "id": "s", "label": "V", "type": "verse", "slides": [
+        { "id": "a",
+          "lines": ["@alone", "  @indented", "\\@already", "plain @mid", "  keep lead"] }
+      ] }
+    ]));
+    assert_eq!(
+      serialize_only(None, &at),
+      "[V]\n\\@alone\n\\@indented\n\\\\@already\nplain @mid\n  keep lead\n"
+    );
+  }

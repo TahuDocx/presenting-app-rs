@@ -14,10 +14,12 @@ Departures from the maintainer's C-oriented defaults, adapted for Rust. [CONVENT
 - **Indent is 2 spaces** (`rustfmt.toml` `tab_spaces = 2`), not rustfmt's default 4: maintainer's global 2-space rule for new projects (decided 2026-12-15).
 - **Module banners**: Rust inner doc comments (`//!` naming module path, layer, rank, role, invariants; [CONVENTION.md](docs/specs/CONVENTION.md#21-module-banner-top-of-every-rs-file)) replace C `.h`/`.c` group banners.
 
-## Qwen logic wiring (added 2026-12-18)
+## Logic wiring (added 2026-12-18, any executor since the same day)
 
-Local Qwen ports React logic one card at a time: read [docs/wire/CARD-TEMPLATE.md](docs/wire/CARD-TEMPLATE.md)
-before writing or reviewing a card; Qwen runs [QWEN-WIRE-RUNBOOK.md](docs/wire/QWEN-WIRE-RUNBOOK.md).
+Agents (haiku, sonnet, local Qwen, others) port React logic one card at a time from
+[docs/wire/QUEUE.md](docs/wire/QUEUE.md); plan, tiers and card flow: [PLAN-wire.md](docs/wire/PLAN-wire.md).
+Read [docs/wire/CARD-TEMPLATE.md](docs/wire/CARD-TEMPLATE.md) before writing or reviewing a card;
+executors run [WIRE-RUNBOOK.md](docs/wire/WIRE-RUNBOOK.md) (Qwen: [QWEN-WIRE-RUNBOOK.md](docs/wire/QWEN-WIRE-RUNBOOK.md)).
 Code graphs: `graphify update .` in both repos; look up symbols with `python docs/wire/tools/ctx.py show <name>`.
 
 ## Per-panel parity loop (decided 2026-12-17)
@@ -50,7 +52,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-15: To bring an already-visible Slint window to the front, call winit `focus_window()` via `slint::winit_030::WinitWindowAccessor`; `show()` alone does nothing. Why: second-instance focus handoff arrived but never raised the first window (M0-3).
 - 2026-12-15: In one test binary, call `i_slint_backend_testing::init_no_event_loop()` and `app::startup::start()` (global tracing subscriber) at most once; group headless scenarios into one `#[test]`. Why: a second init panicked `AlreadySet` in the M0 E2E file.
 - 2026-12-15: Sum per-binary `cargo test` counts with a tool before writing totals into trackers. Why: wrote "75 tests" for 24+26+17+8+3 = 78.
-- 2026-12-15: Brief haiku agents to paste the red `cargo test` summary line before implementing, and reject a report without it. Why: two haiku agents wrote code and tests in one pass (`shortcuts.rs`, `types.rs`) despite a "TDD order (mandatory)" brief.
+- 2026-12-15: Brief haiku agents to paste the red `cargo test` summary line before implementing, and reject a report without it. Why: two haiku agents wrote code and tests in one pass (`shortcuts.rs`, `types.rs`) despite a "TDD order (mandatory)" brief. Repeated 2026-12-19 (card 024, new file written whole in one Write): for new-file cards, brief numbered steps (stubs with `todo!()` + tests, red, then bodies).
 - 2026-12-15: Set workspace `unsafe_code = "deny"`, never `"forbid"`, while any crate uses Slint. Why: Slint-generated code carries `allow(unsafe_code)`; `forbid` made it fail with E0453 and blocked the ui crate.
 - 2026-12-15: In Rust tests, build structs with `..Type::default()` struct-update syntax, not `let mut x = Type::default(); x.field = ...`. Why: clippy `field_reassign_with_default` failed `-D warnings` on infra tests/config.rs.
 - 2026-12-15: Never put backticks inside an inline code span in docs (e.g. a `/* ... */` comment inside a backticked struct signature). Why: a backticked `Recent` in the `Song` model line split the span (MD038).
@@ -73,4 +75,12 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-18: Keep a wire card under ~60 lines and one function group; card 003 (89 lines, 7 long regexes, 5 test groups) overflowed Qwen's context in two runs, and the reviewer finished it (1 compile fix). Split big cards (004 is 115 lines) before queuing.
 - 2026-12-18: When reviewing a Qwen card, compare each test's expected values with the card's list, not just "tests pass". Why: card 005 Qwen rewrote tests to match its wrong code (`"verse"` with an empty registry expected `other`, card says `verse`); green looked fine and only reading the tests found it. Next: `wire.py` could hash the card's test values.
 - 2026-12-18: When restoring a file from a backup, give it a fresh mtime (`os.utime`), never `copy2`. Why: `wire.py restore` kept the old mtime, cargo reused the stale binary, and `check` failed on a test whose code no longer existed (fixed: `restore_file`).
+- 2026-12-18: In `wire.py` (or any tool that lets parallel agents claim work), write the claim
+  (`doing`) before any slow step and undo it on failure; never check-then-claim after a gate. Why:
+  the step 0.2 brief let `start` set `doing` after the multi-minute crate gate, so two agents
+  starting at once would both pass the conflict check (caught in review, fixed).
+- 2026-12-19: Review every executor's wire card against the React function itself, not only the
+  card tests; get edge values with node (`import 'file:///C:/.../x.ts'`) and add a review test.
+  Why: 011 (Digit0, f01) and 018 (missing `status == running` check, `max(0, ...)` clamp) passed
+  all card tests yet differed from React; card Port notes had left those guards out.
 - 2026-12-18: In graph/test tooling, detect test files by path parts (`tests/`, `.test.`, `.spec.`, `_test.`), never by the substring "test". Why: `ctx.py` listed `TemplatesTab.tsx` as a test ("templa-tes-tab").

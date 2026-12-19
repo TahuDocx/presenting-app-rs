@@ -1,0 +1,127 @@
+  fn keys(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_string()).collect()
+  }
+
+  fn conflicts_json(conflicts: &[ClickerConflict]) -> serde_json::Value {
+    serde_json::Value::Array(
+      conflicts
+        .iter()
+        .map(|c| {
+          json!({
+            "binding": c.binding,
+            "actionId": serde_json::to_value(c.action_id).unwrap(),
+            "actionLabel": c.action_label
+          })
+        })
+        .collect(),
+    )
+  }
+
+  #[test]
+  fn clicker_normalizes_and_dedupes_keys() {
+    assert_eq!(
+      normalize_clicker_keys(&keys(&["pagedown", "PageDown", "  ", "arrowright", "f5"])),
+      ["PageDown", "ArrowRight", "F5"]
+    );
+    assert_eq!(
+      normalize_clicker_keys(&keys(&["ctrl+b", "Mod+B", "bad+", "F1", " f1 "])),
+      ["Mod+B", "F1"]
+    );
+  }
+
+  #[test]
+  fn clicker_rejects_events_only_when_enabled() {
+    let page_down = ev("PageDown", "PageDown");
+    let disabled = ClickerRejection {
+      enabled: false,
+      keys: keys(&["PageDown", "ArrowRight"]),
+    };
+    assert!(!is_clicker_rejected_event(Some(&disabled), &page_down, false));
+
+    let enabled = ClickerRejection {
+      enabled: true,
+      keys: keys(&["PageDown", "ArrowRight", "F5"]),
+    };
+    assert!(is_clicker_rejected_event(Some(&enabled), &page_down, false));
+    assert!(is_clicker_rejected_event(Some(&enabled), &ev("ArrowRight", ""), false));
+    assert!(!is_clicker_rejected_event(Some(&enabled), &ev("ArrowLeft", ""), false));
+
+    // edge values computed from the React function
+    let empty = ClickerRejection { enabled: true, keys: Vec::new() };
+    assert!(!is_clicker_rejected_event(None, &ev("b", "KeyB"), false));
+    assert!(!is_clicker_rejected_event(Some(&empty), &ev("b", "KeyB"), false));
+    let ctrl_b = ClickerRejection { enabled: true, keys: keys(&["ctrl+b", "bad"]) };
+    assert!(is_clicker_rejected_event(Some(&ctrl_b), &evm("b", "KeyB", "c"), false));
+    let plain_b = ClickerRejection { enabled: true, keys: keys(&["b"]) };
+    assert!(!is_clicker_rejected_event(Some(&plain_b), &ev("Shift", "ShiftLeft"), false));
+    let mod_b = ClickerRejection { enabled: true, keys: keys(&["Mod+B"]) };
+    assert!(is_clicker_rejected_event(Some(&mod_b), &evm("b", "KeyB", "m"), true));
+  }
+
+  #[test]
+  fn clicker_finds_shortcut_conflicts() {
+    let config = create_default_shortcuts_config(ShortcutArrowPreset::LeftRight);
+    let found = find_clicker_shortcut_conflicts(&keys(&["PageDown", "ArrowRight", "F5"]), &config);
+    assert_eq!(
+      conflicts_json(&found),
+      json!([{ "binding": "ArrowRight", "actionId": "nextSlide", "actionLabel": "Next Slide" }])
+    );
+
+    let several = find_clicker_shortcut_conflicts(
+      &keys(&["ArrowRight", "pagedown", "Mod+B", "ctrl+b", "f1", "zzz"]),
+      &config,
+    );
+    assert_eq!(
+      conflicts_json(&several),
+      json!([
+        { "binding": "ArrowRight", "actionId": "nextSlide", "actionLabel": "Next Slide" },
+        { "binding": "Mod+B", "actionId": "toggleBlack", "actionLabel": "Toggle Black" },
+        { "binding": "F1", "actionId": "toggleCountdownOverlay", "actionLabel": "Countdown Overlay" }
+      ])
+    );
+    let space = find_clicker_shortcut_conflicts(&keys(&["Space"]), &config);
+    assert_eq!(
+      conflicts_json(&space),
+      json!([{ "binding": "Space", "actionId": "nextSlide", "actionLabel": "Next Slide" }])
+    );
+    assert!(find_clicker_shortcut_conflicts(&[], &config).is_empty());
+    assert!(find_clicker_shortcut_conflicts(&keys(&["zzz", ""]), &config).is_empty());
+  }
+
+  #[test]
+  fn clicker_action_meta_matches_react_table() {
+    use ShortcutGroup::{Countdown, Navigation, Sections, ShowStates, Workspace};
+    let table = [
+      ("Next Slide", Navigation),
+      ("Previous Slide", Navigation),
+      ("Next Group", Navigation),
+      ("Previous Group", Navigation),
+      ("Toggle Black", ShowStates),
+      ("Toggle Logo", ShowStates),
+      ("Toggle Clear", ShowStates),
+      ("Clear All", ShowStates),
+      ("Toggle Bottom Bin", Workspace),
+      ("New Song", Workspace),
+      ("Countdown Overlay", Countdown),
+      ("Toggle Output Window", Workspace),
+      ("Toggle Stage Window", Workspace),
+      ("Toggle Confidence Window", Workspace),
+      ("Countdown Start / Pause", Countdown),
+      ("Countdown Reset", Countdown),
+      ("Quick Text Slide", Workspace),
+      ("Jump to Section 1", Sections),
+      ("Jump to Section 2", Sections),
+      ("Jump to Section 3", Sections),
+      ("Jump to Section 4", Sections),
+      ("Jump to Section 5", Sections),
+      ("Jump to Section 6", Sections),
+      ("Jump to Section 7", Sections),
+      ("Jump to Section 8", Sections),
+      ("Jump to Section 9", Sections),
+    ];
+    assert_eq!(table.len(), SHORTCUT_ACTION_IDS.len());
+    for (id, (label, group)) in SHORTCUT_ACTION_IDS.iter().zip(table) {
+      let meta = shortcut_action_meta(*id);
+      assert_eq!((meta.label, meta.group), (label, group), "action {id:?}");
+    }
+  }

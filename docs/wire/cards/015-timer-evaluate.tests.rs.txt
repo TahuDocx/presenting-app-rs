@@ -1,0 +1,221 @@
+  /// Any fixed instant (React tests use the same value).
+  const T0: i64 = 1_700_000_000_000;
+  /// 2026-12-14 09:00:00 UTC.
+  const NINE_AM: i64 = 1_797_238_800_000;
+
+  fn running_countdown(started_at: i64) -> TimerState {
+    TimerState {
+      status: TimerStatus::Running,
+      started_at_epoch_ms: Some(started_at),
+      ..create_default_timers()[0].clone()
+    }
+  }
+
+  fn text_at(timer: &TimerState, now: i64) -> String {
+    format_timer_clock(timer, now, 0, false).text
+  }
+
+  #[test]
+  fn eval_default_timers_match_react() {
+    let timers = create_default_timers();
+    let kinds: Vec<TimerKind> = timers.iter().map(|t| t.kind).collect();
+    assert_eq!(
+      kinds,
+      [TimerKind::Countdown, TimerKind::CountdownTo, TimerKind::Elapsed, TimerKind::Clock]
+    );
+    assert_eq!(timers[0].duration_ms, Some(300_000.0));
+    assert!(timers[0].show_on_stage);
+    assert!(!timers[0].show_on_output);
+    let expected: Vec<TimerState> = serde_json::from_str(
+      r#"[{"id":"timer-countdown","label":"Pre-Service","kind":"countdown","status":"idle","durationMs":300000,"pausedRemainingMs":300000,"showOnOutput":false,"showOnStage":true,"allowOverrun":false,"position":"top-right"},{"id":"timer-countdown-to","label":"Start 10:00","kind":"countdownTo","status":"idle","targetTimeText":"10:00","showOnOutput":false,"showOnStage":true,"allowOverrun":false,"position":"top-right"},{"id":"timer-elapsed","label":"Sermon","kind":"elapsed","status":"idle","pausedRemainingMs":0,"showOnOutput":false,"showOnStage":true,"position":"top-right"},{"id":"timer-clock","label":"System Clock","kind":"clock","status":"running","showOnOutput":false,"showOnStage":true,"clockFormat":"auto","position":"top-right"}]"#,
+    )
+    .unwrap();
+    assert_eq!(timers, expected);
+  }
+
+  #[test]
+  fn eval_countdown_holds_zero_or_overruns() {
+    let running = running_countdown(T0);
+    let mid = evaluate_timer_at(&running, T0 + 90_000, 0);
+    assert_eq!(mid.display_ms, 210_000.0);
+    assert!(!mid.is_done && !mid.is_overrun);
+    assert_eq!(text_at(&running, T0 + 90_000), "03:30");
+
+    let paused = TimerState {
+      status: TimerStatus::Paused,
+      started_at_epoch_ms: None,
+      paused_remaining_ms: Some(210_000.0),
+      ..running.clone()
+    };
+    assert_eq!(text_at(&paused, T0 + 500_000), "03:30");
+
+    let resumed = TimerState {
+      status: TimerStatus::Running,
+      started_at_epoch_ms: Some(T0 + 200_000),
+      paused_remaining_ms: Some(210_000.0),
+      ..paused.clone()
+    };
+    let at_zero = evaluate_timer_at(&resumed, T0 + 420_000, 0);
+    assert_eq!(at_zero.display_ms, 0.0);
+    assert!(at_zero.is_done && at_zero.should_blink_zero && !at_zero.is_overrun);
+    assert_eq!(text_at(&resumed, T0 + 420_000), "00:00");
+
+    let overrun = TimerState {
+      allow_overrun: Some(true),
+      ..resumed
+    };
+    let over = evaluate_timer_at(&overrun, T0 + 420_000, 0);
+    assert!(over.is_overrun && !over.is_done);
+    assert_eq!(over.display_ms, -10_000.0);
+    assert_eq!(text_at(&overrun, T0 + 420_000), "-00:10");
+
+    let finished = TimerState {
+      status: TimerStatus::Done,
+      end_message: Some("  Go!  ".to_string()),
+      ..running
+    };
+    let shown = format_timer_clock(&finished, T0, 0, false);
+    assert_eq!(shown.text, "Go!");
+    assert!(shown.is_done && !shown.is_running && !shown.is_blinking);
+  }
+
+  #[test]
+  fn eval_elapsed_threshold_flags_overrun_and_blink() {
+    let base = TimerState {
+      elapsed_threshold_ms: Some(1_800_000.0),
+      ..create_default_timers()[2].clone()
+    };
+    let running = TimerState {
+      status: TimerStatus::Running,
+      started_at_epoch_ms: Some(T0),
+      ..base
+    };
+    let before = format_timer_clock(&running, T0 + 29 * 60_000 + 59_000, 0, false);
+    assert_eq!(before.text, "29:59");
+    assert!(!before.is_overrun && !before.is_blinking);
+
+    let over = format_timer_clock(&running, T0 + 30 * 60_000 + 5_000, 0, false);
+    assert_eq!(over.text, "30:05");
+    assert!(over.is_overrun && over.is_blinking && over.is_running);
+
+    let paused = TimerState {
+      status: TimerStatus::Paused,
+      started_at_epoch_ms: None,
+      paused_remaining_ms: Some(1_805_000.0),
+      ..running.clone()
+    };
+    let shown = format_timer_clock(&paused, T0 + 40 * 60_000, 0, false);
+    assert_eq!(shown.text, "30:05");
+    assert!(shown.is_overrun && !shown.is_blinking);
+
+    let no_limit = TimerState {
+      status: TimerStatus::Running,
+      started_at_epoch_ms: Some(T0),
+      ..create_default_timers()[2].clone()
+    };
+    assert!(!format_timer_clock(&no_limit, T0 + 90 * 60_000, 0, false).is_overrun);
+  }
+
+  #[test]
+  fn eval_count_down_to_uses_target_then_text() {
+    let idle = TimerState {
+      target_epoch_ms: Some(NINE_AM + 5_400_000),
+      target_time_text: Some("10:30".to_string()),
+      ..create_default_timers()[1].clone()
+    };
+    assert_eq!(text_at(&idle, NINE_AM), "01:30:00");
+    let from_text = create_default_timers()[1].clone();
+    assert_eq!(text_at(&from_text, NINE_AM), "01:00:00");
+    let paused = TimerState {
+      status: TimerStatus::Paused,
+      paused_remaining_ms: Some(65_000.0),
+      ..idle
+    };
+    assert_eq!(text_at(&paused, NINE_AM), "01:05");
+    let blank = TimerState {
+      target_time_text: Some(String::new()),
+      ..from_text
+    };
+    assert_eq!(text_at(&blank, NINE_AM), "00:00");
+  }
+
+  #[test]
+  fn eval_resolve_target_matches_react() {
+    // (text, expected target minus now) for now = 09:00 local; same in UTC and UTC+7
+    let rows: [(&str, Option<i64>); 20] = [
+      ("10:30", Some(5_400_000)),
+      ("08:00", Some(82_800_000)),
+      ("10:30 AM", Some(5_400_000)),
+      ("09:00", Some(0)),
+      ("9:00:30", Some(30_000)),
+      ("12:00 AM", Some(54_000_000)),
+      ("12:00 PM", Some(10_800_000)),
+      ("12:30pm", Some(12_600_000)),
+      ("1:05 PM", Some(14_700_000)),
+      ("0:30 AM", None),
+      ("13:00 PM", None),
+      ("25:00", None),
+      ("10:60", None),
+      ("10:30:61", None),
+      ("abc", None),
+      ("", None),
+      ("23:59:59", Some(53_999_000)),
+      ("00:00", Some(54_000_000)),
+      (" 7:15 ", Some(80_100_000)),
+      ("10:30:15 pm", Some(48_615_000)),
+    ];
+    let jakarta_now = NINE_AM - 7 * 3_600_000;
+    for (text, expected) in rows {
+      assert_eq!(resolve_target_epoch_ms(text, NINE_AM, 0).map(|t| t - NINE_AM), expected, "utc {text:?}");
+      assert_eq!(
+        resolve_target_epoch_ms(text, jakarta_now, 420).map(|t| t - jakarta_now),
+        expected,
+        "jakarta {text:?}"
+      );
+    }
+    // local date differs from the UTC date: Jakarta 03:00 on the next day
+    let late = 1_797_278_400_000;
+    for (text, expected) in [("02:00", 82_800_000), ("03:00", 0), ("03:00:01", 1_000), ("10:00", 25_200_000)] {
+      assert_eq!(resolve_target_epoch_ms(text, late, 420).map(|t| t - late), Some(expected), "late {text:?}");
+    }
+    // negative offset: New York 22:00 the evening before
+    let new_york_now = 1_797_217_200_000;
+    for (text, expected) in [("22:00", 0), ("21:59", 86_340_000), ("23:30", 5_400_000), ("00:15", 8_100_000)] {
+      assert_eq!(
+        resolve_target_epoch_ms(text, new_york_now, -300).map(|t| t - new_york_now),
+        Some(expected),
+        "new york {text:?}"
+      );
+    }
+  }
+
+  #[test]
+  fn eval_system_clock_formats_match_react() {
+    let clock = create_default_timers()[3].clone();
+    let at = |h: i64, m: i64, s: i64| NINE_AM + ((h - 9) * 3600 + m * 60 + s) * 1000;
+    let with = |format: ClockFormat| TimerState {
+      clock_format: Some(format),
+      ..clock.clone()
+    };
+    // (hour, minute, second, 24h text, 12h text)
+    let rows = [
+      (15, 5, 9, "15:05:09", "03:05:09 PM"),
+      (0, 5, 9, "00:05:09", "12:05:09 AM"),
+      (12, 0, 0, "12:00:00", "12:00:00 PM"),
+      (9, 0, 0, "09:00:00", "09:00:00 AM"),
+      (23, 59, 59, "23:59:59", "11:59:59 PM"),
+    ];
+    for (h, m, s, text_24, text_12) in rows {
+      let now = at(h, m, s);
+      assert_eq!(format_timer_clock(&with(ClockFormat::H24), now, 0, true).text, text_24);
+      assert_eq!(format_timer_clock(&with(ClockFormat::H12), now, 0, false).text, text_12);
+      assert_eq!(format_timer_clock(&with(ClockFormat::Auto), now, 0, true).text, text_12);
+      assert_eq!(format_timer_clock(&with(ClockFormat::Auto), now, 0, false).text, text_24);
+    }
+    let shown = format_timer_clock(&with(ClockFormat::H24), at(15, 5, 9), 0, false);
+    assert!(shown.is_running && !shown.is_done && !shown.is_overrun && !shown.is_blinking);
+    assert_eq!(evaluate_timer_at(&clock, T0, 0).display_ms, T0 as f64);
+    // UTC+7: 08:05:09 UTC is 15:05:09 local
+    assert_eq!(format_local_clock(at(8, 5, 9), 420, ClockFormat::H24, false), "15:05:09");
+    assert_eq!(format_local_clock(at(8, 5, 9), 420, ClockFormat::H12, false), "03:05:09 PM");
+  }

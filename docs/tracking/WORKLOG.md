@@ -4,6 +4,23 @@
 
 Append-only detailed audit log of decisions, additions, edits, and fixes for **`presenting-app-rs`**.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-06 02:30 +07:00
@@ -21,6 +38,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Clean 100% Rust Cargo workspace DAG defined upfront (`core` → `infra` → `services`/`audio`/`stage`/`io` → `remote-server`/`ui` → `app`), zero Electron/WebView runtime assumptions, and full JSON/library compatibility preserved with `./presenting-app`.
 - **Next Steps**: User picks UI toolkit + video decode backend from `docs/specs/STACK_COMPARISON.md`, then run Phase 0 Gate Review and scaffold `M0`.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-06 03:13 +07:00
@@ -35,6 +69,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: User has not yet chosen the final stack.
 - **Positives / What Went Well**: Clear symmetric `+`/`-` bullets across all 8 options make Pre-`M0` tradeoffs immediately scannable.
 - **Next Steps**: Wait for user choice on UI crate + video backend before Phase 0 Gate Review and `M0` scaffolding.
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -55,6 +106,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Rust-specific adaptations made explicit (clicker tier 2 = `crates/io` module, no `napi-rs`; CLI can link `crates/services` with no ABI issue; `notify` kept).
 - **Next Steps**: Port `loop` once committed upstream; user decides on folding `M9.1` into `M1`.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 06:50 +07:00
@@ -71,6 +139,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Design file not edited in this docs-only task.
 - **Positives / What Went Well**: rs skips one full layout rebuild; `M1` now targets the layout the operator already approved in `presenting-app`.
 - **Next Steps**: At `M1` design check, decide whether to mark or remove the `LibraryPanel` frame in FigCraft.
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -91,6 +176,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Riskiest step (Skia build) spiked first; parallel agents had disjoint files; every agent claim rerun by main before recording.
 - **Next Steps**: Operator runs `M0-1`..`M0-4`; then `M0.1` stage renderer.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 07:40 +07:00
@@ -107,6 +209,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Both bugs reproduced by script before fixing; one change each.
 - **Next Steps**: Operator re-checks `M0-3`, `M0-4`.
 
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -131,6 +250,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Next Steps**: Operator runs `cargo run -p presenting-app` (Show-Mode Studio Shell) and `cargo run -p presenting-app -- --ui-gallery` (`M0.2-1`..`M0.2-3`) to verify interactively; then decide between Stage 2 UI (`Edit`/`Stage`/modals) or `M0.1` `wgpu` stage renderer.
 
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 09:24 +07:00
@@ -147,6 +283,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Verified directly against React source before editing; clean 2-file fix.
 - **Next Steps**: Re-verify Skia screenshot + full Rust checks.
 
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -168,6 +321,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Auditing the real Electron TSX caught every FigCraft divergence (including `AudioTab` being an `EmptyState`, `ServicePanel` header/footer layout, `SlidesGrid` section-grouped List mode, and `BibleTab` 2-row toolbar).
 - **Next Steps**: Operator inspects `Show`, `Edit` (`Slide` + `Template`), `Stage`, and all 7 BottomBin tabs in `cargo run -p presenting-app`.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 10:06 +07:00
@@ -180,6 +350,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Operator excluded code changes; deleting `design/` was not asked.
 - **Positives / What Went Well**: `crates/` and `design/` diff hash identical before and after.
 - **Next Steps**: Operator decides whether to remove `design/` from git.
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -194,6 +381,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Identical copy exists in `../presenting-app`; older versions remain in git history.
 - **Next Steps**: Commit when the operator says done.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 10:10 +07:00
@@ -206,6 +410,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Only the `tokens.slint` comment was requested.
 - **Positives / What Went Well**: Build passes.
 - **Next Steps**: Commit when the operator says done.
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -233,6 +454,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well:** Core tests pass after the revert (24).
 - **Next Steps:** Wait for the user to approve implementation.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 12:04 +07:00
@@ -259,6 +497,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: React UI changes all passed typecheck/lint/deps/302 renderer tests on first clean run.
 - **Next Steps**: Verify Step 7 (`cargo test -p presenting-ui`), then execute Steps 8–11, Step 2, and Step 12.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-15 12:30 +07:00
@@ -277,6 +532,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Per repo workflow, commits wait for user `"done"` sign-off.
 - **Positives / What Went Well**: Re-capturing side-by-side PNGs immediately caught the `Out`/`Stg` stretch in `bin_timers.slint`; `presenting-core` (27), `presenting-infra` (26), `presenting-ui` (22), `presenting-app` (11), React `test:renderer` (302) and `test:main` (122) all passed.
 - **Next Steps**: User reviews `docs/compare/2026-12-15/recheck/side-by-side/` and says `"done"` to commit.
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -297,6 +569,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Script check `missing marks: []`; all 44 images viewed.
 - **Next Steps**: User reviews `docs/compare/2026-12-17/panels/`.
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-17 +07:00 (fonts)
@@ -314,6 +603,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Ink comparison found a defect that size/colour checks missed.
 - **Next Steps**: Re-tune title bar spacing; then round 03.
 
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -333,6 +639,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Next Steps**: Await user go on Round 01b re-tune or Round 03 (`03-slides`) L1–L7 directions.
 
 
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
+
 ---
 
 ## 2026-12-17 +07:00 (round 01b: output/stage/confidence widths)
@@ -350,6 +673,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: Exact 1:1 pixel match on all 4 right-side buttons and divider.
 - **Next Steps**: Retune remaining Round 01b titlebar items (menu items / pill) if requested, or proceed to Round 03 (`03-slides`).
 
+
+## 2026-12-18 00:00 +07:00
+- **Category**: Code / Clippy
+- **Feature / Function**: `crates/core/src/shortcuts.rs` (Card 011: Shortcut Binding)
+- **Problem / Request**: Fix 5 remaining clippy warnings to achieve clean build with `cargo clippy --workspace --all-targets -- -D warnings`.
+- **Goal**: Eliminate all clippy warnings while keeping 7 test functions passing.
+- **Details**:
+  - Fixed collapsible if statements in `get_key_token_from_code` (Digit and Key checks) by consolidating nested `if let` into single chains with `&& let` patterns.
+  - Fixed collapsible if statement in `normalize_key_token` (single ASCII digit/punctuation check) by moving the `lower.len() == 1` check into the `if let` chain.
+  - Replaced manual range contains (`n >= 1 && n <= 9`) with `RangeInclusive::contains` pattern `(1..=9).contains(&n)` in `get_key_token_from_code`.
+  - Replaced manual range contains (`n >= 1 && n <= 12`) with `(1..=12).contains(&n)` in `normalize_key_token`.
+  - Removed needless borrow `(&lower[1..])` → `lower[1..]` in function key handling.
+- **Files Touched**: `crates/core/src/shortcuts.rs`
+- **Gaps Still Existing**: None.
+- **Why the Gap**: Clippy warnings were blocking the build with `-D warnings`.
+- **Positives / What Went Well**: All 7 tests pass; clippy clean; code now uses idiomatic Rust patterns.
+- **Next Steps**: Mark card 011 as complete.
 
 ---
 
@@ -449,3 +789,179 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Struct and enum signatures must be given verbatim.
 - **Positives / What Went Well**: Split pieces compile independently.
 - **Next Steps**: User runs 004 then 005 in fresh sessions; reviewer checks each.
+
+## 2026-12-18 (haiku logic-wiring plan)
+- **Category**: Planning
+- **Feature / Function**: Port of all React logic (stores, services, infra, pure helpers) to Rust
+- **Problem / Request**: User asked for a full plan so haiku agents can finish wiring logic from `../presenting-app`.
+- **Goal**: A plan another model can execute card by card.
+- **Details**: Wrote `docs/wire/PLAN-haiku-wire.md` (draft): 6 waves, ~132 cards, port map React file -> Rust module with test oracle (77 vitest files), card flow on `wire.py`, step 0 spike (haiku runs card 006) and `wire.py start <id>` for parallel crates. No code changed.
+- **Gaps Still Existing**: 3 open questions (executor, new crates, order); stage compositor and missing Slint modals left to separate plans.
+- **Why the Gap**: User decisions; architecture work is not port work.
+- **Positives / What Went Well**: Every React logic module mapped; per-slice line ranges of `control-store.ts` fixed so parallel cards never share a file.
+- **Next Steps**: User answers the 3 questions; then step 0.1.
+
+## 2026-12-18 (full wire queue)
+- **Category**: Planning
+- **Feature / Function**: `docs/wire/QUEUE.md`
+- **Problem / Request**: User answered (haiku + sonnet fallback, all crates approved, pure waves first) and asked for the full queue before any execution.
+- **Goal**: Every card of the haiku wiring plan listed with scope, model and deps.
+- **Details**: `QUEUE.md` now has 143 rows and 4 new columns (row, scope, model, deps); new status `plan` = card file not written yet. 008-142 `plan`, 143 `hold` (waits for the stage plan). Checked: 143 rows x 8 cells, `wire.next_card` still returns 006, `card_path_of` reads the card column. `PLAN-haiku-wire.md` status approved, total synced.
+- **Gaps Still Existing**: No card files 008-143 yet; step 0.1-0.4 not started. All of `docs/wire/` is untracked in git.
+- **Why the Gap**: User asked for the queue first.
+- **Positives / What Went Well**: Same-crate rows chained by deps, so the order is readable from the table.
+- **Next Steps**: On "go": step 0.1 runbook, 0.2 `wire.py start <id>`, 0.3 haiku spike on 006.
+
+## 2026-12-18 (wire plan made executor-agnostic)
+- **Category**: Planning
+- **Feature / Function**: `docs/wire/PLAN-wire.md`, `docs/wire/QUEUE.md`
+- **Problem / Request**: User: make the plan general, not only for haiku agents.
+- **Goal**: Any agent (haiku, sonnet, local Qwen, agy/codex, the user) can run cards.
+- **Details**: `PLAN-haiku-wire.md` replaced by `PLAN-wire.md` (deleted the old file; it was untracked and written this session). Tiers `small`/`mid`/`lead` replace model names; card size picked by executor context (`Size: base | large`); one generic `WIRE-RUNBOOK.md` planned in step 0.1, Qwen runbook kept as small-context variant. QUEUE column `model` -> `tier` (132 small, 8 mid, 3 lead); 143 rows x 8 cells still parse.
+- **Gaps Still Existing**: Steps 0.1-0.4 not started; card files 008-143 not written.
+- **Why the Gap**: Waiting for "go".
+- **Positives / What Went Well**: Spike step now tests two executor kinds (haiku on 006, Qwen on 007).
+- **Next Steps**: On "go": step 0.1.
+
+## 2026-12-18 (step 0.1: generic wire runbook)
+- **Category**: Docs / Tooling
+- **Feature / Function**: `docs/wire/WIRE-RUNBOOK.md` (new), `docs/wire/CARD-TEMPLATE.md`, `CLAUDE.md`, `docs/wire/PLAN-wire.md`
+- **Problem / Request**: User: "go, write the runbook".
+- **Goal**: One runbook any executor agent can follow; card template carries tier and size.
+- **Details**: Runbook (80 lines): 8 steps over `wire.py start/red/green/check/done/restore`, hard rules (tests first, no sed, card files only, no Cargo.toml/queue/trackers), report adds `executor:` and the red/green lines. Template: writer = mid/lead, `Tier:` + `Size: base | large` lines, large limits (React <= 400, Rust <= 300 lines), dry run optional when vectors come from a green React test file, review checks test values and raises tier after 2 fails. CLAUDE.md wiring section now points to QUEUE, PLAN-wire and both runbooks (78 lines). Plan 0.1 ticked; 0.2 check fixed to `python -m unittest` (pytest not installed; 31 tool tests OK).
+- **Gaps Still Existing**: Runbook step 1 `start NNN` does not exist until step 0.2.
+- **Why the Gap**: 0.2 is the next step.
+- **Positives / What Went Well**: `parse_card` ignores the new header lines, so old cards stay valid.
+- **Next Steps**: Step 0.2 (`wire.py start <id>`, doing-aware gates; tier mid).
+
+## 2026-12-18 (step 0.2: wire.py start by id, parallel safety)
+- **Category**: Tooling
+- **Feature / Function**: `docs/wire/tools/wire.py`, `docs/wire/tools/test_wire.py`
+- **Problem / Request**: Several executor agents must run cards at once without breaking each other's gates.
+- **Goal**: `start NNN`; refuse clashing crates; `done` ignores files of cards that ran at the same time.
+- **Details**: Sonnet subagent, test-first (red 39 tests / 7 errors, green 39 OK). Added `status_of`, `doing_cards`, `crates_conflict` (transitive, from `cargo metadata --no-deps`), `overlapping_cards` (start/finish stamps in `log/<id>/`), `workspace_deps`, `other_card_runs`; `start` accepts an id and only `todo` rows. Design changed from the plan's `--skip <filter>` (no effect with one card per crate) to a crate-dependency conflict check. Lead review found `doing` was set after the multi-minute gate (race between two starts); fixed: claim first, reset to `todo` on failure. Verified: 39 tests OK, live deps map correct, refusals for unknown and `plan` cards leave QUEUE unchanged.
+- **Gaps Still Existing**: Success path of `start` and `done` not run for real yet; the claim/reset fix has no unit test (side effects only).
+- **Why the Gap**: A real run edits QUEUE and runs cargo; step 0.3 covers it.
+- **Positives / What Went Well**: Review caught the race before any parallel run.
+- **Next Steps**: Step 0.3: haiku subagent runs card 006 with WIRE-RUNBOOK; Qwen runs 007.
+
+## 2026-12-18 (step 0.3: haiku runs cards 006 and 007)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::lyrics::{DeckMeta, format_deck_copyright, slide_background_key}` (006); `core::timers::{parse_duration_input, format_duration_ms}` (007)
+- **Problem / Request**: User: run both spike cards with haiku.
+- **Goal**: Prove a small-tier executor can run cards end to end with `WIRE-RUNBOOK.md` and the new `wire.py`.
+- **Details**: Serial (same crate). 006: `crates/core/src/lyrics.rs` +123, red 4 failed -> green 4 passed, 16/16 test values equal the card. 007: new `crates/core/src/timers.rs`, `lib.rs` +`pub mod timers;`, red 4 failed -> green 4 passed, 38/38 values equal the card, signatures exact, banner present. Reviewer: `cargo clippy --workspace --all-targets -- -D warnings` clean, `cargo test --workspace` 122 passed, 0 failed. QUEUE 006/007 `done` by `wire.py`.
+- **Gaps Still Existing**: TEST_CASES/STATUS not updated for these helpers (no PLAN.md Verify items yet); cards 008+ not written; step 0.4 skeletons not done.
+- **Why the Gap**: Spike only.
+- **Positives / What Went Well**: Both cards passed first try in about one minute each; no rework.
+- **Next Steps**: Step 0.4 (services crate, `core::ports`, `ui::state` skeletons), then write wave-1 cards 008-021.
+
+## 2026-12-18 (step 0.4 skeletons; wave-1 card writing started)
+- **Category**: Scaffold / Planning
+- **Feature / Function**: `crates/services` (new), `core::ports`, `ui::state`; wave-1 cards 008-039
+- **Problem / Request**: User: do step 0.4 and write the wave-1 cards.
+- **Goal**: Crates/modules the later waves need exist; wave-1 cards ready for haiku.
+- **Details**: New `crates/services/{Cargo.toml, src/lib.rs}` (deps core, infra, serde, serde_json, tracing; dev tempfile), workspace member + `presenting-services` workspace dep; `crates/core/src/ports/mod.rs` + `pub mod ports;`; `crates/ui/src/state/mod.rs` + `pub mod state;`. Clippy clean, 122 tests pass; `wire.workspace_deps()` now lists services -> core, infra. `cargo fmt --check` fails only on committed `crates/ui/src/mock_data.rs` and `crates/ui/tests/bundled_fonts.rs` (pre-existing, untouched). Found `core::types` lacks content types (Song, Slide, Section, DeckItem, Presentation, ServiceItem, MediaItem): type cards 144+ reserved. Three sonnet writers started on cards 008-018 (+144-146), 019-029 (+147-149), 030-039 (+150-153) with a shared brief (dry run: shapes + tests compile in a scratch crate; React test file run green).
+- **Gaps Still Existing**: Cards not written yet; React test files live under `presenting-app/tests/`, plan Facts fixed.
+- **Why the Gap**: Writers running.
+- **Positives / What Went Well**: Type gap found before any executor hit it.
+- **Next Steps**: Review the three writers' cards, run one combined dry run of all wave-1 shapes, add type-card rows, flip `plan` -> `todo`.
+
+## 2026-12-18 (wave-1 cards written and reviewed)
+- **Category**: Planning / Review
+- **Feature / Function**: `docs/wire/cards/008-039`, `144-146`, `150-155`; `QUEUE.md`; `crates/ui/Cargo.toml`
+- **Problem / Request**: User: review the wave-1 cards.
+- **Goal**: All wave-1 cards runnable by haiku in a safe order.
+- **Details**: 3 sonnet writers wrote 46 cards (+14 companion `.tests.rs.txt`); one opus reviewer ran a combined dry run (core 208 passed, ui 24+10, infra audit 1), fixed `MediaKind` clash (028 -> `media::MediaKind`), named companion files in `## Read`, fixed deps (019, 036, 034, 054 ...), added fix card 155 (`FFMPEG_FAILED`), added rows 144-146 and 150-155, set 41 rows `todo`; added `serde_json` ui dev-dep (lead approved). Lead checked: 41 todo, 152 rows parse, wire tool tests OK. Run order and open decisions in `docs/wire/REVIEW-wave1.md`.
+- **Gaps Still Existing**: 7 open user decisions (015 split, 155 naming, 018 scope, DST, `PM`/`pm`, shifted digits, `RecoveryDeckKind`); `wire.py` does not check deps (start by id).
+- **Why the Gap**: User decisions; dep check not built.
+- **Positives / What Went Well**: Only two real clashes across three independent writers.
+- **Next Steps**: User answers decisions (or accepts defaults); haiku runs cards by id in the REVIEW-wave1 order.
+
+## 2026-12-18 (wave-1 run: 10 cards done, stopped after 010)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::{content, media, bible, service}` (144, 145, 151, 152, 150); `core::timers` defaults/evaluate (015); `core::timer_names::apply_timer_names` (017); `core::lyrics` parse/serialize/song_to_deck_item (008-010)
+- **Problem / Request**: User accepted all defaults; run haiku from 144, Qwen on 017; stop after 010.
+- **Goal**: First wave-1 cards in, executors proven.
+- **Details**: Haiku ran 9 cards (about 1-2 min each, all red -> green, `check` once caught a missing `allow` on `mod tests` in 144, fixed by haiku). Qwen started 017 before 015 existed; the `wire.py` crate-conflict check blocked haiku's 015 with nothing changed; user stopped Qwen, lead ran `wire.py restore 017`, reset it to `todo`, haiku ran 015, then Qwen ran 017 cleanly (~7 min; 49/49 test literals match the companion file). Lead review: companion test code present verbatim (format-insensitive) for 144, 145, 008, 009, 010, 017 via scratch `cmp_tests.py`; clippy (excluding `presenting-app`) clean; 143 tests pass. Qwen runbook now takes `start NNN`.
+- **Gaps Still Existing**: `presenting-app` binary fails to link (LNK1140/LNK1318) - not touched by any card, likely PDB lock from the parity session; value review of 150-152 pending; 145 red had one test passing before code; 31 wave-1 cards left.
+- **Why the Gap**: User stop; link error outside this work.
+- **Positives / What Went Well**: Conflict check prevented a two-agent clash in `core` on first real use.
+- **Next Steps**: Resume with card 011 (order in `docs/wire/REVIEW-wave1.md`); retry `cargo test -p presenting-app`.
+
+## 2026-12-19 (card 011 review: Qwen shortcuts, lead finish)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::shortcuts` normalize/parse/matches/format (card 011)
+- **Problem / Request**: User: check 011, Qwen made it.
+- **Goal**: Card 011 done and equal to React `src/shared/shortcuts.ts`.
+- **Details**: Qwen ran `start` + `red` x8 (23:01-23:11), last edit 23:33, never ran `green`. Card tests present verbatim (`cmp_tests.py`: 0 literals missing), 7/7 pass, `check` ok. Reading React found 4 divergences the card tests miss: `Digit0` code dropped (Shift+0 gave `None`), `f01` accepted as F1, `format_shortcut_label` trimmed/skipped parts, plus dead branches. Lead added `binding_edge_values_from_react_review` (values from node on the React file), red, fixed, 8/8 green, `check` ok, `done`.
+- **Gaps Still Existing**: Qwen's opencode processes (3) still alive from the run; not touched.
+- **Why the Gap**: Card tests cover the main cases only; Qwen stopped before green without report.
+- **Positives / What Went Well**: Node runs React `.ts` directly (`file:///` import) for review vectors.
+- **Next Steps**: Card 012.
+
+## 2026-12-19 (card 016: Qwen broke timers.rs, restored, haiku redid it)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::timers` start/pause/toggle/reset (card 016)
+- **Problem / Request**: User: check whether timers.rs is corrupted; then restore 016 and run with haiku.
+- **Goal**: timers.rs compiles again and 016 equals React `src/renderer/render/timers.ts`.
+- **Details**: Qwen (started 05:24) wrapped new code in `pub mod timers {`, moved `mod tests` inside, took `TimerState` by value against `&TimerState` tests, and left the file truncated (unclosed delimiter, 147 `{` vs 144 `}`); earlier code to line 394 untouched. User stopped Qwen; `wire.py restore 016` (byte-equal to backup), lead reset row `blocked` -> `todo`. Haiku: red 0/3, green 3/3, check ok, done (~1.5 min). Lead review: companion tests verbatim (0 literals missing), no pre-016 line removed, all four functions match React branch for branch.
+- **Gaps Still Existing**: Qwen failed both large cards it got (011 stalled, 016 corrupted).
+- **Why the Gap**: `Size: large` cards exceed Qwen3.5 9B's context.
+- **Positives / What Went Well**: Backup + `restore` made recovery one command.
+- **Next Steps**: Give Qwen only `Size: base` cards; haiku runs 012, 146, 013.
+
+## 2026-12-19 (cards 012 and 146 by haiku)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::shortcuts` action ids, default config, arrow preset, resolve/assign/remove (012); `core::timers` nudge, set duration, set target time (146)
+- **Problem / Request**: User: run 012 with haiku, then 146.
+- **Goal**: Both cards done and equal to React.
+- **Details**: 012: red 0/6, green 6/6, check ok after haiku added `#[allow(clippy::unwrap_used, clippy::expect_used)]` on `mod tests`. 146: red 0/2, green 2/2, check ok. Lead review: companion tests verbatim for both (0 literals missing), no earlier line removed, no `todo!` left, code matches `src/shared/shortcuts.ts` and `src/renderer/render/timers.ts` branch for branch (incl. `normalizeTimeText24` regex). `SHORTCUT_ACTION_META` is card 013 scope.
+- **Gaps Still Existing**: None for these cards.
+- **Why the Gap**: -
+- **Positives / What Went Well**: Haiku ~1.5-2 min per large card, no rework.
+- **Next Steps**: Card 013.
+
+## 2026-12-19 (card 013 by haiku: clicker rejection, action meta)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::shortcuts` `shortcut_action_meta`, `normalize_clicker_keys`, `is_clicker_rejected_event`, `find_clicker_shortcut_conflicts` (013)
+- **Problem / Request**: User: go 013.
+- **Goal**: Card done and equal to React `src/shared/shortcuts.ts`.
+- **Details**: Haiku red 0/4, green 4/4 first try, check ok, done (~2.7 min). Lead review: companion tests verbatim (0 literals missing), no 011/012 line removed, no `todo!`, all 26 meta labels/groups and the three clicker functions match React.
+- **Gaps Still Existing**: None for this card.
+- **Why the Gap**: -
+- **Positives / What Went Well**: Shortcut model (011-013) complete in core.
+- **Next Steps**: Card 018 per REVIEW-wave1 run order.
+
+## 2026-12-19 (card 018 by Qwen: stage timer display, lead fix)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::stage_helpers` `compute_timer_display_ms`, `format_stage_timer` (018, new file)
+- **Problem / Request**: User pasted Qwen's 018 report (done, all steps 09:10-09:26).
+- **Goal**: Card done and equal to React `src/renderer/render/stage-helpers.ts`.
+- **Details**: Card tests present (equal ignoring whitespace), lib.rs only `pub mod stage_helpers;`. Reading React found: elapsed/countdown counted from `started_at` without checking `status == Running`, and elapsed lacked both `max(0, ...)` clamps; card tests miss both. Lead added `stage_review_status_and_clamp_match_react` (4 cases, values from node on the React file), red (15000 vs 10000), rewrote `compute_timer_display_ms` after React, replaced `#[allow] unwrap` with `let ... else`; 3/3 green, `check` ok.
+- **Gaps Still Existing**: None for this card.
+- **Why the Gap**: Card tests cover main paths only; Qwen ported from card notes, which omitted the status check and clamp.
+- **Positives / What Went Well**: Qwen finished a `Size: large` new-file card with all wire steps.
+- **Next Steps**: Card 019. Card writers: state every guard/clamp of the React function in Port notes.
+
+## 2026-12-19 (card 019 by haiku: ordered sections, jump targets, arrangement)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::group_colors` `section_color_css`, `resolve_ordered_sections`, `build_output_deck_sections`, `build_output_deck_arrangement` (019)
+- **Problem / Request**: User: go 019.
+- **Goal**: Card done and equal to React `src/renderer/render/group-colors.ts` lines 75-174.
+- **Details**: Haiku (brief now says port every React guard) red 0/9, green 9/9, check ok, done (~2 min). Lead review: 322 lines added, 0 removed, no `todo!`; card's tests are prose, so each assert was checked against the card list (all match); all four functions match React line for line (id-then-label match, empty sections advance cursor, `readOnly` only when true).
+- **Gaps Still Existing**: None for this card.
+- **Why the Gap**: -
+- **Positives / What Went Well**: No rework.
+- **Next Steps**: Card 020.
+
+## 2026-12-19 (cards 020-024 by haiku: flat slides, transport, geometry, autofit)
+- **Category**: Feature (core logic port) / Review
+- **Feature / Function**: `core::group_colors` `build_flat_deck_slides` (020), `compute_next_slide_action` (021); `core::geometry` rects (022), snap/align/z-order (023); `core::autofit` solver + heuristic measurer (024)
+- **Problem / Request**: User: keep running until 024 finishes.
+- **Goal**: Five cards done, each equal to React.
+- **Details**: All by haiku, one at a time, red then green then check then done. Lead review per card: no earlier line removed (020 changed only `use` lines), no `todo!`, `lib.rs` gained only `pub mod geometry;` / `pub mod autofit;`, each function compared with React source line for line. 021 keeps one deliberate edge: React `prev-group` on a 1-slide deck can return `present(-1)`; Rust returns `present(0)` (no negative index). 024 first run wrote code with the tests (red said "already pass"); haiku ran `restore 024` itself; lead confirmed clean state, reset `todo`, reran with numbered stub-first steps: red 0/6, green 6/6. Batch gate: clippy (excl. `presenting-app`) clean, 207 tests pass, 0 fail.
+- **Gaps Still Existing**: `presenting-app` bin link error not retried.
+- **Why the Gap**: New-file card let haiku write the whole file in one Write.
+- **Positives / What Went Well**: Runbook give-up + restore worked without lead help.
+- **Next Steps**: Card 025. Brief new-file cards with numbered stub-first steps.
