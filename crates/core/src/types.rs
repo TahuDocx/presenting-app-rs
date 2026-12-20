@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::media::MediaKind;
+
 /// Output window show state (`ShowState` in TS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -886,6 +888,253 @@ pub fn create_initial_output_state(
   }
 }
 
+/// Effective loop setting of a media item: video loops unless `loop_pref` is `Some(false)`; audio
+/// loops only when `loop_pref` is `Some(true)`; an image never loops.
+#[must_use]
+pub fn resolve_media_loop(kind: MediaKind, loop_pref: Option<bool>) -> bool {
+  match kind {
+    MediaKind::Video => loop_pref != Some(false),
+    MediaKind::Audio => loop_pref == Some(true),
+    MediaKind::Image => false,
+  }
+}
+
+/// True when the text before the first `?` and then the first `#`, lower-cased, ends with `.mp4`,
+/// `.webm`, `.mov`, `.mkv`, `.avi` or `.m4v`.
+fn is_video_media_src(media_src: &str) -> bool {
+  const VIDEO_EXTENSIONS: [&str; 6] = [".mp4", ".webm", ".mov", ".mkv", ".avi", ".m4v"];
+  let before_query = media_src.split('?').next().unwrap_or_default();
+  let clean_src = before_query
+    .split('#')
+    .next()
+    .unwrap_or_default()
+    .to_lowercase();
+  VIDEO_EXTENSIONS.iter().any(|ext| clean_src.ends_with(ext))
+}
+
+/// Background for the logo screen: `None` for a missing or blank value, else `kind` video or image
+/// by `is_video_media_src`, `src` = the trimmed value, `fit` contain, `muted` true, `loop_playback` true.
+#[must_use]
+pub fn resolve_logo_media(logo_media: Option<&str>) -> Option<BackgroundSpec> {
+  let trimmed = logo_media?.trim();
+  if trimmed.is_empty() {
+    return None;
+  }
+  let kind = if is_video_media_src(trimmed) {
+    BackgroundKind::Video
+  } else {
+    BackgroundKind::Image
+  };
+  Some(BackgroundSpec {
+    kind,
+    src: trimmed.to_string(),
+    fit: Some(BackgroundFit::Contain),
+    muted: Some(true),
+    loop_playback: Some(true),
+  })
+}
+
+/// Render-ready empty background: `Black` -> `None`; `Logo` -> `resolve_logo_media(logo_media)`;
+/// `Media` -> its `media` JSON read as a `BackgroundSpec` (`None` when it is not one).
+#[must_use]
+pub fn resolve_empty_background(
+  spec: &crate::settings::EmptyBackground,
+  logo_media: Option<&str>,
+) -> Option<BackgroundSpec> {
+  match spec {
+    crate::settings::EmptyBackground::Black => None,
+    crate::settings::EmptyBackground::Logo => resolve_logo_media(logo_media),
+    crate::settings::EmptyBackground::Media { media } => serde_json::from_value(media.clone()).ok(),
+  }
+}
+
+/// Primary slide-owned or template-owned background as a `BackgroundSpec`.
+/// 1. `content.background` with a non-empty `src` wins and is returned as it is.
+/// 2. Else take `content.elements` (when `Some`, even empty) or `template.elements`, keep elements with
+///    `is_background == Some(true)`, `hidden != Some(true)`, type image or media and a non-empty `src`,
+///    and pick the one with the highest `z` (the first one on a tie).
+/// 3. A media element gives video / cover / muted true / loop true; an image gives image / cover
+///    (`muted` and `loop_playback` `None`). No candidate gives `None`.
+#[must_use]
+pub fn extract_slide_background(
+  content: &SlideContent,
+  template: &Template,
+) -> Option<BackgroundSpec> {
+  if let Some(bg) = content.background.as_ref().filter(|bg| !bg.src.is_empty()) {
+    return Some(bg.clone());
+  }
+  let elements = content.elements.as_ref().unwrap_or(&template.elements);
+  let mut best: Option<(&LayoutElement, &str)> = None;
+  for el in elements {
+    let Some(src) = el.src.as_deref().filter(|s| !s.is_empty()) else {
+      continue;
+    };
+    if el.is_background != Some(true) || el.hidden == Some(true) {
+      continue;
+    }
+    if !matches!(
+      el.element_type,
+      LayoutElementType::Image | LayoutElementType::Media
+    ) {
+      continue;
+    }
+    if best.is_none_or(|(current, _)| el.z > current.z) {
+      best = Some((el, src));
+    }
+  }
+  let (primary, src) = best?;
+  if matches!(primary.element_type, LayoutElementType::Media) {
+    return Some(BackgroundSpec {
+      kind: BackgroundKind::Video,
+      src: src.to_string(),
+      fit: Some(BackgroundFit::Cover),
+      muted: Some(true),
+      loop_playback: Some(true),
+    });
+  }
+  Some(BackgroundSpec {
+    kind: BackgroundKind::Image,
+    src: src.to_string(),
+    fit: Some(BackgroundFit::Cover),
+    muted: None,
+    loop_playback: None,
+  })
+}
+
+/// Confidence Display layout (`ConfidenceLayout` in TS).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfidenceLayout {
+  /// On-disk schema version.
+  pub schema_version: u32,
+  /// Stable layout id.
+  pub id: String,
+  /// Display name.
+  pub name: String,
+  /// CSS background colour.
+  pub background_color: String,
+  /// Show the header row.
+  pub show_header: bool,
+  /// Show song title and key.
+  pub show_song_meta: bool,
+  /// Show the slide counter.
+  pub show_slide_counter: bool,
+  /// Show the timer.
+  pub show_timer: bool,
+  /// Show the next-slide preview.
+  pub show_next: bool,
+  /// Font size of the current slide, in pixels.
+  pub current_font_size: f64,
+  /// Font size of the next slide, in pixels.
+  pub next_font_size: f64,
+  /// Reserved for ChordPro chords above lyrics.
+  pub show_chords: bool,
+}
+
+/// Default Stage Display layout (`DEFAULT_STAGE_LAYOUT`): id `default-stage`, name `Default Stage`,
+/// schema version 1, 6 items in the order current, next, clock, countdown, timer, message; every
+/// optional `StageItem` field not in the test JSON is `None`.
+#[must_use]
+pub fn default_stage_layout() -> StageLayout {
+  let item =
+    |id: &str, kind: StageItemKind, x: f64, y: f64, w: f64, h: f64, label: Option<&str>| {
+      StageItem {
+        id: id.to_string(),
+        kind,
+        x,
+        y,
+        w,
+        h,
+        label: label.map(str::to_string),
+        text: None,
+        fill: None,
+        border_color: None,
+        radius: None,
+        style: None,
+      }
+    };
+  StageLayout {
+    schema_version: 1,
+    id: "default-stage".to_string(),
+    name: "Default Stage".to_string(),
+    items: vec![
+      item(
+        "stage-current",
+        StageItemKind::Current,
+        0.025,
+        0.037,
+        0.608,
+        0.563,
+        None,
+      ),
+      item(
+        "stage-next",
+        StageItemKind::Next,
+        0.654,
+        0.037,
+        0.321,
+        0.563,
+        None,
+      ),
+      item(
+        "stage-clock",
+        StageItemKind::Clock,
+        0.025,
+        0.637,
+        0.296,
+        0.193,
+        Some("CLOCK"),
+      ),
+      item(
+        "stage-countdown",
+        StageItemKind::Countdown,
+        0.342,
+        0.637,
+        0.291,
+        0.193,
+        Some("COUNTDOWN"),
+      ),
+      item(
+        "stage-timer",
+        StageItemKind::Timer,
+        0.654,
+        0.637,
+        0.321,
+        0.193,
+        Some("ELAPSED TIMER"),
+      ),
+      item(
+        "stage-message",
+        StageItemKind::Message,
+        0.025,
+        0.863,
+        0.95,
+        0.1,
+        Some("SPEAKER CUE"),
+      ),
+    ],
+  }
+}
+
+/// Default Confidence Display layout (`DEFAULT_CONFIDENCE_LAYOUT`), values as in the test JSON.
+#[must_use]
+pub fn default_confidence_layout() -> ConfidenceLayout {
+  ConfidenceLayout {
+    schema_version: 1,
+    id: "default".to_string(),
+    name: "Default Confidence".to_string(),
+    background_color: "#000000".to_string(),
+    show_header: true,
+    show_song_meta: true,
+    show_slide_counter: true,
+    show_timer: true,
+    show_next: true,
+    current_font_size: 96.0,
+    next_font_size: 48.0,
+    show_chords: false,
+  }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -894,6 +1143,34 @@ mod tests {
   use serde_json::{Value, json};
 
   use super::*;
+
+  #[test]
+  fn defaults_stage_layout_matches_react() {
+    let want: StageLayout = serde_json::from_str(
+      r##"{"schemaVersion":1,"id":"default-stage","name":"Default Stage","items":[{"id":"stage-current","kind":"current","x":0.025,"y":0.037,"w":0.608,"h":0.563},{"id":"stage-next","kind":"next","x":0.654,"y":0.037,"w":0.321,"h":0.563},{"id":"stage-clock","kind":"clock","x":0.025,"y":0.637,"w":0.296,"h":0.193,"label":"CLOCK"},{"id":"stage-countdown","kind":"countdown","x":0.342,"y":0.637,"w":0.291,"h":0.193,"label":"COUNTDOWN"},{"id":"stage-timer","kind":"timer","x":0.654,"y":0.637,"w":0.321,"h":0.193,"label":"ELAPSED TIMER"},{"id":"stage-message","kind":"message","x":0.025,"y":0.863,"w":0.95,"h":0.1,"label":"SPEAKER CUE"}]}"##,
+    )
+    .expect("stage json");
+    let got = default_stage_layout();
+    assert_eq!(got, want);
+    assert_eq!(got.items.len(), 6);
+    let value = serde_json::to_value(&got).expect("serialize stage");
+    assert_eq!(value["items"][0]["kind"], "current");
+    assert!(value["items"][0].get("label").is_none());
+    assert_eq!(value["items"][5]["label"], "SPEAKER CUE");
+  }
+
+  #[test]
+  fn defaults_confidence_layout_matches_react() {
+    let want: ConfidenceLayout = serde_json::from_str(
+      r##"{"schemaVersion":1,"id":"default","name":"Default Confidence","backgroundColor":"#000000","showHeader":true,"showSongMeta":true,"showSlideCounter":true,"showTimer":true,"showNext":true,"currentFontSize":96,"nextFontSize":48,"showChords":false}"##,
+    )
+    .expect("confidence json");
+    assert_eq!(default_confidence_layout(), want);
+    let value = serde_json::to_value(default_confidence_layout()).expect("serialize confidence");
+    assert_eq!(value["backgroundColor"], "#000000");
+    assert_eq!(value["currentFontSize"], 96.0);
+    assert_eq!(value["showChords"], false);
+  }
 
   /// Collect every object key path (`a.b`, `a.items[].c`) so key sets can be compared.
   fn key_paths(value: &Value, prefix: &str, out: &mut BTreeSet<String>) {
@@ -1017,5 +1294,295 @@ mod tests {
     let back = serde_json::to_value(&spec).expect("spec serializes");
     assert_eq!(back["loop"], true);
     assert!(back.get("fit").is_none());
+  }
+
+  fn as_json(spec: &Option<BackgroundSpec>) -> Value {
+    serde_json::to_value(spec).unwrap()
+  }
+
+  fn logo_json(kind: &str, src: &str) -> Value {
+    json!({ "kind": kind, "src": src, "fit": "contain", "muted": true, "loop": true })
+  }
+
+  fn image_json(src: &str) -> Value {
+    json!({ "kind": "image", "src": src, "fit": "cover" })
+  }
+
+  fn el(id: &str, ty: &str, z: f64, extra: Value) -> LayoutElement {
+    let mut v =
+      json!({ "id": id, "type": ty, "x": 0, "y": 0, "w": 1, "h": 1, "z": z, "style": {} });
+    v.as_object_mut()
+      .unwrap()
+      .extend(extra.as_object().unwrap().clone());
+    serde_json::from_value(v).unwrap()
+  }
+
+  fn content(extra: Value) -> SlideContent {
+    let mut v = json!({ "id": "s", "lines": [] });
+    v.as_object_mut()
+      .unwrap()
+      .extend(extra.as_object().unwrap().clone());
+    serde_json::from_value(v).unwrap()
+  }
+
+  fn template_with_bg() -> Template {
+    let mut template = default_template();
+    template.elements = vec![
+      el("c", "content", 1.0, json!({})),
+      el(
+        "i1",
+        "image",
+        0.0,
+        json!({ "isBackground": true, "src": "media:///t1.png" }),
+      ),
+    ];
+    template
+  }
+
+  #[test]
+  fn media_loop_defaults_per_kind() {
+    assert!(resolve_media_loop(MediaKind::Video, None));
+    assert!(resolve_media_loop(MediaKind::Video, Some(true)));
+    assert!(!resolve_media_loop(MediaKind::Video, Some(false)));
+    assert!(!resolve_media_loop(MediaKind::Audio, None));
+    assert!(resolve_media_loop(MediaKind::Audio, Some(true)));
+    assert!(!resolve_media_loop(MediaKind::Audio, Some(false)));
+    assert!(!resolve_media_loop(MediaKind::Image, Some(true)));
+    assert!(!resolve_media_loop(MediaKind::Image, None));
+  }
+
+  #[test]
+  fn media_logo_picks_video_or_image_by_extension() {
+    let cases = [
+      ("media:///logo.png", "media:///logo.png", "image"),
+      ("media:///intro.MP4", "media:///intro.MP4", "video"),
+      ("  media:///clip.webm  ", "media:///clip.webm", "video"),
+      ("media:///a.mov?x=1", "media:///a.mov?x=1", "video"),
+      ("media:///a.mkv#t=5", "media:///a.mkv#t=5", "video"),
+      ("media:///a.mp4.png", "media:///a.mp4.png", "image"),
+      ("media:///a.avi?y.png", "media:///a.avi?y.png", "video"),
+      ("media:///a.m4v", "media:///a.m4v", "video"),
+      ("media:///song.mp3", "media:///song.mp3", "image"),
+      ("x.mp4?a#b", "x.mp4?a#b", "video"),
+    ];
+    for (input, src, kind) in cases {
+      assert_eq!(
+        as_json(&resolve_logo_media(Some(input))),
+        logo_json(kind, src),
+        "input {input}"
+      );
+    }
+  }
+
+  #[test]
+  fn media_logo_blank_or_missing_is_none() {
+    assert_eq!(as_json(&resolve_logo_media(None)), Value::Null);
+    assert_eq!(as_json(&resolve_logo_media(Some(""))), Value::Null);
+    assert_eq!(as_json(&resolve_logo_media(Some("   "))), Value::Null);
+  }
+
+  #[test]
+  fn media_empty_background_by_mode() {
+    let logo = Some("media:///logo.png");
+    assert_eq!(
+      as_json(&resolve_empty_background(
+        &crate::settings::EmptyBackground::Black,
+        logo
+      )),
+      Value::Null
+    );
+    assert_eq!(
+      as_json(&resolve_empty_background(
+        &crate::settings::EmptyBackground::Logo,
+        logo
+      )),
+      logo_json("image", "media:///logo.png")
+    );
+    assert_eq!(
+      as_json(&resolve_empty_background(
+        &crate::settings::EmptyBackground::Logo,
+        None
+      )),
+      Value::Null
+    );
+    let media = json!({ "kind": "image", "src": "media:///bg.png", "fit": "cover" });
+    let media_bg = crate::settings::EmptyBackground::Media {
+      media: media.clone(),
+    };
+    assert_eq!(as_json(&resolve_empty_background(&media_bg, None)), media);
+    let not_a_spec = json!({ "nope": 1 });
+    assert_eq!(
+      as_json(&resolve_empty_background(
+        &crate::settings::EmptyBackground::Media { media: not_a_spec },
+        None
+      )),
+      Value::Null
+    );
+  }
+
+  #[test]
+  fn media_extract_prefers_slide_background_then_template() {
+    let template = template_with_bg();
+    let bg = json!({ "kind": "image", "src": "media:///bg.png", "fit": "cover" });
+    let with_bg = content(json!({ "background": bg.clone() }));
+    assert_eq!(as_json(&extract_slide_background(&with_bg, &template)), bg);
+    let empty_src =
+      content(json!({ "background": { "kind": "image", "src": "", "fit": "cover" } }));
+    assert_eq!(
+      as_json(&extract_slide_background(&empty_src, &template)),
+      image_json("media:///t1.png")
+    );
+    assert_eq!(
+      as_json(&extract_slide_background(&content(json!({})), &template)),
+      image_json("media:///t1.png")
+    );
+  }
+
+  #[test]
+  fn media_extract_picks_highest_z_visible_background_element() {
+    let template = default_template();
+
+    let mut highest = content(json!({}));
+    highest.elements = Some(vec![
+      el(
+        "a",
+        "image",
+        1.0,
+        json!({ "isBackground": true, "src": "media:///a.png" }),
+      ),
+      el(
+        "b",
+        "image",
+        3.0,
+        json!({ "isBackground": true, "src": "media:///b.png" }),
+      ),
+      el(
+        "c",
+        "image",
+        2.0,
+        json!({ "isBackground": true, "src": "media:///c.png" }),
+      ),
+    ]);
+    assert_eq!(
+      as_json(&extract_slide_background(&highest, &template)),
+      image_json("media:///b.png")
+    );
+
+    let mut tie = content(json!({}));
+    tie.elements = Some(vec![
+      el(
+        "a",
+        "image",
+        2.0,
+        json!({ "isBackground": true, "src": "media:///a.png" }),
+      ),
+      el(
+        "b",
+        "image",
+        2.0,
+        json!({ "isBackground": true, "src": "media:///b.png" }),
+      ),
+    ]);
+    assert_eq!(
+      as_json(&extract_slide_background(&tie, &template)),
+      image_json("media:///a.png")
+    );
+
+    let mut hidden = content(json!({}));
+    hidden.elements = Some(vec![
+      el(
+        "a",
+        "image",
+        9.0,
+        json!({ "isBackground": true, "hidden": true, "src": "media:///a.png" }),
+      ),
+      el(
+        "b",
+        "image",
+        1.0,
+        json!({ "isBackground": true, "hidden": false, "src": "media:///b.png" }),
+      ),
+    ]);
+    assert_eq!(
+      as_json(&extract_slide_background(&hidden, &template)),
+      image_json("media:///b.png")
+    );
+
+    let mut video = content(json!({}));
+    video.elements = Some(vec![el(
+      "v",
+      "media",
+      0.0,
+      json!({ "isBackground": true, "src": "media:///v.mp4" }),
+    )]);
+    assert_eq!(
+      as_json(&extract_slide_background(&video, &template)),
+      json!({ "kind": "video", "src": "media:///v.mp4", "fit": "cover", "muted": true, "loop": true })
+    );
+  }
+
+  #[test]
+  fn media_extract_none_without_a_usable_element() {
+    let template = default_template();
+
+    let mut no_flag = content(json!({}));
+    no_flag.elements = Some(vec![el(
+      "a",
+      "image",
+      1.0,
+      json!({ "src": "media:///a.png" }),
+    )]);
+    assert_eq!(
+      as_json(&extract_slide_background(&no_flag, &template)),
+      Value::Null
+    );
+
+    let mut shape = content(json!({}));
+    shape.elements = Some(vec![el(
+      "s",
+      "shape",
+      1.0,
+      json!({ "isBackground": true, "src": "media:///s.png" }),
+    )]);
+    assert_eq!(
+      as_json(&extract_slide_background(&shape, &template)),
+      Value::Null
+    );
+
+    let mut no_src = content(json!({}));
+    no_src.elements = Some(vec![el("a", "image", 1.0, json!({ "isBackground": true }))]);
+    assert_eq!(
+      as_json(&extract_slide_background(&no_src, &template)),
+      Value::Null
+    );
+
+    let mut empty_src = content(json!({}));
+    empty_src.elements = Some(vec![el(
+      "a",
+      "image",
+      1.0,
+      json!({ "isBackground": true, "src": "" }),
+    )]);
+    assert_eq!(
+      as_json(&extract_slide_background(&empty_src, &template)),
+      Value::Null
+    );
+
+    let with_template_bg = template_with_bg();
+    let explicit_empty = content(json!({ "elements": [] }));
+    assert_eq!(
+      as_json(&extract_slide_background(
+        &explicit_empty,
+        &with_template_bg
+      )),
+      Value::Null
+    );
+
+    let mut no_elements = default_template();
+    no_elements.elements = Vec::new();
+    assert_eq!(
+      as_json(&extract_slide_background(&content(json!({})), &no_elements)),
+      Value::Null
+    );
   }
 }

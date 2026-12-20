@@ -6,8 +6,8 @@
 
 use presenting_core::AppErrorCode;
 use presenting_core::settings::{
-  BackgroundPriority, EmptyBackground, LibrarySettings, MachineSettings, RemoteSettings,
-  SongEmptySlideMode, Theme, WindowBounds,
+  BackgroundPriority, EmptyBackground, EndOfDeckAction, InitialOutputMode, LibrarySettings,
+  MachineSettings, RemoteSettings, SongEmptySlideMode, Theme, WindowBounds,
 };
 use presenting_infra::config::{
   load_library_settings, load_machine_settings, save_library_settings, save_machine_settings,
@@ -119,6 +119,40 @@ fn saves_and_reloads_library_settings_and_handles_v0_migration() {
   let persisted: serde_json::Value =
     serde_json::from_str(&std::fs::read_to_string(&paths.settings_library).unwrap()).unwrap();
   assert_eq!(persisted["schemaVersion"], 1);
+}
+
+#[test]
+fn audit_saves_and_reloads_library_settings_all_fields() {
+  let temp = tempfile::TempDir::new().unwrap();
+  let paths =
+    resolve_data_paths(temp.path(), Some(temp.path().join("lib").to_str().unwrap())).unwrap();
+
+  let updated = LibrarySettings {
+    theme: Theme::Light,
+    max_lines_per_slide: 3,
+    default_song_empty_slide: SongEmptySlideMode::Both,
+    end_of_deck_action: EndOfDeckAction::Advance,
+    initial_output: InitialOutputMode::Logo,
+    verses_per_slide: 2,
+    show_verse_numbers: false,
+    background_priority: BackgroundPriority::Media,
+    empty_background: EmptyBackground::Media {
+      media: json!({"kind": "image", "src": "media://backgrounds/default-worship.jpg", "fit": "cover"}),
+    },
+    ..LibrarySettings::default()
+  };
+
+  save_library_settings(&paths, &updated).unwrap();
+  assert_eq!(load_library_settings(&paths, false).unwrap(), updated);
+
+  let on_disk: serde_json::Value =
+    serde_json::from_str(&std::fs::read_to_string(&paths.settings_library).unwrap()).unwrap();
+  assert_eq!(on_disk["theme"], "light");
+  assert_eq!(on_disk["endOfDeckAction"], "advance");
+  assert_eq!(on_disk["initialOutput"], "logo");
+  assert_eq!(on_disk["versesPerSlide"], 2);
+  assert_eq!(on_disk["showVerseNumbers"], false);
+  assert_eq!(on_disk["backgroundPriority"], "media");
 }
 
 #[test]

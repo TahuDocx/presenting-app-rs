@@ -15,6 +15,8 @@ tracing-subscriber.workspace = true
 rusqlite.workspace = true
 directories.workspace = true
 unicode-normalization.workspace = true
+notify.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

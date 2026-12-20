@@ -2,6 +2,8 @@
 //! Layer: ui  Rank: 3 (depends on core + slint; never services or infra)
 
 pub mod control;
+pub mod filters;
+pub mod list_scroll;
 pub mod mock_data;
 pub mod resize;
 pub mod shortcuts;

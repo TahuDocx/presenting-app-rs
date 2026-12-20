@@ -24,7 +24,10 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 directories = "6"
 unicode-normalization = "0.1"
 regex = "1"
-slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-wgpu-30", "unstable-winit-030", "accessibility"] }
+notify = "9" # wire card 043: library folder watcher (approved crate, PLAN-wire.md)
+zip = { version = "9", default-features = false, features = ["deflate"] } # wire cards 044-045
+rand = "0.10" # wire cards 064, 073: playlist / media short ids
+slint ={ version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-wgpu-30", "unstable-winit-030", "accessibility"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
 ttf-parser = "0.25" # dev-only: checks bundled font family names (already in the tree via Slint)

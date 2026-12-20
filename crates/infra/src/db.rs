@@ -2,10 +2,11 @@
 //! Layer: infra  Rank: 2  (imports infra::error, rusqlite, unicode-normalization)
 //! Invariant: Schema changes run in order inside one transaction per step; FTS5 tables use `unicode61 remove_diacritics 2`; queries are NFC-normalized.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use presenting_core::{AppError, AppErrorCode, AppResult};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::from_sqlite;
@@ -119,4 +120,161 @@ pub fn create_fts5_table(conn: &Connection, table: &str, columns: &[&str]) -> Ap
 /// NFC-normalize search text so composed and decomposed diacritics compare equal.
 pub fn normalize_query(text: &str) -> String {
   text.nfc().collect()
+}
+
+/// Highest Bible database schema this build reads (React `BIBLE_DB_SCHEMA_VERSION`).
+pub const BIBLE_DB_SCHEMA_VERSION: i64 = 1;
+
+const REQUIRED_BIBLE_TABLES: &[&str] = &["meta", "books", "verses"];
+
+/// Open an existing SQLite database at `path` in read-only mode with foreign keys on and no WAL.
+///
+/// # Errors
+/// Returns `NotFound` when `path` does not exist, or `CorruptData` when opening or setting `foreign_keys` fails.
+///
+/// # Side Effects
+/// Opens a read-only file handle and sets `foreign_keys = ON`.
+pub fn open_database_readonly(path: &Path) -> AppResult<Connection> {
+  if !path.exists() {
+    return Err(AppError::new(
+      AppErrorCode::NotFound,
+      format!("SQLite database file not found: {}", path.display()),
+    ));
+  }
+
+  let conn = Connection::open_with_flags(
+    path,
+    OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+  )
+  .map_err(|err| {
+    AppError::new(
+      AppErrorCode::CorruptData,
+      format!("Failed to open SQLite database: {}", path.display()),
+    )
+    .with_detail(err.to_string())
+  })?;
+
+  conn
+    .pragma_update(None, "foreign_keys", "ON")
+    .map_err(|err| {
+      AppError::new(
+        AppErrorCode::CorruptData,
+        format!("Invalid SQLite database header: {}", path.display()),
+      )
+      .with_detail(err.to_string())
+    })?;
+
+  Ok(conn)
+}
+
+/// Initialize the shared M4/M16 Bible SQLite schema (including FTS5 diacritic-folding verse index) on a writable DB.
+///
+/// # Errors
+/// Returns `IoError` when executing the schema DDL fails.
+///
+/// # Side Effects
+/// Creates tables, indexes, virtual FTS5 table, and sets `PRAGMA user_version = 1`.
+pub fn init_bible_database_schema(conn: &Connection) -> AppResult<()> {
+  let sql = format!(
+    "
+      CREATE TABLE IF NOT EXISTS meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS books (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        short_name TEXT NOT NULL,
+        aliases TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS verses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        chapter INTEGER NOT NULL,
+        verse INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        UNIQUE(book_id, chapter, verse)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_verses_book_chapter
+        ON verses(book_id, chapter, verse);
+
+      CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(
+        text,
+        content='verses',
+        content_rowid='id',
+        tokenize='unicode61 remove_diacritics 2'
+      );
+
+      PRAGMA user_version = {BIBLE_DB_SCHEMA_VERSION};
+    "
+  );
+  conn.execute_batch(&sql).map_err(|err| {
+    AppError::new(
+      AppErrorCode::IoError,
+      "Failed to initialize Bible SQLite schema.",
+    )
+    .with_detail(err.to_string())
+  })
+}
+
+/// Read `PRAGMA user_version` from `conn`.
+///
+/// # Errors
+/// Returns `CorruptData` or `IoError` when reading `PRAGMA user_version` fails.
+pub fn get_database_user_version(conn: &Connection) -> AppResult<i64> {
+  conn
+    .pragma_query_value(None, "user_version", |row| row.get(0))
+    .map_err(|err| from_sqlite(&err, "Failed to read SQLite user_version."))
+}
+
+/// Validate that an opened Bible database has a supported `user_version` and required `meta`, `books`, and `verses` tables.
+///
+/// # Errors
+/// Returns `CorruptData` when the database is unreadable, schema inspection fails, or a required table is missing; returns `SchemaTooNew` when `user_version > BIBLE_DB_SCHEMA_VERSION`.
+pub fn validate_bible_database(conn: &Connection) -> AppResult<()> {
+  let version = get_database_user_version(conn).map_err(|err| {
+    AppError::new(
+      AppErrorCode::CorruptData,
+      "Database is corrupt or unreadable.",
+    )
+    .with_detail(err.detail.unwrap_or(err.message))
+  })?;
+
+  if version > BIBLE_DB_SCHEMA_VERSION {
+    return Err(AppError::new(
+      AppErrorCode::SchemaTooNew,
+      format!(
+        "Bible database schema v{version} is newer than supported v{BIBLE_DB_SCHEMA_VERSION}."
+      ),
+    ));
+  }
+
+  let table_names: HashSet<String> = conn
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .and_then(|mut stmt| {
+      stmt
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<Result<HashSet<String>, _>>()
+    })
+    .map_err(|err| {
+      AppError::new(
+        AppErrorCode::CorruptData,
+        "Failed to inspect SQLite schema.",
+      )
+      .with_detail(err.to_string())
+    })?;
+
+  for required in REQUIRED_BIBLE_TABLES {
+    if !table_names.contains(*required) {
+      return Err(AppError::new(
+        AppErrorCode::CorruptData,
+        format!("Bible database missing required table \"{required}\"."),
+      ));
+    }
+  }
+
+  Ok(())
 }
