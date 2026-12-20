@@ -25,7 +25,7 @@ cards at once in different crates, any mix of agents.
 | 011 | done | M6 | cards/011-shortcut-binding.md | 1b | shortcuts.ts normalizeShortcutBinding, parseKeyboardEventToShortcut, matchesShortcutBinding, formatShortcutLabel -> core::shortcuts | small | - |
 | 012 | done | M6 | cards/012-shortcut-config.md | 1b | shortcuts.ts SHORTCUT_ACTION_IDS/META, createDefaultShortcutsConfig, resolveShortcutAction, assign/removeShortcutBinding, applyArrowPresetToShortcuts -> core::shortcuts | small | 011 |
 | 013 | done | M6 | cards/013-clicker-rejection.md | 1b | shortcuts.ts normalizeClickerKeys, isClickerRejectedEvent, findClickerShortcutConflicts -> core::shortcuts | small | 011, 012 |
-| 014 | todo | M6 | cards/014-ui-shortcuts-use-core.md | 1b | ui/src/shortcuts.rs routes through core::shortcuts | small | 011, 012 |
+| 014 | done | M6 | cards/014-ui-shortcuts-use-core.md | 1b | ui/src/shortcuts.rs routes through core::shortcuts | small | 011, 012 |
 | 015 | done | M10 | cards/015-timer-evaluate.md | 1c | timers.ts createDefaultTimers, resolveTargetEpochMs, evaluateTimerAt, formatTimerClock -> core::timers (large: ~450 lines with tests) | small | 007 |
 | 016 | done | M10 | cards/016-timer-actions.md | 1c | timers.ts start/pause/toggle/resetTimer -> core::timers (nudge, duration, target time moved to 146) | small | 015 |
 | 017 | done | M10 | cards/017-apply-timer-names.md | 1c | timer-names.ts applyTimerNames -> core::timer_names | small | 015 |
@@ -36,60 +36,60 @@ cards at once in different crates, any mix of agents.
 | 022 | done | M9 | cards/022-geometry-rects.md | 1e | geometry.ts clampRect, computeSafeAreaRect, moveRect, resizeRect -> core::geometry | small | - |
 | 023 | done | M23 | cards/023-geometry-snap-align.md | 1e | geometry.ts snapRect, alignRect, reorderElementZ -> core::geometry | small | 022 |
 | 024 | done | M9 | cards/024-autofit.md | 1e | autofit.ts estimateWrappedLineCount, doesTextFitAtSize, computeAutoFitFontSize + TextWidthMeasurer trait -> core::autofit | small | - |
-| 025 | todo | M23 | cards/025-slide-element-resolve.md | 1f | slide-elements.ts hasSlideElementOverride, resolveSlideElements -> core::slide_elements (clone = Rust `.clone()`) | small | 144 |
-| 026 | todo | M23 | cards/026-slide-element-edit.md | 1f | slide-elements.ts createSlideElement, duplicateSlideElement, toggleElementLock, toggleElementVisibility -> core::slide_elements | small | 025, 022 |
-| 027 | todo | M23 | cards/027-slide-in-presentation.md | 1f | slide-elements.ts applySlideOverrideToPresentation, addSlideToPresentation, duplicateSlideInPresentation, deleteSlideFromPresentation -> core::slide_elements | small | 025, 026, 144 |
-| 028 | todo | M5 | cards/028-types-media-helpers.md | 1g | types.ts resolveMediaLoop, resolveLogoMedia, resolveEmptyBackground, extractSlideBackground -> core::types (MediaKind from core::media) | small | 151 |
-| 029 | todo | M2 | cards/029-types-defaults.md | 1g | types.ts ConfidenceLayout, DEFAULT_STAGE_LAYOUT, DEFAULT_CONFIDENCE_LAYOUT -> core::types (the rest exists) | small | - |
-| 030 | todo | M5 | cards/030-service-plan-list-ops.md | 1h | data/playlists.ts insertServiceItemAt, createServiceItemId, reorderList, moveServiceItemInList, findNextPresentableServiceItem -> core::service_plan | small | 150 |
-| 031 | todo | M23.2 | cards/031-presentation-deck.md | 1h | data/presentations.ts presentationToDeckItem, buildQuickSlideContent -> core::presentations | small | 144 |
-| 032 | todo | M23.2 | cards/032-presentation-filters.md | 1h | data/presentations.ts collectPresentationTags/Collections, filterPresentations -> core::presentations | small | 031, 144 |
-| 033 | todo | M4 | cards/033-scripture-slides.md | 1h | data/scripture.ts formatVerseRangeRef, versesToSlides, versesToDeckItem, formatCopyPassageText -> core::scripture | small | 144, 152 |
-| 034 | todo | M19 | cards/034-remote-model.md | 1h | data/remote.ts resolveRemoteInsertIndex, buildRemoteServiceSnapshot + remote-model.ts snapshot/tab helpers -> core::remote_model (countdown helpers: 153) | small | 150 |
-| 035 | todo | M33 | cards/035-misc-helpers.md | 1h | songs.ts appendUniqueTags, errors.ts isAppError/formatAppError -> core::{tags, error} (recovery snapshot: 154) | small | - |
-| 036 | todo | M6.1 | cards/036-song-filters.md | 1i | library-filters.ts collectSongTags, collectSongCollections, filterSongs, formatLastUsed -> ui::filters | small | 145 |
-| 037 | todo | M5 | cards/037-media-filter-list-scroll.md | 1i | media-filter.ts, list-scroll.ts -> ui::{filters, list_scroll} | small | 036, 151 |
-| 038 | todo | M1 | cards/038-resize-rest.md | 1i | lib/resize.ts computeVerticalSplitPct, computeMediaPreviewWidth, clampWorkspaceLayout, WORKSPACE_LIMITS -> ui::resize | small | - |
-| 039 | todo | M0.1 | cards/039-audit-output-diff-settings.md | 1j | audit output-diff.test.ts, config.test.ts; add the one missing library-settings case to infra tests/config.rs | mid | - |
-| 040 | plan | M11 | cards/040-library-lock-inspect.md | 2a | infra/lock.ts isLockStale, inspectLibraryLock -> infra::lock | small | - |
-| 041 | plan | M11 | cards/041-library-lock-acquire.md | 2a | infra/lock.ts acquire/refresh/releaseLibraryLock(+Sync) -> infra::lock | small | 040 |
-| 042 | plan | M6.1 | cards/042-watcher-classify.md | 2b | infra/watcher.ts classifyLibraryPath, createChangeAggregator -> infra::watcher | small | - |
-| 043 | plan | M6.1 | cards/043-watcher-notify.md | 2b | infra/watcher.ts watchLibraryFolder (notify) -> infra::watcher | small | 042 |
-| 044 | plan | M33 | cards/044-zip-write.md | 2c | infra/zip.ts sanitizeZipEntryName, createZipBuffer -> infra::zip | small | - |
-| 045 | plan | M33 | cards/045-zip-extract.md | 2c | infra/zip.ts extractZipEntries -> infra::zip | small | 044 |
-| 046 | plan | M11 | cards/046-font-catalog.md | 2d | infra/fonts.ts parseWindowsFontRegistryOutput, mergeFontFamilies, listFontCatalog -> infra::fonts | small | - |
-| 047 | plan | M5 | cards/047-media-kind-codec.md | 2e | infra/ffmpeg.ts inferMediaKindFromPath, classifyMediaCodec, buildTranscodeToMp4Args -> infra::media_probe | small | - |
-| 048 | plan | M5 | cards/048-media-probe-run.md | 2e | infra/ffmpeg.ts getFfmpegPath, getFfprobePath, probeMediaFile -> infra::media_probe | small | 047 |
-| 049 | plan | M5 | cards/049-media-transcode-run.md | 2e | infra/ffmpeg.ts transcodeMediaToMp4 (progress, cancel) -> infra::media_probe | mid | 048 |
-| 050 | plan | M4 | cards/050-bible-db-schema.md | 2f | infra/db.ts initBibleDatabaseSchema, getDatabaseUserVersion, validateBibleDatabase -> infra::db | small | - |
-| 051 | plan | M7 | cards/051-displays-close-guard.md | 2g | infra/displays.ts pickOutputDisplay, computeWindowedOutputBounds; close-guard.ts -> core::{displays, close_guard} | small | - |
-| 052 | plan | M2 | cards/052-services-section-types.md | 3a | services/section-types.ts -> services::section_types | small | 004 |
-| 053 | plan | M6 | cards/053-services-shortcuts.md | 3a | services/shortcuts.ts -> services::shortcuts | small | 012 |
-| 054 | plan | M33 | cards/054-services-recovery.md | 3a | services/recovery.ts -> services::recovery | small | 154 |
-| 055 | plan | M11 | cards/055-services-settings.md | 3b | services/settings.ts updateMachineSettings, updateLibrarySettings -> services::settings | small | - |
-| 056 | plan | M3 | cards/056-storage-list-read.md | 3c | services/storage.ts resolveSongFilePath, listSongs, readSong -> services::storage | small | 010 |
-| 057 | plan | M3.1 | cards/057-storage-create-import.md | 3c | services/storage.ts importSong, createNewSong -> services::storage | small | 056 |
-| 058 | plan | M3.1 | cards/058-storage-save-props.md | 3c | services/storage.ts saveSong, updateSongProperties, duplicateSong, deleteSong -> services::storage | small | 057 |
-| 059 | plan | M11 | cards/059-storage-section-arrangement.md | 3c | services/storage.ts updateSongSectionType, updateSongArrangement, setSongSlideBackground -> services::storage | small | 058 |
-| 060 | plan | M6.1 | cards/060-storage-mark-collections.md | 3c | services/storage.ts markSongPresented, setSongCollections -> services::storage | small | 058 |
-| 061 | plan | M23.2 | cards/061-presentations-list-read.md | 3d | services/presentations.ts resolvePresentationFilePath, listPresentations, readPresentation -> services::presentations | small | 031 |
-| 062 | plan | M23.2 | cards/062-presentations-create-save.md | 3d | services/presentations.ts create, save, duplicate, deletePresentation -> services::presentations | small | 061 |
-| 063 | plan | M23.2 | cards/063-presentations-collections-convert.md | 3d | services/presentations.ts setPresentationCollections, convertSongToPresentation -> services::presentations | small | 062, 056 |
-| 064 | plan | M5 | cards/064-playlists-list-read-create.md | 3e | services/playlists.ts listPlaylists, readPlaylist, createPlaylist -> services::playlists | small | 030 |
-| 065 | plan | M5 | cards/065-playlists-save-delete.md | 3e | services/playlists.ts savePlaylist, deletePlaylist -> services::playlists | small | 064 |
-| 066 | plan | M9 | cards/066-templates-builtin-list.md | 3f | services/templates.ts BUILT_IN_TEMPLATES, ensureBuiltInTemplates, listTemplates, readTemplate -> services::templates | small | 029 |
-| 067 | plan | M9 | cards/067-templates-save-dup-delete.md | 3f | services/templates.ts saveTemplate, duplicateTemplate, deleteTemplate -> services::templates | small | 066 |
-| 068 | plan | M10 | cards/068-stage-layouts.md | 3f | services/stage-layouts.ts (4 fns) -> services::stage_layouts | small | 029 |
-| 069 | plan | M8.1 | cards/069-confidence-layouts.md | 3f | services/confidence-layouts.ts -> services::confidence_layouts | small | 029 |
-| 070 | plan | M33 | cards/070-backup-create-list.md | 3g | services/backup.ts createLibraryBackup, listLibraryBackups, pruneOldBackupsSync, createAutoCloseBackupSync -> services::backup | small | 044 |
-| 071 | plan | M33 | cards/071-backup-restore.md | 3g | services/backup.ts restoreLibraryBackup -> services::backup | small | 070, 045 |
-| 072 | plan | M5 | cards/072-media-list-paths.md | 3h | services/media.ts resolveEffectiveMediaFolder, pathToMediaUrl, isPathInsideDir, listMedia, getRegisteredMediaFilePaths, getMediaItemFilePath -> services::media | small | 047 |
-| 073 | plan | M5 | cards/073-media-import-copy-remove.md | 3h | services/media.ts importMediaFiles, copyMediaIntoFolder, removeMediaItem -> services::media | small | 072, 048 |
-| 074 | plan | M5 | cards/074-media-collections-transcode.md | 3h | services/media.ts createMediaCollection, setMediaItemCollections, setMediaItemLoop, transcodeMediaItem -> services::media | small | 073, 049 |
-| 075 | plan | M4 | cards/075-bible-reference-parse.md | 3i | services/bible.ts normalizeBibleLookupToken, parseReference -> services::bible | small | - |
-| 076 | plan | M4 | cards/076-bible-bundled-list.md | 3i | services/bible.ts ensureBundledBibles, listBibleTranslations, getBibleBooks -> services::bible | small | 050 |
-| 077 | plan | M4 | cards/077-bible-chapter-lookup.md | 3i | services/bible.ts getBibleChapter, lookupBibleReference -> services::bible | small | 075, 076 |
-| 078 | plan | M15 | cards/078-song-search-fts.md | 3j | server/library-query.ts searchSongHits -> services::search | small | 056 |
+| 025 | done | M23 | cards/025-slide-element-resolve.md | 1f | slide-elements.ts hasSlideElementOverride, resolveSlideElements -> core::slide_elements (clone = Rust `.clone()`) | small | 144 |
+| 026 | done | M23 | cards/026-slide-element-edit.md | 1f | slide-elements.ts createSlideElement, duplicateSlideElement, toggleElementLock, toggleElementVisibility -> core::slide_elements | small | 025, 022 |
+| 027 | done | M23 | cards/027-slide-in-presentation.md | 1f | slide-elements.ts applySlideOverrideToPresentation, addSlideToPresentation, duplicateSlideInPresentation, deleteSlideFromPresentation -> core::slide_elements | small | 025, 026, 144 |
+| 028 | done | M5 | cards/028-types-media-helpers.md | 1g | types.ts resolveMediaLoop, resolveLogoMedia, resolveEmptyBackground, extractSlideBackground -> core::types (MediaKind from core::media) | small | 151 |
+| 029 | done | M2 | cards/029-types-defaults.md | 1g | types.ts ConfidenceLayout, DEFAULT_STAGE_LAYOUT, DEFAULT_CONFIDENCE_LAYOUT -> core::types (the rest exists) | small | - |
+| 030 | done | M5 | cards/030-service-plan-list-ops.md | 1h | data/playlists.ts insertServiceItemAt, createServiceItemId, reorderList, moveServiceItemInList, findNextPresentableServiceItem -> core::service_plan | small | 150 |
+| 031 | done | M23.2 | cards/031-presentation-deck.md | 1h | data/presentations.ts presentationToDeckItem, buildQuickSlideContent -> core::presentations | small | 144 |
+| 032 | done | M23.2 | cards/032-presentation-filters.md | 1h | data/presentations.ts collectPresentationTags/Collections, filterPresentations -> core::presentations | small | 031, 144 |
+| 033 | done | M4 | cards/033-scripture-slides.md | 1h | data/scripture.ts formatVerseRangeRef, versesToSlides, versesToDeckItem, formatCopyPassageText -> core::scripture | small | 144, 152 |
+| 034 | done | M19 | cards/034-remote-model.md | 1h | data/remote.ts resolveRemoteInsertIndex, buildRemoteServiceSnapshot + remote-model.ts snapshot/tab helpers -> core::remote_model (countdown helpers: 153) | small | 150 |
+| 035 | done | M33 | cards/035-misc-helpers.md | 1h | songs.ts appendUniqueTags, errors.ts isAppError/formatAppError -> core::{tags, error} (recovery snapshot: 154) | small | - |
+| 036 | done | M6.1 | cards/036-song-filters.md | 1i | library-filters.ts collectSongTags, collectSongCollections, filterSongs, formatLastUsed -> ui::filters | small | 145 |
+| 037 | done | M5 | cards/037-media-filter-list-scroll.md | 1i | media-filter.ts, list-scroll.ts -> ui::{filters, list_scroll} | small | 036, 151 |
+| 038 | done | M1 | cards/038-resize-rest.md | 1i | lib/resize.ts computeVerticalSplitPct, computeMediaPreviewWidth, clampWorkspaceLayout, WORKSPACE_LIMITS -> ui::resize | small | - |
+| 039 | done | M0.1 | cards/039-audit-output-diff-settings.md | 1j | audit output-diff.test.ts, config.test.ts; add the one missing library-settings case to infra tests/config.rs | mid | - |
+| 040 | done | M11 | cards/040-core-lock.md | 2a | lock.ts LibraryLockInfo/Status types, parseLockInfo, isLockStale (+ ISO parse) -> core::lock (pure) | small | - |
+| 041 | done | M11 | cards/041-library-lock-io.md | 2a | infra/lock.ts inspect/acquire/refresh/releaseLibraryLock(+Sync) file I/O -> infra::lock | small | 040 |
+| 042 | done | M6.1 | cards/042-watcher-classify.md | 2b | infra/watcher.ts LibraryChange types, classifyLibraryPath, createChangeAggregator (clock passed in) -> core::library_change (pure) | small | - |
+| 043 | done | M6.1 | cards/043-watcher-notify.md | 2b | infra/watcher.ts watchLibraryFolder (notify 9) -> infra::watcher | small | 042 |
+| 044 | done | M33 | cards/044-zip-write.md | 2c | infra/zip.ts sanitizeZipEntryName, createZipBuffer (zip crate) -> infra::archive | small | - |
+| 045 | done | M33 | cards/045-zip-extract.md | 2c | infra/zip.ts extractZipEntries (zip crate) -> infra::archive | small | 044 |
+| 046 | done | M11 | cards/046-font-catalog.md | 2d | infra/fonts.ts FontCatalog, BUNDLED_FONT_FAMILIES, parseWindowsFontRegistryOutput, mergeFontFamilies -> core::fonts (pure; I/O moved to 157) | small | - |
+| 047 | done | M5 | cards/047-media-kind-codec.md | 2e | infra/ffmpeg.ts inferMediaKindFromPath, classifyMediaCodec, buildTranscodeToMp4Args, progress lines -> infra::media_probe | small | - |
+| 048 | done | M5 | cards/048-media-probe-run.md | 2e | infra/ffmpeg.ts tool paths, probeMediaFile -> infra::media_probe | small | 047 |
+| 049 | done | M5 | cards/049-media-transcode-run.md | 2e | infra/ffmpeg.ts transcodeMediaToMp4 (progress, cancel) -> infra::media_probe | mid | 048, 155 |
+| 050 | done | M4 | cards/050-bible-db-schema.md | 2f | infra/db.ts initBibleDatabaseSchema, getDatabaseUserVersion, validateBibleDatabase, read-only open -> infra::db | small | - |
+| 051 | done | M7 | cards/051-displays-close-guard.md | 2g | infra/displays.ts pickOutputDisplay, computeWindowedOutputBounds; close-guard.ts -> core::displays | small | - |
+| 052 | todo | M2 | cards/052-services-section-types.md | 3a | services/section-types.ts -> services::section_types | small | 004 |
+| 053 | todo | M6 | cards/053-services-shortcuts.md | 3a | services/shortcuts.ts -> services::shortcuts | small | 012 |
+| 054 | todo | M33 | cards/054-services-recovery.md | 3a | services/recovery.ts -> services::recovery | small | 154 |
+| 055 | todo | M11 | cards/055-services-settings.md | 3b | services/settings.ts updateMachineSettings, updateLibrarySettings -> services::settings | small | - |
+| 056 | todo | M3 | cards/056-storage-list-read.md | 3c | services/storage.ts resolveSongFilePath, listSongs, readSong + meta normalize -> services::storage | small | 010, 162 |
+| 057 | todo | M3.1 | cards/057-storage-create-import.md | 3c | services/storage.ts importSong, createNewSong -> services::storage | small | 056, 160 |
+| 058 | todo | M3.1 | cards/058-storage-save-props.md | 3c | services/storage.ts saveSong, updateSongProperties, duplicateSong, deleteSong -> services::storage | small | 057 |
+| 059 | todo | M11 | cards/059-storage-section-arrangement.md | 3c | services/storage.ts updateSongSectionType, updateSongArrangement, setSongSlideBackground -> services::storage | small | 058 |
+| 060 | todo | M6.1 | cards/060-storage-mark-collections.md | 3c | services/storage.ts markSongPresented, setSongCollections -> services::storage | small | 059 |
+| 061 | todo | M23.2 | cards/061-presentations-list-read.md | 3d | services/presentations.ts resolvePresentationFilePath, listPresentations, readPresentation -> services::presentations | small | 031, 162 |
+| 062 | todo | M23.2 | cards/062-presentations-create-save.md | 3d | services/presentations.ts create, save, duplicate, deletePresentation -> services::presentations | small | 061, 160 |
+| 063 | todo | M23.2 | cards/063-presentations-collections-convert.md | 3d | services/presentations.ts setPresentationCollections, convertSongToPresentation -> services::presentations | small | 062, 057 |
+| 064 | todo | M5 | cards/064-playlists-list-read-create.md | 3e | services/playlists.ts listPlaylists, readPlaylist, createPlaylist -> services::playlists | small | 030 |
+| 065 | todo | M5 | cards/065-playlists-save-delete.md | 3e | services/playlists.ts savePlaylist, deletePlaylist -> services::playlists | small | 064 |
+| 066 | todo | M9 | cards/066-templates-builtin-list.md | 3f | services/templates.ts BUILT_IN_TEMPLATES (JSON fixture), migration, validation, ensure, list, read -> services::templates | small | 029, 162 |
+| 067 | todo | M9 | cards/067-templates-save-dup-delete.md | 3f | services/templates.ts saveTemplate, duplicateTemplate, deleteTemplate -> services::templates | small | 066 |
+| 068 | todo | M10 | cards/068-stage-layouts.md | 3f | services/stage-layouts.ts (4 fns) -> services::stage_layouts | small | 029, 162 |
+| 069 | todo | M8.1 | cards/069-confidence-layouts.md | 3f | services/confidence-layouts.ts -> services::confidence_layouts | small | 029 |
+| 070 | todo | M33 | cards/070-backup-create-list.md | 3g | services/backup.ts createLibraryBackup, listLibraryBackups, prune, createAutoCloseBackup -> services::backup | small | 044, 045, 162 |
+| 071 | todo | M33 | cards/071-backup-restore.md | 3g | services/backup.ts restoreLibraryBackup -> services::backup | small | 070 |
+| 072 | todo | M5 | cards/072-media-list-paths.md | 3h | services/media.ts resolveEffectiveMediaFolder, pathToMediaUrl, isPathInsideDir, listMedia, getRegisteredMediaFilePaths, getMediaItemFilePath -> services::media | small | 151 |
+| 073 | todo | M5 | cards/073-media-import-copy-remove.md | 3h | services/media.ts importMediaFiles, copyMediaIntoFolder, removeMediaItem -> services::media | small | 072, 048 |
+| 074 | todo | M5 | cards/074-media-collections-transcode.md | 3h | services/media.ts createMediaCollection, setMediaItemCollections, setMediaItemLoop, transcodeMediaItem -> services::media | small | 073, 049 |
+| 075 | todo | M4 | cards/075-bible-reference-parse.md | 3i | services/bible.ts normalizeBibleLookupToken, parseReference -> core::bible (pure) | small | 152 |
+| 076 | todo | M4 | cards/076-bible-bundled-list.md | 3i | services/bible.ts ensureBundledBibles, listBibleTranslations, getBibleBooks -> services::bible | small | 050 |
+| 077 | todo | M4 | cards/077-bible-chapter-lookup.md | 3i | services/bible.ts getBibleChapter, lookupBibleReference -> services::bible | small | 075, 076 |
+| 078 | todo | M15 | cards/078-song-search-fts.md | 3j | search types, buildFtsMatchQuery, fold, server/library-query.ts searchSongHits -> core::search (pure) | small | 145 |
 | 079 | plan | M1 | cards/079-ports-traits.md | 4.0 | preload/index.ts + shared/ipc.ts -> core::ports::* (one file per domain) | lead | 078 |
 | 080 | plan | M1 | cards/080-control-state-fields.md | 4.0 | control-store.ts ControlStoreState fields -> ui::state::control::mod | lead | 079 |
 | 081 | plan | M1 | cards/081-toasts-state.md | 4a | toasts-store.ts -> ui::state::toasts | small | 079 |
@@ -163,4 +163,11 @@ cards at once in different crates, any mix of agents.
 | 152 | done | M4 | cards/152-bible-types.md | 1g | types.ts BibleVerse, translation, book, lookup types -> core::bible | small | - |
 | 153 | todo | M19 | cards/153-remote-countdown.md | 1h | remote-model.ts countdown list/remaining/text, reorder -> core::remote_model | small | 034, 030 |
 | 154 | todo | M33 | cards/154-recovery-snapshot.md | 1h | reliability.ts buildRecoverySnapshot -> core::recovery | small | - |
-| 155 | todo | M0 | cards/155-error-code-ffmpeg.md | 1g | types.ts AppErrorCode FFMPEG_FAILED -> core::error (serde name of MediaFailed) | small | 035 |
+| 156 | plan | M19 | cards/156-remote-deck-label.md | 1h | remote-model.ts formatRemoteDeckLabel + RemoteDeckSnapshot kind (React added 2026-12-19 16:43, after card 034) -> core::remote_model | small | 034 |
+| 155 | done | M0 | cards/155-error-code-ffmpeg.md | 1g | types.ts AppErrorCode FFMPEG_FAILED -> core::error (serde name of MediaFailed) | small | 035 |
+| 157 | todo | M11 | cards/157-font-discovery.md | 2d | infra/fonts.ts reg query / font folders, listFontCatalog cache -> infra::fonts | small | 046 |
+| 158 | todo | M15 | cards/158-search-record-fields.md | 3j | services/search.ts IndexedRecord, extractSong/PresentationSearchFields -> core::search (pure) | small | 078 |
+| 159 | todo | M15 | cards/159-search-index-rebuild.md | 3j | services/search.ts schema, record writes, read from disk, rebuildSearchIndex -> services::search | small | 158, 050 |
+| 160 | todo | M15 | cards/160-search-index-sync.md | 3j | services/search.ts syncSearchIndex, upsertSong/PresentationInIndex, removeSearchItem -> services::search | small | 159 |
+| 161 | todo | M15 | cards/161-search-index-query.md | 3j | services/search.ts querySearchIndex, searchRemoteSongs -> services::search | small | 160 |
+| 162 | todo | M3 | cards/162-library-io-types.md | 1g | types.ts song/presentation inputs, list results, template/layout list results, backup types -> core::library_types | small | - |

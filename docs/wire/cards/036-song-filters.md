@@ -56,6 +56,9 @@ and labels as React's `library-filters.ts`.
       pub collection: Option<String>,
       /// Free-text query (trimmed, case-insensitive).
       pub query: String,
+      /// Full-text search hits in rank order (`matchedSlugs`); with a non-blank query they replace the
+      /// substring match and order the result (Recent keeps its own order).
+      pub matched_slugs: Option<Vec<String>>,
     }
 
     /// Collection name with its song count.
@@ -105,7 +108,9 @@ with every key of `extra` overwritten in, then `serde_json::from_value`); `fn so
 `amazing-grace` {tags `["Hymn","Sunday"]`, collections `["Sunday Worship"]`, lastPresentedAt `"2026-12-10T09:00:00.000Z"`};
 `broken` {corrupt true}; `goodness-of-god` {author `"Bethel"`, tags `["sunday"]`, collections `["sunday worship","Youth"]`,
 lastPresentedAt `"2026-12-11T09:00:00.000Z"`}; `living-hope` {tags `["Easter"]`};
-`fn options(smart, collection: Option<&str>, query: &str) -> SongFilterOptions`; `fn slugs(list: &[SongSummary]) -> Vec<&str>`.
+`fn options(smart, collection: Option<&str>, query: &str) -> SongFilterOptions` (`matched_slugs: None`);
+`fn fts(smart, collection: Option<&str>, query: &str, matched: &[&str]) -> SongFilterOptions` (same, `matched_slugs: Some(..)`);
+`fn slugs(list: &[SongSummary]) -> Vec<&str>`.
 Constants: `NOW_UTC: i64 = 1_797_071_400_000` (2026-12-12 10:30 UTC), `NOW_PLUS_7: i64 = 1_797_046_200_000` (2026-12-12 10:30 at UTC+7).
 
 - `songs_collect_tags_and_collections`: tags `["Easter","Hymn","Sunday"]`; collections as (name, count) `[("Sunday Worship",2),("Youth",1)]`
@@ -115,6 +120,12 @@ Constants: `NOW_UTC: i64 = 1_797_071_400_000` (2026-12-12 10:30 UTC), `NOW_PLUS_
   collection `"Sunday Worship"` + query `"bethel"` -> `["goodness-of-god"]`; query `"easter"` -> `["living-hope"]`;
   collection `Some("")` -> `[]` (empty); query `"  GOD  "` -> `["goodness-of-god"]`; query `"bethel  hymn"` -> `[]`;
   query `"goodness-of-god bethel"` -> `["goodness-of-god"]`
+- `songs_matched_slugs_replace_query_and_order_result` (slugs): All, query `"zzz"`, matched `["living-hope","amazing-grace"]`
+  -> `["living-hope","amazing-grace"]`; All, query `""`, matched `["living-hope"]` -> all 4 in input order; All, `"x"`, `[]` -> `[]`;
+  All, `"x"`, `["broken","living-hope","broken"]` -> `["living-hope","broken"]`; Tag(`"sunday"`), `"x"`,
+  `["goodness-of-god","living-hope","amazing-grace"]` -> `["goodness-of-god","amazing-grace"]`; Recent, `"x"`,
+  `["amazing-grace","goodness-of-god"]` -> `["goodness-of-god","amazing-grace"]`; All, collection `"Youth"`, `"x"`,
+  `["amazing-grace","goodness-of-god"]` -> `["goodness-of-god"]`; `options(All, None, "easter")` -> `["living-hope"]`
 - `songs_recent_is_capped_and_input_is_unchanged`: `RECENT_SONG_LIMIT + 5` songs `s-0`..`s-24`, `s-i` with lastPresentedAt
   `"2026-01-{i+1:02}T00:00:00.000Z"`; Recent returns `RECENT_SONG_LIMIT` songs, the first is `s-24`; the input slugs are unchanged
 - `songs_last_used_in_utc` (`format_last_used(Some(ms), NOW_UTC, 0)`): 1_797_033_600_000 `Today`; 1_797_116_400_000 `Today`;
@@ -145,6 +156,10 @@ Dry run: shapes + tests compile (cargo test --no-run), 2026-12-18 (stand-in `con
 - `Boolean(item.lastPresentedAt)` -> `Some` and not empty; `corrupt === true` -> `corrupt == Some(true)` (`SongSummary.corrupt` is `Option<bool>`).
 - Recent sort is descending on the `last_presented_at` strings (`b.cmp(a)`, stable `sort_by`), then `truncate(RECENT_SONG_LIMIT)`.
 - Local calendar day = `(epoch_ms + offset_minutes * 60_000).div_euclid(DAY_MS)`; `day_diff = now_day - when_day`; negative (future) and 7 or more fall to the date label.
+- `matched_slugs` (React lines 82-85, 93-99, 117-121): rank map only when `query` (trimmed) is non-empty and
+  `matched_slugs` is `Some`; a repeated slug keeps its LAST index (JS `new Map`). With the map: keep a song only if its slug
+  is in the map (skip `matchesQuery`); smart filter and collection still apply. After filtering: Recent sorts as usual and
+  ignores ranks; otherwise stable `sort_by_key(rank)`. matchedSlugs vectors: real `filterSongs` (esbuild bundle) on node 26, 2026-12-19.
 - `Math.round` on the day difference is not needed: both days are whole integers.
 - ISO parsing (`new Date(string)`, invalid -> dash) is NOT ported here: the caller passes epoch ms or `None`.
 

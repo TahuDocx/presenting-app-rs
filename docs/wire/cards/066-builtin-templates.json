@@ -1,0 +1,197 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+      "type": "fade",
+      "durationMs": 300
+    },
+    "elements": [
+      {
+        "id": "el-content",
+        "type": "content",
+        "x": 0.08,
+        "y": 0.14,
+        "w": 0.84,
+        "h": 0.72,
+        "z": 1,
+        "style": {
+          "fontFamily": "Inter, sans-serif",
+          "fontSize": 64,
+          "fontWeight": 600,
+          "color": "#FFFFFF",
+          "align": "center",
+          "lineHeight": 1.25,
+          "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+          "autoShrink": true,
+          "minSize": 16
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "default-scripture",
+    "name": "Scripture Centered",
+    "category": "scripture",
+    "transition": {
+      "type": "fade",
+      "durationMs": 300
+    },
+    "showVerseNumbers": true,
+    "elements": [
+      {
+        "id": "el-content",
+        "type": "content",
+        "x": 0.08,
+        "y": 0.12,
+        "w": 0.84,
+        "h": 0.76,
+        "z": 1,
+        "style": {
+          "fontFamily": "Lora, serif",
+          "fontSize": 52,
+          "fontWeight": 500,
+          "color": "#FFFFFF",
+          "align": "center",
+          "lineHeight": 1.35,
+          "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+          "autoShrink": true,
+          "minSize": 18
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "lower-third",
+    "name": "Lower-Third Bar",
+    "category": "mediaText",
+    "transition": {
+      "type": "fade",
+      "durationMs": 250
+    },
+    "elements": [
+      {
+        "id": "el-backdrop",
+        "type": "shape",
+        "x": 0.05,
+        "y": 0.72,
+        "w": 0.9,
+        "h": 0.22,
+        "z": 0,
+        "fill": "rgba(13, 11, 8, 0.78)",
+        "stroke": "rgba(255, 255, 255, 0.14)",
+        "radius": 14,
+        "style": {}
+      },
+      {
+        "id": "el-content",
+        "type": "content",
+        "x": 0.08,
+        "y": 0.74,
+        "w": 0.84,
+        "h": 0.18,
+        "z": 1,
+        "style": {
+          "fontFamily": "Inter, sans-serif",
+          "fontSize": 44,
+          "fontWeight": 600,
+          "color": "#FFFFFF",
+          "align": "left",
+          "lineHeight": 1.2,
+          "shadow": "0 2px 10px rgba(0, 0, 0, 0.65)",
+          "autoShrink": true,
+          "minSize": 18
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "title-card",
+    "name": "Title + Subtitle",
+    "category": "presentation",
+    "transition": {
+      "type": "fade",
+      "durationMs": 300
+    },
+    "elements": [
+      {
+        "id": "el-header",
+        "type": "text",
+        "x": 0.1,
+        "y": 0.18,
+        "w": 0.8,
+        "h": 0.16,
+        "z": 1,
+        "text": "SERMON NOTES",
+        "style": {
+          "fontFamily": "Montserrat, sans-serif",
+          "fontSize": 40,
+          "fontWeight": 700,
+          "color": "#F2BB2D",
+          "align": "center",
+          "lineHeight": 1.15,
+          "uppercase": true,
+          "autoShrink": true,
+          "minSize": 16
+        }
+      },
+      {
+        "id": "el-content",
+        "type": "content",
+        "x": 0.1,
+        "y": 0.36,
+        "w": 0.8,
+        "h": 0.48,
+        "z": 2,
+        "style": {
+          "fontFamily": "Montserrat, sans-serif",
+          "fontSize": 56,
+          "fontWeight": 600,
+          "color": "#FFFFFF",
+          "align": "center",
+          "lineHeight": 1.28,
+          "shadow": "0 4px 20px rgba(0, 0, 0, 0.7)",
+          "autoShrink": true,
+          "minSize": 16
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "top-half",
+    "name": "Top Half Centered",
+    "category": "song",
+    "transition": {
+      "type": "fade",
+      "durationMs": 300
+    },
+    "elements": [
+      {
+        "id": "el-content",
+        "type": "content",
+        "x": 0.08,
+        "y": 0.04,
+        "w": 0.84,
+        "h": 0.42,
+        "z": 1,
+        "style": {
+          "fontFamily": "Inter, sans-serif",
+          "fontSize": 64,
+          "fontWeight": 600,
+          "color": "#FFFFFF",
+          "align": "center",
+          "lineHeight": 1.25,
+          "stroke": "2px #000000",
+          "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+          "autoShrink": true,
+          "minSize": 16
+        }
+      }
+    ]
+  }
+]

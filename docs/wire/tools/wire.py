@@ -217,6 +217,25 @@ def run(cmd):
   return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
+def format_rs_files(paths):
+  """rustfmt each file through stdin, so `mod x;` children (files outside the card) are not touched.
+
+  Plain `rustfmt lib.rs` also rewrites every module the file declares. Config (rustfmt.toml) is
+  found from RS_ROOT, the cwd. Returns (ok, message); a file with a syntax error is left as is.
+  """
+  for path in paths:
+    if not os.path.exists(path):
+      continue
+    text = read(path)
+    p = subprocess.run(["rustfmt", "--edition", "2024", "--emit", "stdout"], cwd=RS_ROOT, input=text,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode != 0:
+      return False, "%s:\n%s" % (os.path.basename(path), p.stderr or p.stdout)
+    if p.stdout != text:
+      write(path, p.stdout)
+  return True, ""
+
+
 def read(path):
   with open(path, encoding="utf-8") as f:
     return f.read()
@@ -375,8 +394,8 @@ def stage_check(card_id):
   _, card = load_card(card_id)
   rs_files = [f for f in card["files"] if f.endswith(".rs")]
   if rs_files:
-    code, out = run(["rustfmt", "--edition", "2024"] + rs_files)
-    if code != 0:
+    ok, out = format_rs_files(rs_files)
+    if not ok:
       return finish("check", False, "rustfmt failed (syntax error?)", trim(out))
   undocumented = ["%s:%d: %s" % (os.path.basename(f), n, ln)
                   for f in rs_files if os.path.exists(f) for n, ln in missing_docs(read(f))]

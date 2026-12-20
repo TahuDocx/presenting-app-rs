@@ -150,6 +150,28 @@ Left out (separate plans, `lead`):
   Skeletons: `crates/services` (`presenting-services`), `core::ports` (empty `mod.rs`),
   `ui::state` (empty `mod.rs`); workspace member. Tier: lead. Check: `cargo test --workspace` green.
 - [ ] 1-6. Queue rows 008-143 in wave order (row column = port-map id below).
+- [x] W2-3. Write cards 041-078 (waves 2-3, infra + services). Tier: lead. Done 2026-12-20:
+  38 rows + 6 new (157 font discovery, 158-161 `services/search.ts` which had no rows but
+  storage/presentations call it, 162 shared IO types) all `todo`; every card parses with
+  `wire.parse_card`, <= 3 files, unique filters; 23 React test files 91 passed. Moved to core
+  (pure): 042 `library_change`, 046 `fonts`, 075 Bible parser, 078 search. Deps added: `notify` 9,
+  `zip` 9 (deflate only), `rand` 0.10, `rusqlite` in services; dry runs: zip read/write both ways
+  with React (node), templates fixture typed round trip, `notify`/`rand` APIs. Found: Rust `f64`
+  fields write `64.0` where React writes `64` (same value; cards compare typed, never JSON text).
+  Open: bundled Bibles for the Rust app (cards 076-077 read React's `resources/bibles`).
+  - Files: `S\docs\wire\cards\0NN-*.md` (+ `.tests.rs.txt` when tests are given verbatim),
+    `S\docs\wire\QUEUE.md` (row `plan` -> `todo` per written card), `S\Cargo.toml` + the crate's
+    Cargo.toml only for an approved crate a card needs.
+  - Do, per row in id order: read the React source range + its `tests\main\...` file, run that
+    vitest file green (summary line into the card), write signatures + test list (values copied
+    from the React test, or computed by node), `Size: large` unless it fits base.
+  - Decision: services tests use `tempfile` dirs like React's `mkdtemp`; a React test that mocks
+    a module (`vi.mock`) becomes a trait/closure parameter in Rust. Switch if a mock hides real
+    I/O the Rust side must do (then split the card).
+  - Check: every row 041-078 is `todo` with a card file; each card under its size limits;
+    `python -m unittest test_wire` still OK (parse_card reads every new card).
+  - Stop: a React test file red; a needed crate not on the approved list; a row that needs more
+    than 3 files (split it, add rows with new ids >= 157).
 
 ## Port map (waves; per-card split in QUEUE.md)
 

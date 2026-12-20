@@ -148,6 +148,30 @@ class RestoreTests(unittest.TestCase):
       self.assertGreater(os.path.getmtime(dst), time.time() - 60)
 
 
+class FormatTests(unittest.TestCase):
+  def test_format_rs_files_formats_only_listed_files_not_child_modules(self):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+      lib = os.path.join(d, "lib.rs")
+      child = os.path.join(d, "child.rs")
+      wire.write(lib, "pub mod child;\npub fn a( ) {}\n")
+      wire.write(child, "pub fn b( ) {}\n")
+      ok, msg = wire.format_rs_files([lib])
+      self.assertTrue(ok, msg)
+      self.assertEqual(wire.read(lib), "pub mod child;\npub fn a() {}\n")
+      self.assertEqual(wire.read(child), "pub fn b( ) {}\n")
+
+  def test_format_rs_files_reports_syntax_error_and_keeps_file(self):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+      bad = os.path.join(d, "bad.rs")
+      wire.write(bad, "pub fn a( {\n")
+      ok, msg = wire.format_rs_files([bad])
+      self.assertFalse(ok)
+      self.assertIn("bad.rs", msg)
+      self.assertEqual(wire.read(bad), "pub fn a( {\n")
+
+
 class DocTests(unittest.TestCase):
   def test_missing_docs_flags_pub_items_without_doc_comment(self):
     src = (
