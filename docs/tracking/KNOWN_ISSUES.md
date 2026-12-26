@@ -51,7 +51,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
-| Song Properties | right-click a song, Inspector > Metadata | M3.1-1, M6.1-1 (adding tags) |
 | Keyboard Shortcuts | Edit > Keyboard Shortcuts… | M6-3 |
 | Service note | `+ Note` (does nothing), Edit Note… (always grey) | M5-2, M5-3 |
 | New Service Plan, Rename Service Plan | `+` and pencil buttons of the Service Plan | |

@@ -1,4 +1,4 @@
-// ui/panels/song_dialogs.slint -- New Song dialog (React NewSongModal.tsx).
+// ui/panels/song_dialogs.slint -- New Song and Song Properties dialogs (React NewSongModal.tsx, SongPropertiesModal.tsx).
 // Layer: ui  Rank: 3 (feature panel; `ui::bind::song_dialogs` connects it to the state)
 // Invariant: the fields live here while the dialog is open; Rust fills them when it opens.
 
@@ -30,6 +30,27 @@ export global NewSong {
 
   callback edited(); // title, lyrics or lines per slide
   callback tag-edited(); // a comma adds the tag
+  callback add-tag();
+  callback remove-tag(int);
+  callback confirmed();
+  callback cancelled();
+}
+
+export global SongProperties {
+  in property <bool> open: false;
+  in property <string> slug: "";
+  in-out property <string> title: "";
+  in-out property <int> max-lines: 2;
+  in-out property <string> author: "";
+  in-out property <string> key: "";
+  in-out property <string> ccli: "";
+  in-out property <string> copyright: "";
+  in-out property <string> tag-draft: "";
+  in property <[string]> tags: [];
+  in property <bool> can-save: false;
+
+  callback edited(); // title
+  callback tag-edited();
   callback add-tag();
   callback remove-tag(int);
   callback confirmed();
@@ -98,6 +119,70 @@ export component TagPill inherits Rectangle {
   }
 }
 
+// The lines-per-slide stepper with its label above it.
+component MaxLines inherits VerticalLayout {
+  in-out property <int> value;
+  callback changed();
+
+  spacing: 4px;
+  Text {
+    text: "Max lines per slide";
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-12;
+    color: Tokens.text-secondary;
+  }
+  UiNumberInput {
+    field-height: 32px;
+    min: 1;
+    max: 12;
+    value <=> root.value;
+    changed => { root.changed(); }
+  }
+}
+
+// Field for a new tag with its button, and the tags below.
+component TagEditor inherits VerticalLayout {
+  in-out property <string> draft;
+  in property <[string]> tags;
+  callback edited();
+  callback added();
+  callback removed(int);
+  callback input-context-menu(length, length);
+
+  spacing: 8px;
+
+  HorizontalLayout {
+    spacing: 8px;
+    Field {
+      label: "Add tag";
+      placeholder: "Type a tag and press Enter";
+      text <=> root.draft;
+      edited => { root.edited(); }
+      accepted => { root.added(); }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+    VerticalLayout {
+      alignment: end;
+      UiIconButton {
+        size: "sm";
+        label: "Add Tag";
+        icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+        icon-size: 14px;
+        disabled: root.draft == "";
+        clicked => { root.added(); }
+      }
+    }
+  }
+
+  if root.tags.length > 0: FlexboxLayout {
+    spacing: 6px;
+    for tag[idx] in root.tags: TagPill {
+      text: tag;
+      removed => { root.removed(idx); }
+    }
+  }
+}
+
 component NewSongForm inherits Rectangle {
   callback input-context-menu(length, length);
 
@@ -122,21 +207,9 @@ component NewSongForm inherits Rectangle {
         edited => { NewSong.edited(); }
         context-menu-requested(x, y) => { root.input-context-menu(x, y); }
       }
-      VerticalLayout {
-        spacing: 4px;
-        Text {
-          text: "Max lines per slide";
-          font-family: Tokens.font-ui;
-          font-size: Tokens.font-size-12;
-          color: Tokens.text-secondary;
-        }
-        UiNumberInput {
-          field-height: 32px;
-          min: 1;
-          max: 12;
-          value <=> NewSong.max-lines;
-          changed => { NewSong.edited(); }
-        }
+      MaxLines {
+        value <=> NewSong.max-lines;
+        changed => { NewSong.edited(); }
       }
     }
 
@@ -205,34 +278,126 @@ component NewSongForm inherits Rectangle {
       }
     }
 
-    HorizontalLayout {
-      spacing: 8px;
-      Field {
-        label: "Add tag";
-        placeholder: "Type a tag and press Enter";
-        text <=> NewSong.tag-draft;
-        edited => { NewSong.tag-edited(); }
-        accepted => { NewSong.add-tag(); }
-        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
-      }
-      VerticalLayout {
-        alignment: end;
-        UiIconButton {
-          size: "sm";
-          label: "Add Tag";
-          icon: @image-url("../../../../resources/icons/tabler/plus.svg");
-          icon-size: 14px;
-          disabled: NewSong.tag-draft == "";
-          clicked => { NewSong.add-tag(); }
+    TagEditor {
+      draft <=> NewSong.tag-draft;
+      tags: NewSong.tags;
+      edited => { NewSong.tag-edited(); }
+      added => { NewSong.add-tag(); }
+      removed(idx) => { NewSong.remove-tag(idx); }
+      input-context-menu(x, y) => { root.input-context-menu(x, y); }
+    }
+  }
+}
+
+component SongPropertiesForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => { title-field.focus(); }
+
+  UiModal {
+    open: true;
+    dialog-width: 520px;
+    title: "Song Properties";
+    description: "Edit song metadata and tags. The folder slug stays unchanged when renaming the title.";
+    confirm-label: "Save Properties";
+    confirm-disabled: !SongProperties.can-save;
+    confirmed => { SongProperties.confirmed(); }
+    cancelled => { SongProperties.cancelled(); }
+
+    VerticalLayout {
+      spacing: 10px;
+
+      // React .studio-props-slug
+      Rectangle {
+        height: 34px;
+        border-radius: Tokens.radius-sm;
+        border-width: 1px;
+        border-color: Tokens.border-subtle;
+        background: Tokens.bg-surface;
+
+        HorizontalLayout {
+          padding-left: 9px;
+          padding-right: 9px;
+          spacing: 8px;
+          Text {
+            text: "Folder Slug";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          UiBadge {
+            y: (parent.height - self.height) / 2;
+            text: SongProperties.slug;
+            mono: true;
+          }
+          Text {
+            horizontal-stretch: 1;
+            text: "Immutable across renames";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+          }
         }
       }
-    }
 
-    if NewSong.tags.length > 0: FlexboxLayout {
-      spacing: 6px;
-      for tag[idx] in NewSong.tags: TagPill {
-        text: tag;
-        removed => { NewSong.remove-tag(idx); }
+      HorizontalLayout {
+        spacing: 12px;
+        title-field := Field {
+          label: "Title";
+          placeholder: "Song title";
+          text <=> SongProperties.title;
+          edited => { SongProperties.edited(); }
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+        MaxLines {
+          value <=> SongProperties.max-lines;
+        }
+      }
+
+      Field {
+        label: "Author";
+        placeholder: "Writer or artist";
+        text <=> SongProperties.author;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      HorizontalLayout {
+        spacing: 10px;
+        Field {
+          min-width: 0px; // both the same width
+          preferred-width: 0px;
+          label: "Key";
+          placeholder: "e.g. G";
+          text <=> SongProperties.key;
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+        Field {
+          min-width: 0px;
+          preferred-width: 0px;
+          label: "CCLI";
+          placeholder: "e.g. 22025";
+          text <=> SongProperties.ccli;
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+      }
+
+      Field {
+        label: "Copyright";
+        placeholder: "Public Domain or publisher notice";
+        text <=> SongProperties.copyright;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      TagEditor {
+        draft <=> SongProperties.tag-draft;
+        tags: SongProperties.tags;
+        edited => { SongProperties.tag-edited(); }
+        added => { SongProperties.add-tag(); }
+        removed(idx) => { SongProperties.remove-tag(idx); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
       }
     }
   }
@@ -242,6 +407,12 @@ export component SongDialogs inherits Rectangle {
   callback input-context-menu(length, length);
 
   if NewSong.open: NewSongForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+
+  if SongProperties.open: SongPropertiesForm {
     width: root.width;
     height: root.height;
     input-context-menu(x, y) => { root.input-context-menu(x, y); }

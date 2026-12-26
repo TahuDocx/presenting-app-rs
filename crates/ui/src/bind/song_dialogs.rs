@@ -1,7 +1,7 @@
-//! ui::bind::song_dialogs -- New Song dialog and dropped lyrics files (React `NewSongModal.tsx`,
-//! `SongsTab.tsx` `handleDrop`).
+//! ui::bind::song_dialogs -- New Song and Song Properties dialogs, and dropped lyrics files (React
+//! `NewSongModal.tsx`, `SongPropertiesModal.tsx`, `SongsTab.tsx` `handleDrop`).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
-//! Invariant: the dialog is open exactly while the state says so; a failed save keeps its text.
+//! Invariant: a dialog is open exactly while the state says so; a failed save keeps its text.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use presenting_core::error::{AppError, AppErrorCode};
 use presenting_core::js_text::js_trim;
-use presenting_core::library_types::CreateSongInput;
+use presenting_core::library_types::{CreateSongInput, UpdateSongPropertiesInput};
 use presenting_core::lyrics::{ParseLyricsOptions, ParsedLyrics, parse_lyrics_text};
 use presenting_core::tags::append_unique_tags;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -17,13 +17,130 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use super::Studio;
 use crate::state::control::{ControlState, NewSongDraft};
 use crate::state::toasts::ToastTone;
-use crate::{ControlWindow, NewSong};
+use crate::{ControlWindow, NewSong, SongProperties};
 
 /// Place of the Songs tab in the bottom bin.
 const SONGS_TAB: i32 = 0;
 
-/// Connect the dialog's callbacks.
+/// The tag field and tag list of a dialog.
+trait TagFields {
+  fn draft(&self) -> SharedString;
+  fn set_draft(&self, text: SharedString);
+  fn tag_rows(&self) -> ModelRc<SharedString>;
+  fn set_tag_rows(&self, rows: ModelRc<SharedString>);
+
+  fn tags(&self) -> Vec<String> {
+    self.tag_rows().iter().map(String::from).collect()
+  }
+
+  fn show_tags(&self, tags: Vec<String>) {
+    let rows: Vec<_> = tags.into_iter().map(SharedString::from).collect();
+    self.set_tag_rows(ModelRc::new(VecModel::from(rows)));
+  }
+
+  /// The tags, with the one that is still being typed.
+  fn all_tags(&self) -> Vec<String> {
+    append_unique_tags(&self.tags(), &self.draft())
+  }
+
+  fn add_tag(&self) {
+    if filled(&self.draft()).is_some() {
+      self.show_tags(self.all_tags());
+      self.set_draft(SharedString::new());
+    }
+  }
+
+  /// A comma ends a tag.
+  fn tag_edited(&self) {
+    if self.draft().ends_with(',') {
+      self.add_tag();
+    }
+  }
+
+  fn remove_tag(&self, index: i32) {
+    let mut tags = self.tags();
+    if let Some(index) = usize::try_from(index).ok().filter(|at| *at < tags.len()) {
+      tags.remove(index);
+      self.show_tags(tags);
+    }
+  }
+}
+
+macro_rules! tag_fields {
+  ($($dialog:ident),*) => {$(
+    impl TagFields for $dialog<'_> {
+      fn draft(&self) -> SharedString {
+        self.get_tag_draft()
+      }
+      fn set_draft(&self, text: SharedString) {
+        self.set_tag_draft(text);
+      }
+      fn tag_rows(&self) -> ModelRc<SharedString> {
+        self.get_tags()
+      }
+      fn set_tag_rows(&self, rows: ModelRc<SharedString>) {
+        self.set_tags(rows);
+      }
+    }
+  )*};
+}
+tag_fields!(NewSong, SongProperties);
+
+/// Connect the callbacks of both dialogs.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
+  wire_new_song(window, studio);
+  wire_properties(window, studio);
+}
+
+fn wire_properties(window: &ControlWindow, studio: &Rc<Studio>) {
+  let dialog = window.global::<SongProperties>();
+  let on_dialog = |action: fn(&SongProperties<'_>)| {
+    let weak = window.as_weak();
+    move || {
+      if let Some(window) = weak.upgrade() {
+        action(&window.global::<SongProperties>());
+      }
+    }
+  };
+  dialog.on_edited(on_dialog(|dialog| {
+    dialog.set_can_save(filled(&dialog.get_title()).is_some());
+  }));
+  dialog.on_add_tag(on_dialog(|dialog| dialog.add_tag()));
+  dialog.on_tag_edited(on_dialog(|dialog| dialog.tag_edited()));
+  let weak = window.as_weak();
+  dialog.on_remove_tag(move |index| {
+    if let Some(window) = weak.upgrade() {
+      window.global::<SongProperties>().remove_tag(index);
+    }
+  });
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  dialog.on_confirmed(move || {
+    let Some(window) = weak.upgrade() else {
+      return;
+    };
+    let dialog = window.global::<SongProperties>();
+    if let Some(title) = filled(&dialog.get_title()) {
+      let input = UpdateSongPropertiesInput {
+        slug: dialog.get_slug().into(),
+        title,
+        author: filled(&dialog.get_author()),
+        ccli: filled(&dialog.get_ccli()),
+        key: filled(&dialog.get_key()),
+        copyright: filled(&dialog.get_copyright()),
+        tags: dialog.all_tags(),
+        max_lines_per_slide: u32::try_from(dialog.get_max_lines()).ok(),
+      };
+      st.dispatch(move |state, be| {
+        state.update_song_properties(be, &input);
+      });
+    }
+  });
+  let st = Rc::clone(studio);
+  dialog.on_cancelled(move || st.dispatch(|state, _| state.close_song_properties_modal()));
+}
+
+fn wire_new_song(window: &ControlWindow, studio: &Rc<Studio>) {
   let dialog = window.global::<NewSong>();
   let on_dialog = |action: fn(&NewSong<'_>)| {
     let weak = window.as_weak();
@@ -34,21 +151,12 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
     }
   };
   dialog.on_edited(on_dialog(preview));
-  dialog.on_add_tag(on_dialog(add_tag));
-  dialog.on_tag_edited(on_dialog(|dialog| {
-    if dialog.get_tag_draft().ends_with(',') {
-      add_tag(dialog);
-    }
-  }));
+  dialog.on_add_tag(on_dialog(|dialog| dialog.add_tag()));
+  dialog.on_tag_edited(on_dialog(|dialog| dialog.tag_edited()));
   let weak = window.as_weak();
   dialog.on_remove_tag(move |index| {
-    if let (Some(window), Ok(index)) = (weak.upgrade(), usize::try_from(index)) {
-      let dialog = window.global::<NewSong>();
-      let mut tags = tags(&dialog);
-      if index < tags.len() {
-        tags.remove(index);
-      }
-      set_tags(&dialog, tags);
+    if let Some(window) = weak.upgrade() {
+      window.global::<NewSong>().remove_tag(index);
     }
   });
   let st = Rc::clone(studio);
@@ -69,8 +177,36 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   dialog.on_cancelled(move || st.dispatch(|state, _| state.close_new_song_modal()));
 }
 
-/// Open the dialog with empty fields or the dropped lyrics, or close it.
+/// Open or close the dialogs as the state says.
 pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
+  refresh_new_song(window, state);
+  refresh_properties(window, state);
+}
+
+/// Fill the fields from the song when the dialog opens.
+fn refresh_properties(window: &ControlWindow, state: &ControlState) {
+  let dialog = window.global::<SongProperties>();
+  let target = state.song_properties_target.as_ref();
+  if let Some(song) = target.filter(|_| !dialog.get_open()) {
+    let text = |text: &Option<String>| SharedString::from(text.as_deref().unwrap_or_default());
+    dialog.set_slug(song.slug.as_str().into());
+    dialog.set_title(song.title.as_str().into());
+    let lines = song.max_lines_per_slide;
+    let lines = lines.unwrap_or(state.settings.library.max_lines_per_slide);
+    dialog.set_max_lines(i32::try_from(lines).unwrap_or(2));
+    dialog.set_author(text(&song.author));
+    dialog.set_key(text(&song.key));
+    dialog.set_ccli(text(&song.ccli));
+    dialog.set_copyright(text(&song.copyright));
+    dialog.set_tag_draft(SharedString::new());
+    dialog.show_tags(song.tags.clone());
+    dialog.set_can_save(filled(&song.title).is_some());
+  }
+  dialog.set_open(target.is_some());
+}
+
+/// Open the dialog with empty fields or the dropped lyrics, or close it.
+fn refresh_new_song(window: &ControlWindow, state: &ControlState) {
   let dialog = window.global::<NewSong>();
   if state.new_song_modal_open && !dialog.get_open() {
     let draft = state.new_song_draft.as_ref();
@@ -83,7 +219,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     dialog.set_ccli(SharedString::new());
     dialog.set_copyright(SharedString::new());
     dialog.set_tag_draft(SharedString::new());
-    set_tags(&dialog, Vec::new());
+    dialog.show_tags(Vec::new());
     preview(&dialog);
   }
   dialog.set_open(state.new_song_modal_open);
@@ -133,23 +269,6 @@ fn preview(dialog: &NewSong<'_>) {
   dialog.set_copyright_hint(hint(|song| song.copyright.as_ref(), example));
 }
 
-fn tags(dialog: &NewSong<'_>) -> Vec<String> {
-  dialog.get_tags().iter().map(String::from).collect()
-}
-
-fn set_tags(dialog: &NewSong<'_>, tags: Vec<String>) {
-  let rows: Vec<_> = tags.into_iter().map(SharedString::from).collect();
-  dialog.set_tags(ModelRc::new(VecModel::from(rows)));
-}
-
-fn add_tag(dialog: &NewSong<'_>) {
-  let draft = dialog.get_tag_draft();
-  if filled(&draft).is_some() {
-    set_tags(dialog, append_unique_tags(&tags(dialog), &draft));
-    dialog.set_tag_draft(SharedString::new());
-  }
-}
-
 /// What the dialog asks for; a tag that is still being typed counts too.
 fn input(dialog: &NewSong<'_>) -> CreateSongInput {
   let lyrics = dialog.get_lyrics();
@@ -161,7 +280,7 @@ fn input(dialog: &NewSong<'_>) -> CreateSongInput {
     ccli: filled(&dialog.get_ccli()),
     key: filled(&dialog.get_key()),
     copyright: filled(&dialog.get_copyright()),
-    tags: Some(append_unique_tags(&tags(dialog), &dialog.get_tag_draft())),
+    tags: Some(dialog.all_tags()),
   }
 }
 

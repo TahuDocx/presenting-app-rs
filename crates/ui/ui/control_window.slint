@@ -48,8 +48,8 @@ export { SlidesBridge } from "./panels/slides_panel.slint";
 export { ServiceBridge } from "./panels/service_panel.slint";
 import { SongsBridge } from "./panels/bin_songs.slint";
 import { NameDialog, NameDialogView } from "./panels/name_dialog.slint";
-import { NewSong, SongDialogs } from "./panels/song_dialogs.slint";
-export { NewSong }
+import { NewSong, SongDialogs, SongProperties } from "./panels/song_dialogs.slint";
+export { NewSong, SongProperties }
 export { NameDialog }
 import { ErrorLogView, LockBanner, NoticesBridge, RecoveryBanner } from "./panels/notices.slint";
 export { ErrorLogRow, NoticesBridge } from "./panels/notices.slint";
@@ -249,7 +249,7 @@ export component ControlWindow inherits Window {
   }
 
   // A closed dialog gives the keyboard back to the shortcuts.
-  out property <bool> dialog-open: root.danger-open || NewSong.open || NameDialog.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NameDialog.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
   changed dialog-open => {
     if (!root.dialog-open) {

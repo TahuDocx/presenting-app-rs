@@ -1456,3 +1456,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the dialog text promises the drop, but the code refused every drop while a dialog was open.
 - **Positives / What Went Well**: the dialog parts are ready for the dialogs of steps 7, 16, 17 and 19.
 - **Next Steps**: user checks M3-1, then commit; step 7 (Song Properties) follows.
+
+## 2026-12-26 (Song Properties dialog)
+- **Category**: Feature
+- **Feature / Function**: `song_dialogs.slint` (`SongProperties`, `TagEditor`), `ui::bind::song_dialogs`
+- **Problem / Request**: User: step 7 of the fix plan (Song Properties of I17).
+- **Goal**: Title, author, key, CCLI, copyright, tags and lines per slide of a song can be edited, as in React.
+- **Details**:
+  - Opens from the right-click menu of a song and from Inspector > Metadata; both dialogs share the tag field and the stepper.
+  - A new title does not change the folder. A tag that differs only in case is not added twice.
+  - Without a title it cannot be saved; a failed save keeps the dialog with its text.
+  - Checked in the real window: title, author and tags saved; list, tag buttons and `song.json` changed, the folder did not.
+    1177 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: uncommitted.
+- **Why the Gap**: waits for the user's check.
+- **Positives / What Went Well**: the parts of step 6 made this a small step.
+- **Next Steps**: user checks M3.1-1, then commit; step 8 (Bible) follows.

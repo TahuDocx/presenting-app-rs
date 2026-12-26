@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use i_slint_backend_testing::ElementHandle;
 use presenting_ui::bind::Studio;
-use presenting_ui::{ControlWindow, NewSong};
+use presenting_ui::{ControlWindow, NewSong, SongProperties};
 use serde_json::{Value, json};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, LogicalSize, Model, SharedString};
@@ -204,6 +204,97 @@ fn tags_can_be_removed_and_long_lyrics_stay_in_the_window() {
     let bottom = create.absolute_position().y + create.size().height;
     assert!(bottom <= height, "{bottom} in a window of {height}");
   }
+}
+
+fn grace() -> Value {
+  json!({
+    "schemaVersion": 1, "slug": "amazing-grace", "title": "Amazing Grace", "author": "John Newton",
+    "key": "G", "ccli": "22025", "copyright": "Public Domain", "tags": ["Hymn", "Grace"],
+    "collections": [], "maxLinesPerSlide": 4, "lyricsRaw": "", "sections": []
+  })
+}
+
+/// The Song Properties dialog of `grace`.
+fn open_properties() -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
+  let (backend, window, studio) = open();
+  backend.ok("readSong", grace());
+  studio.dispatch(|state, be| state.open_song_properties_modal(be, "amazing-grace"));
+  settle();
+  assert!(window.global::<SongProperties>().get_open());
+  (backend, window, studio)
+}
+
+#[test]
+fn properties_show_and_save_every_field() {
+  let (backend, window, studio) = open_properties();
+  let dialog = window.global::<SongProperties>();
+  assert_eq!(dialog.get_slug(), "amazing-grace");
+  assert_eq!(dialog.get_title(), "Amazing Grace");
+  assert_eq!(dialog.get_max_lines(), 4);
+  let fields = [
+    dialog.get_author(),
+    dialog.get_key(),
+    dialog.get_ccli(),
+    dialog.get_copyright(),
+  ];
+  assert_eq!(fields, ["John Newton", "G", "22025", "Public Domain"]);
+  let tags: Vec<_> = dialog.get_tags().iter().collect();
+  assert_eq!(tags, ["Hymn", "Grace"]);
+
+  write(&window, " 2"); // the title has the focus, with the cursor at its start or end
+  dialog.set_title(" Grace 2 ".into());
+  dialog.set_max_lines(3);
+  dialog.set_author("  ".into());
+  dialog.set_key("A".into());
+  dialog.set_tag_draft("hymn, slow".into()); // differs only in case: not added twice
+  backend.ok("updateSongProperties", grace());
+  dialog.invoke_confirmed();
+  let calls = backend.calls_to("updateSongProperties");
+  let expected = json!({
+    "slug": "amazing-grace", "title": "Grace 2", "key": "A", "ccli": "22025",
+    "copyright": "Public Domain", "tags": ["Hymn", "Grace", "slow"], "maxLinesPerSlide": 3
+  });
+  assert_eq!(calls[0][0], expected);
+  assert!(!dialog.get_open());
+  assert!(studio.state().song_properties_target.is_none());
+}
+
+#[test]
+fn properties_need_a_title_and_stay_open_after_a_failed_save() {
+  let (backend, window, studio) = open_properties();
+  let dialog = window.global::<SongProperties>();
+  dialog.set_title("  ".into());
+  dialog.invoke_edited();
+  assert!(!dialog.get_can_save());
+  dialog.invoke_confirmed();
+  assert!(backend.calls_to("updateSongProperties").is_empty());
+  dialog.set_title("New name".into());
+  dialog.invoke_edited();
+  assert!(dialog.get_can_save());
+  backend.fail("updateSongProperties", "IO_ERROR", "Disk full");
+  dialog.invoke_confirmed();
+  assert!(dialog.get_open());
+  assert_eq!(dialog.get_title(), "New name");
+
+  tap(&window, Key::Escape);
+  assert!(!dialog.get_open());
+  // Opened again it shows the song, not the old text.
+  studio.dispatch(|state, be| state.open_song_properties_modal(be, "amazing-grace"));
+  assert_eq!(dialog.get_title(), "Amazing Grace");
+}
+
+#[test]
+fn properties_tags_are_added_and_removed() {
+  let (_backend, window, _studio) = open_properties();
+  let dialog = window.global::<SongProperties>();
+  dialog.invoke_remove_tag(0);
+  dialog.set_tag_draft("GRACE".into());
+  dialog.invoke_add_tag();
+  dialog.set_tag_draft("Easter,".into());
+  dialog.invoke_tag_edited();
+  assert_eq!(dialog.get_tag_draft(), "");
+  let tags: Vec<_> = dialog.get_tags().iter().collect();
+  assert_eq!(tags, ["Grace", "Easter"]);
 }
 
 /// Drop `files` (name and content) on the window.
