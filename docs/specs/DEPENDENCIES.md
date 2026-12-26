@@ -103,7 +103,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 - Depends on `core` + `infra`. Owns the single native audio playback engine (`kira` or `cpal` + `symphonia`), gain-ramp fades/crossfades (`M21`), and audio output device routing (`M34.1`). Owned exclusively by Control in `crates/app`.
 
 ### 4.3 `crates/stage/` (Workspace Rank 2)
-- Depends on `core` + `infra`. Owns the shared `1920×1080` fractional `wgpu` compositor (`Preview == Output`), video frame decode → `wgpu::Texture` (`gstreamer-rs` or `ffmpeg-next`), broadcast text shaping, per-layer opacity transitions keyed on `core::output_diff`, `mute_media` (default `true`) & `is_thumbnail` static poster mode, keystone/warping shaders (`M31`), procedural motion shaders (`M32.1`), and GPU readback for NDI (`M34`).
+- Depends on `core` only. Owns the shared `1920×1080` fractional Skia frame renderer (`Preview == Output`, `skia-safe` on the CPU, `parley` text shaping; D29), video frames (decoder open, video plan), per-layer opacity transitions keyed on `core::output_diff`, `mute_media` (default `true`) & `is_thumbnail` static poster mode, keystone/warping shaders (`M31`), procedural motion shaders (`M32.1`), and GPU readback for NDI (`M34`).
 - **Stage Law**: `crates/stage` is purely state-driven (`render(&OutputState, ...)`). It never mutates app stores or queries `services`.
 
 ### 4.4 `crates/io/` (Workspace Rank 2, Phase 8)
@@ -121,7 +121,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 - Depends on `core` + `infra`. Runs the LAN-bound plaintext HTTP + WebSocket server (`axum` + WS + `qrcode`), validates PIN auth + rate-limiting + session tokens, serves static `remote-web/` assets, pushes `OutputState` updates over WS, and emits typed `RemoteCommand` messages upstream to `crates/app`.
 
 ### 5.2 `crates/ui/` (Workspace Rank 3 — Toolkit TBD at Pre-`M0` Gate)
-- Depends on `core` + chosen UI toolkit + abstracted stage render surface (`StageRenderHost` trait / `wgpu` texture handle). Never imports `services`, `infra::db`, `remote-server`, or `io`.
+- Depends on `core` + chosen UI toolkit + abstracted stage render surface (`core::stage_host`: `StageRenderHost` trait, `StageFrame` pixels). Never imports `services`, `infra::db`, `remote-server`, or `io`.
 
 | Rank | Module(s) | May Import |
 |---|---|---|

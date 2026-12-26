@@ -46,7 +46,7 @@ Uses Rust inner doc comments (`//!`) naming the **crate/module path**, **layer**
 ```
 
 ```rust
-//! stage::compositor -- Fixed 1920x1080 fractional wgpu stage renderer.
+//! presenting_stage::renderer -- Fixed 1920x1080 fractional Skia stage renderer.
 //! Layer: stage  Rank: 2  (prop/state-driven; NEVER imports ui or mutable app state)
 //! Invariant: Preview == Output; Audience windows, inline preview, and thumbnails render via this crate.
 ```
@@ -128,7 +128,7 @@ pub type AppResult<T> = Result<T, AppError>;
 - **Co-located unit tests + mirrored crate integration tests**:
   - Pure logic unit tests inside `crates/core/src/*.rs` (`#[cfg(test)] mod tests`).
   - Service & infra integration tests in `crates/infra/tests/` and `crates/services/tests/` using `tempfile::TempDir` (never touch real user `appData`).
-  - Headless `crates/stage/tests/` verifying `output_diff`, fractional geometry, offscreen `wgpu` rendering (or software adapter fallback in CI), `is_thumbnail` poster mode, and `mute_media` default.
+  - Headless `crates/stage/tests/` verifying `output_diff`, fractional geometry, offscreen Skia rendering (CPU, needs no GPU in CI), `is_thumbnail` poster mode, and `mute_media` default.
   - `crates/ui/tests/` covering primitive states, keyboard navigation, and window/state routing once the UI toolkit is chosen.
 - Test names describe observable behavior: `folds_diacritics_and_case_when_searching_lyrics`, `clear_bg_keeps_following_plain_slides_empty`.
 - Keep [TEST_CASES.md](../tracking/TEST_CASES.md) updated whenever tests are added or run.

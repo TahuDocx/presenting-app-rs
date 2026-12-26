@@ -8,7 +8,7 @@ This plan adapts **`presenting-app`** into **`presenting-app-rs`** — an **open
 
 | Area | `presenting-app` (Electron/TS) | `presenting-app-rs` (Native Rust) |
 |---|---|---|
-| **Runtime & Shell** | Bundled Chromium + Node.js (`electron-vite`) | **Native OS windows + shared `wgpu` 1920×1080 Stage Compositor**; zero WebView or Chromium runtime (`~50–120 MB` RSS, sub-second cold start) |
+| **Runtime & Shell** | Bundled Chromium + Node.js (`electron-vite`) | **Native OS windows + shared 1920×1080 Skia Stage Renderer**; zero WebView or Chromium runtime (`~50–120 MB` RSS, sub-second cold start) |
 | **Language & UI** | TypeScript + React 19 + Radix UI + Zustand | **100% Rust Cargo workspace** (`core` → `infra` → `services`/`stage`/`audio` → `ui` → `app`); **`crates/ui` toolkit TBD** at Pre-`M0` Gate ([STACK_COMPARISON.md](STACK_COMPARISON.md)) |
 | **OS target** | Cross-platform Win/Mac/Linux in MVP | **Cross-platform in MVP** (built Windows-first, verified & packaged natively for **Windows, macOS, and Linux** in `M42`) |
 | **Desktop UX & menus** | Lockdown over Chromium + portaled React menus | **Native custom dark studio chrome** (integrated dark titlebar + menubar, **dark studio-token context menus everywhere** incl. inputs, zero accidental chrome text selection, zero web-shell quirks) |
@@ -31,8 +31,8 @@ Before scaffolding `Cargo.toml` or `crates/*`:
 
 ## Tech Decisions
 
-- **Stage Compositor (`crates/stage`)**: **Shared `wgpu` 1920×1080 fractional `(0..1)` stage renderer** scaling cleanly to fit each monitor (letterboxing non-16:9 aspects). Control's inline preview, slide grid thumbnails, and Audience `output-N` windows all render through the exact same compositor (**Preview == Output**; `is_thumbnail: true` renders a static poster frame with no background decode loop, and `mute_media` defaults to `true`).
-- **Workspace Architecture**: **100% Rust** across `crates/core` (Rank 0 pure domain/contracts/migrators/lyrics/diff), `crates/infra` (Rank 1 OS paths, atomic JSON, `rusqlite` FTS5, `tracing` logs, `notify` watcher), `crates/services` (Rank 2 library/Bible/media/search/backup CRUD), `crates/audio` (Rank 2 Control-only audio engine), `crates/stage` (Rank 2 `wgpu` compositor), `crates/io` (Rank 2 Phase 8 NDI/MIDI/OSC), `crates/remote-server` (Rank 3 `axum` HTTP+WS server + QR), `crates/ui` (Rank 3 22 primitives + `PanelRegistry` panels + views), and `crates/app` (Rank 4 binary root). Zero cross-language struct drift; `#[serde(rename_all = "camelCase")]` preserves 100% JSON/WS compatibility with `presenting-app`.
+- **Stage Compositor (`crates/stage`)**: **Shared 1920×1080 fractional `(0..1)` Skia frame renderer** (`wgpu` only for later warping, `M31`; D29) scaling cleanly to fit each monitor (letterboxing non-16:9 aspects). Control's inline preview, slide grid thumbnails, and Audience `output-N` windows all render through the exact same renderer (**Preview == Output**; `is_thumbnail: true` renders a static poster frame with no background decode loop, and `mute_media` defaults to `true`).
+- **Workspace Architecture**: **100% Rust** across `crates/core` (Rank 0 pure domain/contracts/migrators/lyrics/diff), `crates/infra` (Rank 1 OS paths, atomic JSON, `rusqlite` FTS5, `tracing` logs, `notify` watcher), `crates/services` (Rank 2 library/Bible/media/search/backup CRUD), `crates/audio` (Rank 2 Control-only audio engine), `crates/stage` (Rank 2 Skia frame renderer), `crates/io` (Rank 2 Phase 8 NDI/MIDI/OSC), `crates/remote-server` (Rank 3 `axum` HTTP+WS server + QR), `crates/ui` (Rank 3 22 primitives + `PanelRegistry` panels + views), and `crates/app` (Rank 4 binary root). Zero cross-language struct drift; `#[serde(rename_all = "camelCase")]` preserves 100% JSON/WS compatibility with `presenting-app`.
 - **Design System**: tracks the implemented **`../presenting-app`** React app: `src/renderer/tokens.css` for tokens, `src/renderer/views/` for primitives and screens ([DESIGN.md §1](DESIGN.md#1-source-of-truth-the-presenting-app-react-app)).
 - **Database & Search**: **`rusqlite`** (`bundled` SQLite + FTS5) over songs, presentations, and Bibles with case- and accent-insensitive folding (`kasih` matches `Kasih`/`kásih`) via `tokenize = 'unicode61 remove_diacritics 2'` and NFC-normalized queries in Rust (`unicode-normalization`), requiring zero custom SQLite C/Rust functions. Lyrics `.txt` and presentation `.json` remain canonical; `library.sqlite` is a rebuildable index.
 - **Fonts (`resources/fonts/`)**: **Bundle a complete offline `.ttf`/`.otf` presentation font suite**:
@@ -216,7 +216,7 @@ presenting-app-rs/
     infra/                           # Rank 1: error, paths, json, logging, db (rusqlite FTS5), config, watcher (notify), media_probe
     services/                        # Rank 2: storage, presentations, bible, search, media, templates, playlists, section_types, settings, backup
     audio/                           # Rank 2: single Control-owned native audio engine (kira / cpal+symphonia)
-    stage/                           # Rank 2: shared 1920x1080 wgpu compositor + video texture decode + text shaping + shaders
+    stage/                           # Rank 2: shared 1920x1080 Skia frame renderer + text shaping; video frames and shaders later
     io/                              # Rank 2 (Phase 8): native NDI FFI, MIDI (midir), OSC (rosc)
     remote-server/                   # Rank 3: axum HTTP + WebSocket LAN server + PIN auth + QR
     ui/                              # Rank 3 (toolkit TBD): lib, 22 primitives, stage_host, state, PanelRegistry panels, views
@@ -279,7 +279,7 @@ presenting-app-rs/
 - **M0.1 — Present-Loop Primitives & State Broadcast Hub**
   - `OutputState` & `SlideContent` in `crates/core/src/types.rs` (`camelCase` JSON parity) + typed `AppCommand` channel.
   - `output_state` (`set_output` → `AppCommand::BroadcastOutput`) → `app::state` holds mirror & fans out `OutputState` to secondary windows.
-  - `crates/stage` renders 1920×1080 fractional stage (`wgpu`: background + content layers, per-layer opacity fades keyed on `core::output_diff`, `mute_media` default `true`, `is_thumbnail` static poster frame; live media audio plays only through Control's single `crates/audio` host).
+  - `crates/stage` renders 1920×1080 fractional stage (Skia: background + content layers, per-layer opacity fades keyed on `core::output_diff`, `mute_media` default `true`, `is_thumbnail` static poster frame; live media audio plays only through Control's single `crates/audio` host).
   - Verify: **[auto]** `core::output_diff` per-layer slice comparison + broadcast fan-out tests; **[auto]** D21 (`background` starts `None`, slide `is_background` promotion, persistence across plain slides, `Clear Background` `cleared.bg = true`, same-`src` stability), D22 (`background_priority: Media`), D23 (`empty_background` fallback resolution without suppressing slide `is_background`); **[manual]** dev harness updates inline `OutputStage` with independent bg/text fades.
 
 - **M0.2 — Design Tokens, Offline Fonts & 22 UI Primitives**

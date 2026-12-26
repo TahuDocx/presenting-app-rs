@@ -17,7 +17,7 @@ The product must serve both simultaneously: **dense, tactile, and fast for the p
 
 An open-source, cross-platform (**Windows, macOS, Linux**), offline-first, native Rust ProPresenter/EasyWorship/FreeShow-class church presentation studio. We prioritize **live operational trust, sub-second cold start, low memory footprint, GPU-shared rendering, and true native desktop ergonomics**:
 
-- Clicking a slide goes live immediately, and Control's inline preview always matches the audience projector pixel-for-pixel via a shared `1920×1080` `wgpu` stage compositor.
+- Clicking a slide goes live immediately, and Control's inline preview always matches the audience projector pixel-for-pixel via a shared `1920×1080` stage renderer.
 - Native media decoding + optional bundled FFmpeg fallback, rich offline presentation fonts, and pre-indexed SQLite FTS5 Bibles ship ready out of the box without internet access or codec headaches.
 - Right-clicking any slide, song, verse, media clip, playlist item, or text field opens a fast, dark-themed studio context menu — never a generic OS edit menu or browser popup.
 - Errors surface quietly as non-blocking toasts + log entries, never freezing a live service with a modal dialog.
@@ -35,7 +35,7 @@ An open-source, cross-platform (**Windows, macOS, Linux**), offline-first, nativ
 
 ## Design Principles
 
-1. **Preview is output.** Control's inline preview, slide grid thumbnails, and Audience Output windows all render through the exact same `crates/stage` `1920×1080` fractional `wgpu` compositor. What the operator sees is always what plays.
+1. **Preview is output.** Control's inline preview, slide grid thumbnails, and Audience Output windows all render through the exact same `crates/stage` `1920×1080` fractional stage renderer. What the operator sees is always what plays.
 2. **Native studio ergonomics.** Integrated dark titlebar and menubar, rich contextual right-click menus on every object and text input, full keyboard navigation, and ProPresenter-style spatial organization (libraries + playlists on the left, slides/canvas center, live monitor + inspector right, collapsible Bible/Media/Audio/Templates/Timers bin below — evolving into full OBS/Adobe dockable panels post-MVP).
 3. **Predictable over clever.** Direct present model by default: clicking a slide sends it live; editing a live slide commits on re-select so the congregation never sees mid-typo flicker. Undo/redo (`Ctrl/Cmd+Z`), autosave, and crash recovery back up every operator action.
 4. **Zero dead-ends offline.** Native hardware-accelerated playback + optional FFmpeg transcoding handle camera/phone `.mov` and HEVC clips locally; bundled TTF/OTF fonts and pre-built SQLite FTS5 Bibles render immediately on air-gapped sanctuary machines across Windows, macOS, and Linux.
