@@ -1,0 +1,19 @@
+[package]
+name = "presenting-stage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+presenting-core.workspace = true
+parley.workspace = true
+skia-safe.workspace = true
+tracing.workspace = true
+
+# Same Skia features as Slint's renderer, so both use one prebuilt Skia library.
+[target.'cfg(target_family = "windows")'.dependencies]
+skia-safe = { workspace = true, features = ["d3d"] }
+
+[lints]
+workspace = true
