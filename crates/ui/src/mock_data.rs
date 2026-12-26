@@ -22,6 +22,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "04:30".into(),
       is_live: false,
       is_selected: false,
+      ..ServiceItemData::default()
     },
     ServiceItemData {
       id: "svc-2".into(),
@@ -32,6 +33,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "Key: G · 12 slides".into(),
       is_live: true,
       is_selected: true,
+      ..ServiceItemData::default()
     },
     ServiceItemData {
       id: "svc-3".into(),
@@ -42,6 +44,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "KJV · 3 verses".into(),
       is_live: false,
       is_selected: false,
+      ..ServiceItemData::default()
     },
     ServiceItemData {
       id: "svc-4".into(),
@@ -52,6 +55,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "Key: A · 8 slides".into(),
       is_live: false,
       is_selected: false,
+      ..ServiceItemData::default()
     },
     ServiceItemData {
       id: "svc-5".into(),
@@ -62,6 +66,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "10 slides".into(),
       is_live: false,
       is_selected: false,
+      ..ServiceItemData::default()
     },
     ServiceItemData {
       id: "svc-6".into(),
@@ -72,6 +77,7 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
       subtitle: "Operator note".into(),
       is_live: false,
       is_selected: false,
+      ..ServiceItemData::default()
     },
   ];
   ModelRc::new(VecModel::from(items))

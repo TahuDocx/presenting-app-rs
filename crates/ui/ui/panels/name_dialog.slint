@@ -28,7 +28,10 @@ component NameDialogForm inherits FocusScope {
     }
   }
 
-  init => { field.focus(); }
+  init => {
+    field.focus();
+    field.select-all(); // typing replaces a suggested name
+  }
 
   key-pressed(event) => {
     if (event.text == Key.Escape) {

@@ -71,7 +71,7 @@ fn svcmenu_entries_match_react() {
     [
       "+svc-present|Present",
       "+svc-loop|Loop Playback",
-      "!+svc-note|Edit Note…",
+      "+svc-note|Edit Note…",
       "+svc-up|Move Up",
       "+svc-down|Move Down",
       "+svc-dup|Duplicate Item",

@@ -81,6 +81,8 @@ export component UiListFocus inherits FocusScope {
   in property <length> view-h;
   callback scroll-to(length);
   callback activated(int);
+  in property <bool> movable: false; // Alt+Up and Alt+Down move the row itself
+  callback moved(row: int, direction: int);
 
   // Always in the visible part: Tab skips what is scrolled away.
   x: 0px;
@@ -120,6 +122,14 @@ export component UiListFocus inherits FocusScope {
   }
 
   key-pressed(event) => {
+    if (root.movable && event.modifiers.alt && !event.modifiers.control && !event.modifiers.meta
+        && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+      if (root.current < root.count) {
+        root.moved(root.current, event.text == Key.UpArrow ? -1 : 1);
+        root.go(root.current + (event.text == Key.UpArrow ? -1 : 1));
+      }
+      return accept;
+    }
     if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
       if (event.text == Key.Return || (root.space && event.text == " ")) {
         if (!event.repeat && root.current < root.count) {

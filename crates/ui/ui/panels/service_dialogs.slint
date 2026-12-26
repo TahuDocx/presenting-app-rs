@@ -1,0 +1,73 @@
+// ui/panels/service_dialogs.slint -- Dialog for operator notes in the Service Plan (React ServicePanel.tsx).
+// Layer: ui  Rank: 3 (feature panel; one dialog for "Add Operator Note" and "Edit Note")
+// Invariant: Rust sets the texts and `open`; the names of plans are asked by NameDialog.
+
+import { UiModal, UiTextInput, UiTextarea } from "../primitives/mod.slint";
+
+export global NoteDialog {
+  in property <bool> open: false;
+  in property <string> title: "";
+  in property <string> description: "";
+  in property <string> confirm-label: "";
+  in property <bool> has-line: false; // the title field of a new note
+  in-out property <string> line: "";
+  in property <string> area-label: "";
+  in property <string> area-placeholder: "";
+  in-out property <string> area: "";
+
+  callback confirmed();
+  callback cancelled();
+}
+
+component NoteForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => {
+    if (!NoteDialog.has-line) {
+      area.focus();
+    }
+  }
+
+  UiModal {
+    open: true;
+    dialog-width: 520px;
+    title: NoteDialog.title;
+    description: NoteDialog.description;
+    confirm-label: NoteDialog.confirm-label;
+    confirmed => { NoteDialog.confirmed(); }
+    cancelled => { NoteDialog.cancelled(); }
+
+    if NoteDialog.has-line: UiTextInput {
+      init => { self.focus(); }
+      compact: false;
+      text-px: 13px;
+      pad-x: 10px;
+      label: "Note Title";
+      placeholder: "e.g. Benediction / House Lights";
+      text <=> NoteDialog.line;
+      accepted => { NoteDialog.confirmed(); }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+
+    area := UiTextarea {
+      box-height: 76px;
+      text-px: 13px;
+      pad-x: 10px;
+      pad-y: 8px;
+      label: NoteDialog.area-label;
+      placeholder: NoteDialog.area-placeholder;
+      text <=> NoteDialog.area;
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+  }
+}
+
+export component ServiceDialogs inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  if NoteDialog.open: NoteForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+}

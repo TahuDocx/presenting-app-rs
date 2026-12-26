@@ -50,6 +50,8 @@ import { SongsBridge } from "./panels/bin_songs.slint";
 import { NameDialog, NameDialogView } from "./panels/name_dialog.slint";
 import { NewSong, SongDialogs, SongProperties } from "./panels/song_dialogs.slint";
 export { NewSong, SongProperties }
+import { NoteDialog, ServiceDialogs } from "./panels/service_dialogs.slint";
+export { NoteDialog }
 export { NameDialog }
 import { ErrorLogView, LockBanner, NoticesBridge, RecoveryBanner } from "./panels/notices.slint";
 export { ErrorLogRow, NoticesBridge } from "./panels/notices.slint";
@@ -249,7 +251,7 @@ export component ControlWindow inherits Window {
   }
 
   // A closed dialog gives the keyboard back to the shortcuts.
-  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NameDialog.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NoteDialog.open || NameDialog.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
   changed dialog-open => {
     if (!root.dialog-open) {
@@ -766,6 +768,12 @@ export component ControlWindow inherits Window {
   }
 
   SongDialogs {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
+  }
+
+  ServiceDialogs {
     width: root.width;
     height: root.height;
     input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }

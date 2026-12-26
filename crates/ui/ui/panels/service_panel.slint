@@ -4,7 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { ServiceItemData } from "../models.slint";
-import { FocusRing, UiBadge, UiButton, UiDivider, UiIconButton, UiListFocus, UiSelect } from "../primitives/mod.slint";
+import { FocusRing, UiBadge, UiButton, UiDivider, UiEmptyState, UiIconButton, UiListFocus, UiSelect } from "../primitives/mod.slint";
 
 // What the Service panel shows and reports; `ui::bind::service` connects it to the state.
 export global ServiceBridge {
@@ -14,10 +14,17 @@ export global ServiceBridge {
   in property <int> active-item-index: 1;
   in property <string> save-status: "Saved";
   callback playlist-selected(int);
+  // Text shown while there are no rows.
+  in property <string> empty-title: "";
+  in property <string> empty-text: "";
+  in property <string> empty-action: "";
+  callback new-playlist-clicked();
+  callback rename-playlist-clicked();
   callback delete-playlist-clicked();
   callback add-note-clicked();
   callback item-clicked(int);
   callback item-double-clicked(int);
+  callback item-moved(row: int, direction: int); // -1 up, 1 down
 }
 
 export component ServicePanel inherits Rectangle {
@@ -70,6 +77,7 @@ export component ServicePanel inherits Rectangle {
             label: "New Service Plan";
             icon: @image-url("../../../../resources/icons/tabler/plus.svg");
             icon-size: 14px;
+            clicked => { ServiceBridge.new-playlist-clicked(); }
           }
           if ServiceBridge.has-playlist: UiIconButton {
             width: 24px;
@@ -80,6 +88,7 @@ export component ServicePanel inherits Rectangle {
             label: "Rename Service Plan";
             icon: @image-url("../../../../resources/icons/tabler/edit.svg");
             icon-size: 14px;
+            clicked => { ServiceBridge.rename-playlist-clicked(); }
           }
           if ServiceBridge.has-playlist: UiIconButton {
             width: 24px;
@@ -104,8 +113,27 @@ export component ServicePanel inherits Rectangle {
     }
 
     // Scrollable mixed service items list (keeps Rust colored TIME/SONG/BIBLE/DECK/NOTE pill badges)
-    plan := ScrollView {
+    body := Rectangle {
       vertical-stretch: 1;
+      min-height: 0px;
+
+      if root.items.length == 0 && ServiceBridge.empty-title != "": UiEmptyState {
+        x: 0px;
+        y: max(0px, (parent.height - self.height) / 2);
+        width: parent.width;
+        height: self.preferred-height;
+        has-icon: true;
+        icon: @image-url("../../../../resources/icons/tabler/list.svg");
+        title: ServiceBridge.empty-title;
+        description: ServiceBridge.empty-text;
+        action-label: ServiceBridge.empty-action;
+        action-clicked => { ServiceBridge.new-playlist-clicked(); }
+      }
+
+    plan := ScrollView {
+      visible: root.items.length > 0; // else it would take the clicks of the button
+      width: parent.width;
+      height: parent.height;
       content-width: self.visible-width;
       content-height: 8px * 2 + root.items.length * 44px + max(0, root.items.length - 1) * 4px;
       changed content-height => {
@@ -129,6 +157,8 @@ export component ServicePanel inherits Rectangle {
           view-h: plan.visible-height;
           scroll-to(y) => { plan.content-y = -y; }
           activated(idx) => { ServiceBridge.item-double-clicked(idx); }
+          movable: true;
+          moved(row, direction) => { ServiceBridge.item-moved(row, direction); }
         }
 
         for slot in max(0, min(plan.on-screen, root.items.length - plan.first)): Rectangle {
@@ -193,7 +223,7 @@ export component ServicePanel inherits Rectangle {
             VerticalLayout {
               horizontal-stretch: 1;
               alignment: center;
-              spacing: 1px;
+              spacing: item.note != "" ? 0px : 1px; // three lines just fit
 
               Text {
                 text: item.title;
@@ -209,6 +239,15 @@ export component ServicePanel inherits Rectangle {
                 font-family: item.kind == "countdown" ? Tokens.font-mono : Tokens.font-ui;
                 font-size: Tokens.font-size-11;
                 color: Tokens.text-muted;
+                overflow: elide;
+              }
+
+              if item.note != "": Text {
+                text: item.note;
+                font-family: Tokens.font-ui;
+                font-size: Tokens.font-size-11;
+                font-italic: true;
+                color: Tokens.warning-fg;
                 overflow: elide;
               }
             }
@@ -244,6 +283,7 @@ export component ServicePanel inherits Rectangle {
           height: keys.row-h;
           border-radius: Tokens.radius-md;
         }
+    }
     }
 
     // Footer: Saved + "+ Note" on left, "N items" Badge on right (1:1 Electron ServicePanel.tsx)

@@ -11,6 +11,7 @@ use slint::{Image, ModelRc, VecModel};
 
 use super::RowMenu;
 use super::service::{item_at, row_number};
+use super::service_dialogs::{self, Note};
 use crate::generated::{UiContextMenuItem, UiMenuMark, UiSubmenuItem};
 use crate::state::control::ControlState;
 
@@ -131,11 +132,7 @@ fn items(state: &ControlState, index: i32) -> Vec<UiContextMenuItem> {
     entries.push(menu_item("svc-loop", "Loop Playback", mark));
   }
   entries.extend([
-    // The note dialog is not in the Rust app yet.
-    UiContextMenuItem {
-      disabled: true,
-      ..menu_item("svc-note", "Edit Note…", icon!("edit"))
-    },
+    menu_item("svc-note", "Edit Note…", icon!("edit")),
     UiContextMenuItem {
       disabled: index == 0,
       ..menu_item("svc-up", "Move Up", icon!("arrow-up"))
@@ -166,6 +163,11 @@ fn run(state: &mut ControlState, be: &dyn Backend, index: i32, id: &str) {
         state.set_media_item_loop(be, &media_id, !looping);
       }
     }
+    "svc-note" => service_dialogs::ask(Note::Of {
+      id: item.id,
+      title: item.title,
+      note: item.note.unwrap_or_default(),
+    }),
     "svc-up" => state.move_service_item(be, &item.id, MoveDirection::Up),
     "svc-down" => state.move_service_item(be, &item.id, MoveDirection::Down),
     "svc-dup" => state.duplicate_service_item(be, &item.id),

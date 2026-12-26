@@ -93,7 +93,7 @@ fn service_header_and_footer_actions() {
     backend.calls_to("readPlaylist"),
     [json!(["p1"]), json!(["p2"])]
   );
-  bridge.invoke_add_note_clicked(); // no dialog yet: an empty note must not be added
+  bridge.invoke_add_note_clicked(); // only opens its dialog
   assert_eq!(rows(&window).len(), 4);
   bridge.invoke_delete_playlist_clicked();
   assert!(window.get_danger_open());

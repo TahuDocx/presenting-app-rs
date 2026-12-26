@@ -52,15 +52,12 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
 | Keyboard Shortcuts | Edit > Keyboard Shortcuts… | M6-3 |
-| Service note | `+ Note` (does nothing), Edit Note… (always grey) | M5-2, M5-3 |
-| New Service Plan, Rename Service Plan | `+` and pencil buttons of the Service Plan | |
 | Quick Edit | right-click a song or slide | |
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
 | Settings | File > Settings…, `Ctrl+,` | |
 | Backup, Restore | File menu | |
 | Wireless Remote | title bar, Window menu | |
 
-The first item of a new library creates the plan "Sunday Service"; that is the only way to get a plan now.
 
 ### I18. Backgrounds, video and fades are not drawn
 
@@ -123,8 +120,6 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 
 ### I24. Small parts of the main window are missing
 
-- **Service Plan**: no text and no `+ New Service Plan` button when there is no plan, no text when the plan is empty;
-  a row does not show its note; Alt+Up and Alt+Down do not move a row.
 - **Media**: the line between the cards and the preview pane cannot be dragged to change the width.
 - **Title bar**: no "Clicker blocked" / "Clicker ignored" badge when clicker rejection is on.
 

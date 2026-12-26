@@ -7,9 +7,10 @@ use std::rc::Rc;
 use presenting_core::media::MediaKind;
 use presenting_core::ports::Backend;
 use presenting_core::service::{ServiceItem, ServiceItemKind, ServicePlaylistSummary};
+use presenting_core::service_plan::MoveDirection;
 use slint::{ComponentHandle, SharedString};
 
-use super::{Studio, sync_rows};
+use super::{Studio, collections, service_dialogs, sync_rows};
 use crate::generated::ServiceItemData;
 use crate::state::control::{ControlState, DangerAction, DangerConfirmRequest};
 use crate::{ControlWindow, ServiceBridge};
@@ -30,7 +31,37 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   });
   let st = Rc::clone(studio);
   bridge.on_delete_playlist_clicked(move || st.dispatch(ask_delete_playlist));
-  // "+ Note" has no callback: its dialog does not exist here yet, and React adds no empty note.
+  let st = Rc::clone(studio);
+  bridge.on_new_playlist_clicked(move || {
+    collections::ask(collections::Target::NewPlan);
+    st.dispatch(|_, _| {});
+  });
+  let st = Rc::clone(studio);
+  bridge.on_rename_playlist_clicked(move || {
+    st.dispatch(|state, _| {
+      if let Some(playlist) = &state.active_playlist {
+        collections::ask(collections::Target::RenamePlan(playlist.name.clone()));
+      }
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_add_note_clicked(move || {
+    service_dialogs::ask(service_dialogs::Note::New);
+    st.dispatch(|_, _| {});
+  });
+  let st = Rc::clone(studio);
+  bridge.on_item_moved(move |row, direction| {
+    st.dispatch(move |state, be| {
+      let direction = if direction < 0 {
+        MoveDirection::Up
+      } else {
+        MoveDirection::Down
+      };
+      if let Some(id) = item_at(state, row).map(|item| item.id.clone()) {
+        state.move_service_item(be, &id, direction);
+      }
+    });
+  });
   let select = |present: bool| {
     let st = Rc::clone(studio);
     let weak = window.as_weak();
@@ -62,6 +93,23 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_has_playlist(active.is_some());
   bridge.set_save_status(state.playlist_save_status.as_str().into());
 
+  let (title, text, action) = match active {
+    None => (
+      "No service plan selected".to_string(),
+      "Create a service playlist or add items from Songs, Bible, or Media.",
+      "+ New Service Plan",
+    ),
+    Some(playlist) if playlist.items.is_empty() => (
+      format!("{} is empty", playlist.name),
+      "Right-click any Song, Bible verse, or Media card to Add to Service.",
+      "",
+    ),
+    Some(_) => (String::new(), "", ""),
+  };
+  bridge.set_empty_title(title.into());
+  bridge.set_empty_text(text.into());
+  bridge.set_empty_action(action.into());
+
   let items = active.map_or(&[][..], |playlist| &playlist.items);
   let live = items
     .iter()
@@ -73,11 +121,17 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     kind_badge: kind_badge(item).into(),
     title: item.title.as_str().into(),
     subtitle: item.subtitle.as_deref().unwrap_or_default().into(),
+    note: one_line(item.note.as_deref().unwrap_or_default()).into(),
     ..ServiceItemData::default()
   });
   if let Some(model) = sync_rows(&window.get_service_items(), rows.collect()) {
     window.set_service_items(model);
   }
+}
+
+/// `text` as HTML shows it on one line: line breaks and repeated spaces become one space.
+fn one_line(text: &str) -> String {
+  text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Row number for Slint; -1 is "none".

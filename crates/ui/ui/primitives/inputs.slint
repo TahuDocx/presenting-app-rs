@@ -76,6 +76,9 @@ export component UiTextInput inherits VerticalLayout {
   in property <bool> has-leading-icon: false;
   in property <image> leading-icon;
   forward-focus: input; // lets a panel call focus() on the field
+  public function select-all() {
+    input.select-all();
+  }
   callback edited(string);
   callback accepted(string);
   callback context-menu-requested(length, length);
@@ -188,6 +191,7 @@ export component UiTextarea inherits VerticalLayout {
   in property <length> text-px: 12px; // React edit-mode inspector textarea uses 13 px
   in property <length> pad-x: 8px;
   in property <length> pad-y: 6px;
+  forward-focus: area; // lets a dialog call focus() on the field
   callback edited(string);
   callback context-menu-requested(length, length);
 

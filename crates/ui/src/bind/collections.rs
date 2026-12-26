@@ -1,7 +1,7 @@
-//! ui::bind::collections -- the Collections submenu and the dialog that names a new collection
-//! (React `SongsTab.tsx`, `PresentationsTab.tsx`, `MediaTab.tsx`).
+//! ui::bind::collections -- the Collections submenu and the dialog that names a collection or a
+//! service plan (React `SongsTab.tsx`, `PresentationsTab.tsx`, `MediaTab.tsx`, `ServicePanel.tsx`).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
-//! Invariant: the dialog is open while `ASKED` holds what the new collection is for.
+//! Invariant: the dialog is open while `ASKED` holds what the name is for.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -21,7 +21,7 @@ use crate::{ControlWindow, NameDialog};
 const TOGGLE: &str = "collection:";
 const NEW: &str = "collection-new";
 
-/// What a new collection is for.
+/// What a name is for.
 pub(super) enum Target {
   /// Add this song to it.
   Song(SongSummary),
@@ -31,6 +31,10 @@ pub(super) enum Target {
   DeckSidebar,
   /// Create it in the media library.
   Media,
+  /// Create a service plan.
+  NewPlan,
+  /// Rename the open service plan, which has this name.
+  RenamePlan(String),
 }
 
 /// What a click in the submenu asks for.
@@ -104,6 +108,10 @@ fn create(state: &mut ControlState, be: &dyn Backend, target: Target, name: &str
     Target::Deck(deck) => presentations::set_in_collection(state, be, &deck, name, true),
     Target::DeckSidebar => presentations::add_sidebar_collection(name),
     Target::Media => media::create_collection(state, be, name),
+    Target::NewPlan => {
+      state.create_playlist(be, name, &[]);
+    }
+    Target::RenamePlan(_) => state.rename_playlist(be, name),
   }
 }
 
@@ -164,6 +172,22 @@ fn texts(target: &Target) -> [String; 5] {
       "Create",
     ]
     .map(str::to_string),
+    Target::NewPlan => [
+      "New Service Plan",
+      "Saved as a portable playlist file under playlists/.",
+      "Service Title",
+      "Sunday Morning Service",
+      "Create Service",
+    ]
+    .map(str::to_string),
+    Target::RenamePlan(_) => [
+      "Rename Service Plan",
+      "Rename is saved cleanly and can be undone with Ctrl+Z.",
+      "Service Name",
+      "",
+      "Rename",
+    ]
+    .map(str::to_string),
   }
 }
 
@@ -178,7 +202,11 @@ pub(super) fn refresh(window: &ControlWindow) {
       dialog.set_label(label.into());
       dialog.set_placeholder(placeholder.into());
       dialog.set_confirm_label(confirm.into());
-      dialog.set_text(SharedString::new());
+      dialog.set_text(match target {
+        Target::NewPlan => "Sunday Morning Service".into(),
+        Target::RenamePlan(name) => name.into(),
+        _ => SharedString::new(),
+      });
     }
     dialog.set_open(asked.is_some());
   });

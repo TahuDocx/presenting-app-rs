@@ -1472,3 +1472,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: waits for the user's check.
 - **Positives / What Went Well**: the parts of step 6 made this a small step.
 - **Next Steps**: user checks M3.1-1, then commit; step 8 (Bible) follows.
+
+## 2026-12-26 (Service Plan dialogs, notes and empty texts)
+- **Category**: Feature
+- **Feature / Function**: `service_dialogs.slint` (`NoteDialog`), `ui::bind::service_dialogs`, `ui::bind::collections`, `service_panel.slint`
+- **Problem / Request**: User: step 9a of the fix plan (I17 and the Service Plan part of I24).
+- **Goal**: Plans can be created and renamed, and every row can have an operator note, as in React.
+- **Details**:
+  - New and Rename use the dialog for names; the suggested name is selected, so typing replaces it.
+  - `+ Note` adds a note row; Edit Note… in the row menu changes or removes the note of any row. The note shows under the row.
+  - Without a plan the panel offers `+ New Service Plan`; an empty plan says how to add items.
+  - Alt+Up and Alt+Down move the row that has the focus. Rename, notes and moves can be undone.
+  - Checked in the real window: new plan, note row, note on a song, saved in `playlists/`. 1183 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: drag and drop (9b), sound (9c), moving video (9d); uncommitted.
+- **Why the Gap**: step 9 is built in four parts, so the user can check each one.
+- **Positives / What Went Well**: the pictures showed a cut title and a cursor in the wrong place that no test saw.
+- **Next Steps**: user checks M5-2 and the note part of M5-3, then commit; step 9b (drag and drop) follows.

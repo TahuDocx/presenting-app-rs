@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (Song Properties dialog) — whole workspace: **1177 passed, 0 failed** over 171 test programs; clippy clean.
+Last run: 2026-12-26 (Service Plan dialogs) — whole workspace: **1183 passed, 0 failed** over 172 test programs; clippy clean.
+
+Previous run: 2026-12-26 (Song Properties dialog) — whole workspace: **1177 passed, 0 failed** over 171 test programs; clippy clean.
 
 Previous run: 2026-12-26 (New Song dialog) — whole workspace: **1174 passed, 0 failed** over 171 test programs; clippy clean.
 
@@ -120,8 +122,8 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 
 ### M5 — Media Bin, Native Video Decode & Service Playlists `[manual]`
 - [ ] **M5-1** Drop/import a `.mov`/`.mkv`/HEVC clip and an image/audio file outside the Media Folder into Bottom Bin `Media`: verify `! outside` warning badge, single-click scrubbable `PREVIEW · 1×` strip without pushing live, double-click live background behind lyrics, `Copy into Media Folder`, and `Transcode to MP4…` progress bar producing smooth playback.
-- [ ] **M5-2** Right-click media cards and service rows to verify dark `ContextMenu` actions (`Set as Background` / `Play Audio` / `Add to Service` / `Copy into Media Folder` / `Collections` / `Reveal in File Manager` / `Transcode to MP4…` / `Remove`; and `Present` / `Edit Note…` / `Move Up` / `Move Down` / `Duplicate Item` / `Remove from Service`).
-- [ ] **M5-3** Build a mixed Service Plan (Song + Bible passage + Media + Operator Note), drag or move items to reorder, set `Inspector ▸ Metadata ▸ End of Deck` = `Advance to next item` and step past the last slide to jump cleanly into the next item, then restart the app to confirm `reopenLastOnStartup` restores the service plan and notes.
+- [x] **M5-2** Right-click media cards and service rows to verify dark `ContextMenu` actions (`Set as Background` / `Play Audio` / `Add to Service` / `Copy into Media Folder` / `Collections` / `Reveal in File Manager` / `Transcode to MP4…` / `Remove`; and `Present` / `Edit Note…` / `Move Up` / `Move Down` / `Duplicate Item` / `Remove from Service`).
+- [x] **M5-3** Build a mixed Service Plan (Song + Bible passage + Media + Operator Note), drag or move items to reorder, set `Inspector ▸ Metadata ▸ End of Deck` = `Advance to next item` and step past the last slide to jump cleanly into the next item, then restart the app to confirm `reopenLastOnStartup` restores the service plan and notes.
 - [ ] **M5-4** Right-click a video and an audio item in `Media` (and in `Service Plan`), toggle `Loop Playback` on/off: confirm badge updates (`LOOP` ⇄ `VID`, `AUD` ⇄ `AUD · LOOP`), live playing video/audio updates without restarting, non-looping video/audio stops at end, still images omit `Loop Playback`, and the choice persists across restart.
 
 ### M6 — Show States, Per-Layer Fade Transitions & Rebindable Keyboard Shortcuts `[manual]`
