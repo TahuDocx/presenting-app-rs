@@ -4,20 +4,63 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { DeckCardData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiTabs, UiTextInput } from "../primitives/mod.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiTabs, UiTextInput } from "../primitives/mod.slint";
+import { SearchFocus, SideRow } from "./bin_songs.slint";
+
+// Texts that `DeckCardData` has no field for: poster heading, footer line and the list's slide number.
+export struct DeckExtra { heading: string, footer: string, count: string }
+
+// Presentations tab <-> Rust. The defaults are the demo content.
+export global PresBridge {
+  in property <[SideRow]> sidebar: [
+    { label: "All Decks", count: "4", selected: true },
+    { label: "Announcements", count: "1" },
+    { label: "Liturgy", count: "1" },
+    { label: "Sermons", count: "2" },
+  ];
+  in property <[string]> tags: ["All", "Liturgy", "Sermon", "Welcome"];
+  in property <int> selected-tag: 0;
+  in-out property <string> query: "";
+  in property <int> total: 4;
+  in property <bool> read-only: false;
+  in property <int> selected: -1;
+  in property <[DeckExtra]> extra: []; // same order as the decks; empty: title and "collection · tags"
+  in property <string> empty-title: "";
+  in property <string> empty-text: "";
+  in property <string> empty-action: "";
+  in property <string> delete-text: ""; // the delete dialog is open while this is set
+
+  callback sidebar-clicked(int);
+  callback new-collection-clicked();
+  callback tag-clicked(int);
+  callback search-edited(string);
+  callback deck-clicked(int);
+  callback deck-double-clicked(int);
+  callback add-clicked(int);
+  callback empty-clicked();
+  callback quick-slide-clicked();
+  callback new-clicked();
+  callback delete-confirmed();
+  callback delete-cancelled();
+}
 
 export component BinPresentationsTab inherits HorizontalLayout {
   in property <[DeckCardData]> decks: [];
-  in-out property <int> selected-collection: 0;
-  in-out property <int> selected-tag: 0;
   in-out property <int> view-mode: 0; // 0=Grid, 1=List
-  in-out property <string> search-query: "";
-  in-out property <int> selected-deck-index: -1; // React shows no selected deck card
 
   callback deck-selected(int);
-  callback add-to-service(int);
   callback row-context-menu(int, length, length);
   callback input-context-menu(length, length);
+
+  private property <bool> search-wanted: SearchFocus.wanted;
+  function take-search-focus() {
+    if (SearchFocus.wanted) {
+      search.focus();
+      SearchFocus.wanted = false;
+    }
+  }
+  changed search-wanted => { root.take-search-focus(); }
+  init => { root.take-search-focus(); }
 
   spacing: 0px;
 
@@ -45,15 +88,10 @@ export component BinPresentationsTab inherits HorizontalLayout {
         }
       }
 
-      for col[idx] in [
-        { label: "All Decks", count: "4" },
-        { label: "Announcements", count: "1" },
-        { label: "Liturgy", count: "1" },
-        { label: "Sermons", count: "2" },
-      ]: Rectangle {
+      for col[idx] in PresBridge.sidebar: Rectangle {
         height: 26px;
         border-radius: Tokens.radius-sm;
-        background: idx == root.selected-collection
+        background: col.selected
           ? Tokens.select-bg
           : (c-touch.has-hover ? Tokens.bg-hover : transparent);
 
@@ -64,9 +102,10 @@ export component BinPresentationsTab inherits HorizontalLayout {
             horizontal-stretch: 1;
             text: col.label;
             font-size: Tokens.font-size-12;
-            font-weight: idx == root.selected-collection ? 600 : 400;
-            color: idx == root.selected-collection ? Tokens.text-primary : Tokens.text-secondary;
+            font-weight: col.selected ? 600 : 400;
+            color: col.selected ? Tokens.text-primary : Tokens.text-secondary;
             vertical-alignment: center;
+            overflow: elide;
           }
           Text {
             text: col.count;
@@ -79,7 +118,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
 
         c-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { root.selected-collection = idx; }
+          clicked => { PresBridge.sidebar-clicked(idx); }
         }
       }
 
@@ -105,7 +144,11 @@ export component BinPresentationsTab inherits HorizontalLayout {
             vertical-alignment: center;
           }
         }
-        add-col-t := TouchArea { mouse-cursor: pointer; }
+        add-col-t := TouchArea {
+          enabled: !PresBridge.read-only;
+          mouse-cursor: pointer;
+          clicked => { PresBridge.new-collection-clicked(); }
+        }
       }
     }
   }
@@ -134,10 +177,11 @@ export component BinPresentationsTab inherits HorizontalLayout {
             height: 26px;
             y: (parent.height - 26px) / 2;
 
-            UiTextInput {
+            search := UiTextInput {
               width: parent.width;
               placeholder: "Search presentations & slides...";
-              text <=> root.search-query;
+              text <=> PresBridge.query;
+              edited(value) => { PresBridge.search-edited(value); }
               has-leading-icon: true;
               leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
               context-menu-requested(x, y) => { root.input-context-menu(x, y); }
@@ -169,11 +213,11 @@ export component BinPresentationsTab inherits HorizontalLayout {
             spacing: 6px;
             height: 24px;
             y: (parent.height - 24px) / 2;
-            for t[idx] in ["All", "Liturgy", "Sermon", "Welcome"]: UiChip {
+            for t[idx] in PresBridge.tags: UiChip {
               text: t;
               medium: true;
-              selected: idx == root.selected-tag;
-              clicked => { root.selected-tag = idx; }
+              selected: idx == PresBridge.selected-tag;
+              clicked => { PresBridge.tag-clicked(idx); }
             }
           }
 
@@ -205,8 +249,18 @@ export component BinPresentationsTab inherits HorizontalLayout {
 
         content-width: self.visible-width;
         content-height: pad * 2 + rows * card-h + max(0, rows - 1) * gap;
+        // A filter can shorten the grid while it is scrolled down.
+        changed content-height => {
+          self.content-y = clamp(self.content-y, min(0px, self.visible-height - self.content-height), 0px);
+        }
 
-        for deck[idx] in root.decks: Rectangle {
+        // Only the cards on screen exist; scrolling gives them other decks.
+        private property <int> first: max(0, floor((-self.content-y - pad) / (card-h + gap))) * cols;
+        private property <int> on-screen: (ceil(self.visible-height / (card-h + gap)) + 1) * cols;
+
+        for slot in max(0, min(on-screen, root.decks.length - first)): Rectangle {
+          private property <int> idx: first + slot;
+          private property <DeckCardData> deck: root.decks[idx];
           x: pad + mod(idx, cols) * (card-w + gap);
           y: pad + floor(idx / cols) * (card-h + gap);
           width: card-w;
@@ -215,9 +269,23 @@ export component BinPresentationsTab inherits HorizontalLayout {
           border-width: deck.is-live ? 2px : 1px;
           border-color: deck.is-live
             ? Tokens.accent-default
-            : (idx == root.selected-deck-index ? Tokens.select-border : (card-touch.has-hover ? Tokens.border-strong : Tokens.border-default));
+            : (idx == PresBridge.selected ? Tokens.select-border : (card-touch.has-hover ? Tokens.border-strong : Tokens.border-default));
           background: Tokens.bg-surface;
           clip: true;
+
+          card-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+              root.deck-selected(idx);
+              PresBridge.deck-clicked(idx);
+            }
+            double-clicked => { PresBridge.deck-double-clicked(idx); }
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
 
           VerticalLayout {
             spacing: 0px;
@@ -265,7 +333,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
                 spacing: 3px;
 
                 Text {
-                  text: deck.title;
+                  text: idx < PresBridge.extra.length ? PresBridge.extra[idx].heading : deck.title;
                   font-family: Tokens.font-ui;
                   font-size: Tokens.font-size-12;
                   font-weight: 700;
@@ -311,7 +379,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
                     overflow: elide;
                   }
                   Text {
-                    text: deck.collection + " · " + deck.tags;
+                    text: idx < PresBridge.extra.length ? PresBridge.extra[idx].footer : deck.collection + " · " + deck.tags;
                     font-family: Tokens.font-ui;
                     font-size: Tokens.font-size-11;
                     color: Tokens.text-muted;
@@ -327,21 +395,8 @@ export component BinPresentationsTab inherits HorizontalLayout {
                   text: "+ Service";
                   variant: "secondary";
                   size: "sm";
-                  clicked => { root.add-to-service(idx); }
+                  clicked => { PresBridge.add-clicked(idx); }
                 }
-              }
-            }
-          }
-
-          card-touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-              root.selected-deck-index = idx;
-              root.deck-selected(idx);
-            }
-            pointer-event(event) => {
-              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
               }
             }
           }
@@ -371,14 +426,39 @@ export component BinPresentationsTab inherits HorizontalLayout {
 
         UiDivider {}
 
-        ScrollView {
+        rows-view := ScrollView {
           vertical-stretch: 1;
-          VerticalLayout {
-            spacing: 0px;
-            alignment: start;
-            for deck[idx] in root.decks: Rectangle {
+          content-width: self.visible-width;
+          content-height: root.decks.length * 32px;
+          changed content-height => {
+            self.content-y = clamp(self.content-y, min(0px, self.visible-height - self.content-height), 0px);
+          }
+
+          // Only the rows on screen exist, as in the grid.
+          private property <int> first: max(0, floor(-self.content-y / 32px));
+          private property <int> on-screen: ceil(self.visible-height / 32px) + 1;
+
+            for slot in max(0, min(rows-view.on-screen, root.decks.length - rows-view.first)): Rectangle {
+              private property <int> idx: rows-view.first + slot;
+              private property <DeckCardData> deck: root.decks[idx];
+              x: 0px;
+              y: idx * 32px;
+              width: rows-view.visible-width;
               height: 32px;
-              background: idx == root.selected-deck-index ? Tokens.select-bg : (dl-t.has-hover ? Tokens.bg-hover : transparent);
+              background: idx == PresBridge.selected ? Tokens.select-bg : (dl-t.has-hover ? Tokens.bg-hover : transparent);
+              dl-t := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                  root.deck-selected(idx);
+                  PresBridge.deck-clicked(idx);
+                }
+                double-clicked => { PresBridge.deck-double-clicked(idx); }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                }
+              }
               HorizontalLayout {
                 padding-left: 10px;
                 padding-right: 10px;
@@ -398,28 +478,30 @@ export component BinPresentationsTab inherits HorizontalLayout {
                 }
                 Text { horizontal-stretch: 1; text: deck.collection; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
                 Text { width: 130px; text: deck.tags; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
-                Text { width: 56px; text: deck.slides-count; font-family: Tokens.font-mono; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
+                Text { width: 56px; text: idx < PresBridge.extra.length ? PresBridge.extra[idx].count : deck.slides-count;font-family: Tokens.font-mono; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
                 Text { width: 80px; text: deck.updated; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
                 HorizontalLayout {
                   width: 84px;
                   alignment: end;
-                  UiButton { y: 3px; text: "+ Service"; variant: "ghost"; size: "sm"; clicked => { root.add-to-service(idx); } }
+                  UiButton { y: 3px; text: "+ Service"; variant: "ghost"; size: "sm"; clicked => { PresBridge.add-clicked(idx); } }
                 }
               }
               Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
-              dl-t := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.selected-deck-index = idx; root.deck-selected(idx); }
-                pointer-event(event) => {
-                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                    root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                  }
-                }
-              }
             }
-          }
         }
       }
+    }
+
+    if root.decks.length == 0 && PresBridge.empty-title != "": UiEmptyState {
+      y: 38px; // below the toolbar
+      width: parent.width;
+      height: parent.height - 38px;
+      has-icon: true;
+      icon: @image-url("../../../../resources/icons/tabler/presentation.svg");
+      title: PresBridge.empty-title;
+      description: PresBridge.empty-text;
+      action-label: PresBridge.empty-action;
+      action-clicked => { PresBridge.empty-clicked(); }
     }
   }
 }

@@ -4,14 +4,73 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { MediaCardData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiIconButton, UiSlider, UiTextInput } from "../primitives/mod.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiIconButton, UiSlider, UiTextInput } from "../primitives/mod.slint";
+import { SideRow } from "./bin_songs.slint";
+
+// Card texts that `MediaCardData` has no field for: type badge and transcode percent ("" = no job).
+export struct MediaExtra { badge: string, job: string }
+
+// The preview pane's item.
+export struct MediaPreview {
+  shown: bool,
+  name: string,
+  kind: string, // video | image | audio
+  duration: string,
+  info: string,
+  warning: string,
+  primary-label: string,
+  can-copy: bool,
+  transcode-label: string, // "" hides the button
+  color-a: color,
+  color-b: color,
+}
+
+// Media tab <-> Rust. The defaults are the demo content.
+export global MediaBridge {
+  in property <[SideRow]> sidebar: [
+    { label: "All Media", count: "6", selected: true },
+    { label: "Backgrounds", count: "0" },
+    { label: "Foregrounds", count: "0" },
+    { label: "Stills", count: "0" },
+    { label: "Outside", count: "0", warn: true },
+  ];
+  in property <[string]> kinds: ["All", "Video", "Image"];
+  in property <int> kind: 0;
+  in-out property <string> query: "";
+  in property <bool> double-show: true; // click mode: 1x previews, 2x shows
+  in property <[MediaExtra]> extra: []; // same order as the cards; empty: LOOP or IMG, no job
+  in property <string> empty-title: "";
+  in property <string> empty-text: "";
+  in property <string> empty-action: "";
+  in property <MediaPreview> preview: {
+    shown: true,
+    name: "Midnight Blue Motion.mp4",
+    kind: "video",
+    duration: "0:45",
+    info: "H264 · 0:45 · Loop",
+    primary-label: "Set Background",
+    color-a: #14305e,
+    color-b: #14305e,
+  };
+
+  callback sidebar-clicked(int);
+  callback new-playlist-clicked();
+  callback kind-clicked(int);
+  callback search-edited(string);
+  callback card-clicked(int);
+  callback card-double-clicked(int);
+  callback empty-clicked();
+  callback import-clicked();
+  callback click-mode-clicked();
+  callback preview-closed();
+  callback primary-clicked();
+  callback add-clicked();
+  callback copy-clicked();
+  callback transcode-clicked();
+}
 
 export component BinMediaTab inherits HorizontalLayout {
   in property <[MediaCardData]> media-items: [];
-  in-out property <int> selected-playlist: 0;
-  in-out property <int> preview-index: 1; // second clip previewed, as in the React scene (-1 = empty state)
-  in-out property <string> search-query: "";
-  in-out property <int> selected-kind: 0; // 0 All, 1 Video, 2 Image, 3 Audio (type chips)
   in-out property <bool> preview-playing: false;
   in-out property <float> scrub-pos: 0.0; // React starts a fresh preview at 0:00
 
@@ -44,16 +103,10 @@ export component BinMediaTab inherits HorizontalLayout {
         }
       }
 
-      for pl[idx] in [
-        { label: "All Media", count: "6", warn: false },
-        { label: "Backgrounds", count: "0", warn: false },
-        { label: "Foregrounds", count: "0", warn: false },
-        { label: "Stills", count: "0", warn: false },
-        { label: "Outside", count: "0", warn: true },
-      ]: Rectangle {
+      for pl[idx] in MediaBridge.sidebar: Rectangle {
         height: 26px;
         border-radius: Tokens.radius-sm;
-        background: idx == root.selected-playlist
+        background: pl.selected
           ? Tokens.select-bg
           : (p-touch.has-hover ? Tokens.bg-hover : transparent);
 
@@ -65,9 +118,10 @@ export component BinMediaTab inherits HorizontalLayout {
             text: pl.label;
             font-family: Tokens.font-ui;
             font-size: Tokens.font-size-12;
-            font-weight: idx == root.selected-playlist ? 600 : 400;
-            color: idx == root.selected-playlist ? Tokens.text-primary : Tokens.text-secondary;
+            font-weight: pl.selected ? 600 : 400;
+            color: pl.selected ? Tokens.text-primary : Tokens.text-secondary;
             vertical-alignment: center;
+            overflow: elide;
           }
           Text {
             text: pl.count;
@@ -80,7 +134,7 @@ export component BinMediaTab inherits HorizontalLayout {
 
         p-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { root.selected-playlist = idx; }
+          clicked => { MediaBridge.sidebar-clicked(idx); }
         }
       }
 
@@ -107,7 +161,10 @@ export component BinMediaTab inherits HorizontalLayout {
             vertical-alignment: center;
           }
         }
-        add-pl-t := TouchArea { mouse-cursor: pointer; }
+        add-pl-t := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { MediaBridge.new-playlist-clicked(); }
+        }
       }
     }
   }
@@ -139,7 +196,8 @@ export component BinMediaTab inherits HorizontalLayout {
             UiTextInput {
               width: parent.width;
               placeholder: "Search media...";
-              text <=> root.search-query;
+              text <=> MediaBridge.query;
+              edited(value) => { MediaBridge.search-edited(value); }
               has-leading-icon: true;
               leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
             }
@@ -170,11 +228,11 @@ export component BinMediaTab inherits HorizontalLayout {
             spacing: 6px;
             height: 24px;
             y: (parent.height - 24px) / 2;
-            for kind[idx] in ["All", "Video", "Image"]: UiChip {
+            for kind[idx] in MediaBridge.kinds: UiChip {
               text: kind;
               medium: true;
-              selected: idx == root.selected-kind;
-              clicked => { root.selected-kind = idx; }
+              selected: idx == MediaBridge.kind;
+              clicked => { MediaBridge.kind-clicked(idx); }
             }
           }
 
@@ -199,9 +257,20 @@ export component BinMediaTab inherits HorizontalLayout {
 
         content-width: self.visible-width;
         content-height: pad * 2 + rows * card-h + max(0, rows - 1) * gap;
+        // A filter can shorten the grid while it is scrolled down.
+        changed content-height => {
+          self.content-y = clamp(self.content-y, min(0px, self.visible-height - self.content-height), 0px);
+        }
 
-        for item[idx] in root.media-items: Rectangle {
-          private property <bool> is-prev: idx == root.preview-index && !item.is-live;
+        // Only the cards on screen exist; scrolling gives them other items.
+        private property <int> first: max(0, floor((-self.content-y - pad) / (card-h + gap))) * cols;
+        private property <int> on-screen: (ceil(self.visible-height / (card-h + gap)) + 1) * cols;
+
+        for slot in max(0, min(on-screen, root.media-items.length - first)): Rectangle {
+          private property <int> idx: first + slot;
+          private property <MediaCardData> item: root.media-items[idx];
+          private property <bool> is-prev: item.is-preview && !item.is-live;
+          private property <string> job: idx < MediaBridge.extra.length ? MediaBridge.extra[idx].job : "";
           x: pad + mod(idx, cols) * (card-w + gap);
           y: pad + floor(idx / cols) * (card-h + gap);
           width: card-w;
@@ -230,7 +299,7 @@ export component BinMediaTab inherits HorizontalLayout {
 
                 // Top-left: the type marker (LOOP / IMG) in the mono font
                 UiBadge {
-                  text: item.kind == "video" ? "LOOP" : "IMG";
+                  text: idx < MediaBridge.extra.length ? MediaBridge.extra[idx].badge : (item.kind == "video" ? "LOOP" : "IMG");
                   tone: "neutral";
                   mono: true;
                 }
@@ -238,7 +307,8 @@ export component BinMediaTab inherits HorizontalLayout {
                 Rectangle { horizontal-stretch: 1; }
 
                 // React: LIVE is a solid accent badge, PREVIEW the info tone, both in the UI font
-                if item.is-live: Rectangle {
+                if job != "": UiBadge { text: job; tone: "warning"; }
+                if job == "" && item.is-live: Rectangle {
                   width: live-txt.preferred-width + 12px;
                   height: 20px;
                   border-radius: Tokens.radius-sm;
@@ -256,9 +326,17 @@ export component BinMediaTab inherits HorizontalLayout {
                     vertical-alignment: center;
                   }
                 }
-                if is-prev: UiBadge { text: "PREVIEW"; tone: "info"; }
+                if job == "" && is-prev: UiBadge { text: "PREVIEW"; tone: "info"; }
                 // Top-right slot holds one badge: LIVE, then PREVIEW, then "! outside" (hidden while live or previewed)
-                if item.is-outside && !item.is-live && !is-prev: UiBadge { text: "! outside"; tone: "warning"; }
+                if job == "" && item.is-outside && !item.is-live && !is-prev: UiBadge { text: "! outside"; tone: "warning"; }
+              }
+
+              if job != "": Rectangle {
+                x: 0px;
+                y: parent.height - 3px;
+                width: parent.width * item.transcode-pct / 100;
+                height: 3px;
+                background: Tokens.accent-default;
               }
             }
 
@@ -292,9 +370,10 @@ export component BinMediaTab inherits HorizontalLayout {
           m-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => {
-              root.preview-index = idx;
               root.media-clicked(idx);
+              MediaBridge.card-clicked(idx);
             }
+            double-clicked => { MediaBridge.card-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                 root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -303,6 +382,18 @@ export component BinMediaTab inherits HorizontalLayout {
           }
         }
       }
+    }
+
+    if root.media-items.length == 0 && MediaBridge.empty-title != "": UiEmptyState {
+      y: 38px; // below the toolbar
+      width: parent.width;
+      height: parent.height - 38px;
+      has-icon: true;
+      icon: @image-url("../../../../resources/icons/tabler/photo.svg");
+      title: MediaBridge.empty-title;
+      description: MediaBridge.empty-text;
+      action-label: MediaBridge.empty-action;
+      action-clicked => { MediaBridge.empty-clicked(); }
     }
   }
 
@@ -331,7 +422,7 @@ export component BinMediaTab inherits HorizontalLayout {
           color: Tokens.info-fg;
           vertical-alignment: center;
         }
-        if root.preview-index >= 0: UiIconButton {
+        if MediaBridge.preview.shown: UiIconButton {
           size: "sm";
           width: 18px;
           height: 18px;
@@ -340,12 +431,12 @@ export component BinMediaTab inherits HorizontalLayout {
           label: "Close Preview";
           icon: @image-url("../../../../resources/icons/tabler/x.svg");
           icon-size: 14px;
-          clicked => { root.preview-index = -1; }
+          clicked => { MediaBridge.preview-closed(); }
         }
       }
 
       // Empty state: 16:9 canvas box (React draws a dashed border; Slint has none, so a solid one is used)
-      if root.preview-index < 0: Rectangle {
+      if !MediaBridge.preview.shown: Rectangle {
         height: (parent.width - 16px) * 9 / 16;
         border-radius: Tokens.radius-sm;
         border-width: 1px;
@@ -374,23 +465,27 @@ export component BinMediaTab inherits HorizontalLayout {
         }
       }
 
-      if root.preview-index < 0: Rectangle { vertical-stretch: 1; }
+      if !MediaBridge.preview.shown: Rectangle { vertical-stretch: 1; }
 
-      if root.preview-index >= 0 && root.preview-index < root.media-items.length: VerticalLayout {
+      if MediaBridge.preview.shown: VerticalLayout {
         vertical-stretch: 1;
         spacing: 6px;
         alignment: start; // keep natural heights; React stacks poster, info and buttons from the top
 
         Rectangle {
-          height: (parent.width) * 9 / 16; // 16:9 poster across the pane, as React
+          // 16:9 poster across the pane, as React; shorter when a second button row or a warning
+          // needs the room (React's pane scrolls instead).
+          height: (parent.width) * 9 / 16
+            - (MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "" ? 36px : 0px)
+            - (MediaBridge.preview.warning != "" ? 30px : 0px);
           border-radius: Tokens.radius-sm;
           border-width: 1px;
           border-color: Tokens.border-default;
-          background: @linear-gradient(135deg, root.media-items[root.preview-index].bg-color-a 0%, root.media-items[root.preview-index].bg-color-b 100%);
+          background: @linear-gradient(135deg, MediaBridge.preview.color-a 0%, MediaBridge.preview.color-b 100%);
           clip: true;
 
           // Video scrub overlay bar
-          if root.media-items[root.preview-index].kind == "video": Rectangle {
+          if MediaBridge.preview.kind == "video": Rectangle {
             y: parent.height - 26px;
             width: parent.width;
             height: 26px;
@@ -412,7 +507,7 @@ export component BinMediaTab inherits HorizontalLayout {
               }
               Text { text: "0:00"; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text; vertical-alignment: center; }
               UiSlider { horizontal-stretch: 1; y: 4px; value <=> root.scrub-pos; }
-              Text { text: root.media-items[root.preview-index].duration; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text-muted; vertical-alignment: center; }
+              Text { text: MediaBridge.preview.duration; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text-muted; vertical-alignment: center; }
             }
           }
         }
@@ -422,7 +517,7 @@ export component BinMediaTab inherits HorizontalLayout {
           spacing: 2px;
           alignment: start;
           Text {
-            text: root.media-items[root.preview-index].name;
+            text: MediaBridge.preview.name;
             font-family: Tokens.font-ui;
             font-size: Tokens.font-size-12;
             font-weight: 600;
@@ -431,18 +526,52 @@ export component BinMediaTab inherits HorizontalLayout {
           }
 
           Text {
-            text: (root.media-items[root.preview-index].kind == "video" ? "H264 · " + root.media-items[root.preview-index].duration + " · Loop" : "IMAGE · " + root.media-items[root.preview-index].resolution);
+            text: MediaBridge.preview.info;
             font-family: Tokens.font-mono;
             font-size: 10px;
             color: Tokens.text-muted;
             height: 12px;
           }
+          if MediaBridge.preview.warning != "": Text {
+            text: MediaBridge.preview.warning;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.warning-fg;
+            wrap: word-wrap;
+          }
         }
 
         HorizontalLayout {
           spacing: 6px;
-          UiButton { horizontal-stretch: 1; text: "Set Background"; variant: "primary"; size: "sm"; }
-          UiButton { text: "+ Service"; variant: "secondary"; size: "sm"; }
+          UiButton {
+            horizontal-stretch: 1;
+            text: MediaBridge.preview.primary-label;
+            variant: "primary";
+            size: "sm";
+            clicked => { MediaBridge.primary-clicked(); }
+          }
+          UiButton {
+            text: "+ Service";
+            variant: "secondary";
+            size: "sm";
+            clicked => { MediaBridge.add-clicked(); }
+          }
+        }
+        if MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "": HorizontalLayout {
+          spacing: 6px;
+          alignment: start;
+          if MediaBridge.preview.can-copy: UiButton {
+            text: "Copy In";
+            variant: "secondary";
+            size: "sm";
+            clicked => { MediaBridge.copy-clicked(); }
+          }
+          if MediaBridge.preview.transcode-label != "": UiButton {
+            text: MediaBridge.preview.transcode-label;
+            variant: "secondary";
+            size: "sm";
+            clicked => { MediaBridge.transcode-clicked(); }
+          }
         }
       }
     }

@@ -4,6 +4,8 @@
 
 import { Tokens } from "../tokens.slint";
 import { UiButton } from "./atoms.slint";
+import { UiFocus } from "./focus.slint";
+import { UiVScroll } from "./scroll.slint";
 
 // 19. Tooltip -- elevated hover/focus caption with optional shortcut badge
 export component UiTooltip inherits Rectangle {
@@ -41,6 +43,17 @@ export component UiTooltip inherits Rectangle {
   }
 }
 
+// Mark in front of a submenu row: `none` has no mark column, `off` leaves it empty.
+export enum UiMenuMark { none, off, check, dot }
+
+export struct UiSubmenuItem {
+  id: string,
+  label: string,
+  disabled: bool,
+  mark: UiMenuMark,
+  separator-above: bool, // on the last row only: SubmenuSurface places its rows by it
+}
+
 // 20. ContextMenu surface -- dark menu card rendered inside PopupWindow
 export struct UiContextMenuItem {
   id: string,
@@ -51,14 +64,151 @@ export struct UiContextMenuItem {
   disabled: bool,
   has-submenu: bool,
   icon: image, // optional 14 px leading icon (React menu items carry one; empty = no icon column)
+  submenu: [UiSubmenuItem], // rows of the submenu when `has-submenu`
+  submenu-labels: string, // the submenu's labels, one per line: the widest one sets its width
 }
 
+// The second level of a menu. Scrolls when it is taller than `limit-h`; builds only the rows on screen.
+component SubmenuSurface inherits Rectangle {
+  in property <[UiSubmenuItem]> items: [];
+  in property <string> labels: "";
+  in property <length> limit-h: 10000px;
+  callback item-clicked(string);
+  callback hovered();
+
+  private property <int> count: root.items.length;
+  private property <length> rows-h: root.count * 28px + (root.count > 0 && root.items[root.count - 1].separator-above ? 9px : 0px);
+  private property <length> mark-w: root.count > 0 && root.items[0].mark != UiMenuMark.none ? 24px : 0px;
+
+  // 26 = 5 px padding + 8 px row padding each side; +4 as in UiContextMenuSurface
+  width: clamp(widest.preferred-width + root.mark-w + 30px, 196px, 420px);
+  height: min(root.rows-h + 10px, root.limit-h);
+  background: Tokens.bg-elevated;
+  border-color: Tokens.border-default;
+  border-width: 1px;
+  border-radius: Tokens.radius-md;
+  drop-shadow-offset-y: 12px;
+  drop-shadow-blur: 28px;
+  drop-shadow-color: #0000008c;
+
+  widest := Text {
+    visible: false;
+    text: root.labels;
+    font-family: Tokens.font-ui;
+    font-size: Tokens.font-size-13;
+    font-weight: 500;
+  }
+
+  TouchArea {} // a click between the rows does not close the menu
+
+  list := UiVScroll {
+    x: 5px;
+    y: 5px;
+    width: parent.width - 10px;
+    height: parent.height - 10px;
+    content-h: root.rows-h;
+
+    private property <int> first: floor(self.scroll-y / 28px);
+    private property <int> slots: min(root.count, ceil(self.height / 28px) + 1);
+
+    for slot in list.slots: Rectangle {
+      private property <int> idx: list.first + slot;
+      private property <UiSubmenuItem> item: root.items[self.idx];
+
+      visible: self.idx < root.count;
+      x: 0px;
+      y: self.idx * 28px + (self.item.separator-above ? 9px : 0px);
+      width: list.inner-width;
+      height: 28px;
+      border-radius: Tokens.radius-sm;
+      background: !self.item.disabled && touch.has-hover ? Tokens.bg-active : transparent;
+
+      if item.separator-above: Rectangle {
+        x: 4px;
+        y: -5px;
+        width: parent.width - 8px;
+        height: 1px;
+        background: Tokens.border-subtle;
+      }
+
+      if item.mark == UiMenuMark.check: Image {
+        source: @image-url("../../../../resources/icons/tabler/check.svg");
+        width: 14px;
+        height: 14px;
+        x: 9px;
+        y: 7px;
+        colorize: Tokens.text-secondary;
+      }
+
+      if item.mark == UiMenuMark.dot: Rectangle {
+        width: 5px; // tabler point-filled at 12 px
+        height: 5px;
+        x: 13.5px;
+        y: 11.5px;
+        border-radius: 2.5px;
+        background: Tokens.text-secondary;
+      }
+
+      Text {
+        x: item.mark == UiMenuMark.none ? 8px : 32px;
+        width: parent.width - self.x - 8px;
+        height: parent.height;
+        text: item.label;
+        font-family: Tokens.font-ui;
+        font-size: Tokens.font-size-13;
+        font-weight: 500;
+        color: Tokens.text-primary;
+        opacity: item.disabled ? 0.45 : 1.0;
+        vertical-alignment: center;
+        overflow: elide;
+      }
+
+      touch := TouchArea {
+        enabled: !item.disabled;
+        changed has-hover => {
+          if (self.has-hover) {
+            root.hovered();
+          }
+        }
+        clicked => { root.item-clicked(item.id); }
+      }
+    }
+  }
+}
+
+// A menu and its open submenu. The submenu opens beside its row, outside this element's own bounds.
 export component UiContextMenuSurface inherits Rectangle {
   in property <[UiContextMenuItem]> items: [];
+  in property <length> width-adjust: 4px; // Slint's row widths come out 4 px narrower than Chromium's for the same text
+  // Where the menu is in the window; the submenu goes left or up when it does not fit.
+  in property <length> at-x: 0px;
+  in property <length> at-y: 0px;
+  in property <length> window-width: 100000px;
+  in property <length> window-height: 100000px;
+  // Size with the open submenu, for a popup that must enclose both.
+  out property <length> total-width: root.open-index >= 0 ? max(root.width, sub.x + sub.width) : root.width;
+  out property <length> total-height: root.open-index >= 0 ? max(root.height, sub.y + sub.height) : root.height;
   callback item-clicked(string);
 
+  private property <int> open-index: -1; // row whose submenu is open
+  private property <length> open-y: 0px;
+  private property <int> wanted: -1; // row the pointer asks for; it opens after a short delay
+  private property <length> wanted-y: 0px;
+
+  function open-wanted() {
+    root.open-index = root.wanted;
+    root.open-y = root.wanted-y;
+  }
+
+  // Closing waits longer, so the pointer can cross other rows on its way to the submenu.
+  Timer {
+    interval: root.wanted >= 0 ? 100ms : 250ms;
+    running: root.wanted != root.open-index;
+    triggered => { root.open-wanted(); }
+  }
+
   // React .ui-menu-content: min-width 196, padding 4 + 1 border, items 28 px with no gap, separator 1 px + 4 px margins
-  width: max(196px, col.preferred-width + 4px); // +4: Slint's row widths come out 4 px narrower than Chromium's for the same text
+  width: max(196px, col.preferred-width + root.width-adjust);
   height: col.preferred-height;
   background: Tokens.bg-elevated;
   border-color: Tokens.border-default;
@@ -69,11 +219,13 @@ export component UiContextMenuSurface inherits Rectangle {
   drop-shadow-blur: 28px;
   drop-shadow-color: #0000008c;
 
+  TouchArea {} // a click on a separator or a disabled row does not close the menu
+
   col := VerticalLayout {
     padding: 5px;
     spacing: 0px;
 
-    for item in root.items: Rectangle {
+    for item[idx] in root.items: row := Rectangle {
       height: item.is-separator ? 9px : 28px;
       border-radius: Tokens.radius-sm;
       background: !item.is-separator && !item.disabled && touch.has-hover
@@ -127,20 +279,51 @@ export component UiContextMenuSurface inherits Rectangle {
           vertical-alignment: center;
         }
 
-        if item.has-submenu: Image {
-          source: @image-url("../../../../resources/icons/tabler/chevron-right.svg");
-          width: 13px;
-          height: 13px;
-          y: (parent.height - self.height) / 2;
-          colorize: Tokens.text-muted;
+        if item.has-submenu: Rectangle { width: 0px; } // chevron margin-left 8
+
+        if item.has-submenu: Rectangle {
+          width: 14px;
+          Image {
+            source: @image-url("../../../../resources/icons/tabler/chevron-right.svg");
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            colorize: Tokens.text-muted;
+          }
         }
       }
 
       touch := TouchArea {
         enabled: !item.is-separator && !item.disabled;
-        clicked => { root.item-clicked(item.id); }
+        changed has-hover => {
+          if (self.has-hover) {
+            root.wanted = item.has-submenu ? idx : -1;
+            root.wanted-y = row.y;
+          }
+        }
+        clicked => {
+          if (item.has-submenu) {
+            root.wanted = idx;
+            root.wanted-y = row.y;
+            root.open-wanted();
+          } else {
+            root.item-clicked(item.id);
+          }
+        }
       }
     }
+  }
+
+  sub := SubmenuSurface {
+    visible: root.open-index >= 0;
+    items: root.items[root.open-index].submenu;
+    labels: root.items[root.open-index].submenu-labels;
+    limit-h: root.window-height - 8px;
+    // React: 4 px right of the row, which ends 5 px inside the menu; top edge on the row's
+    x: root.at-x + root.width + self.width + 3px > root.window-width ? 1px - self.width : root.width - 1px;
+    y: max(4px - root.at-y, min(root.open-y, root.window-height - 4px - root.at-y - self.height));
+    hovered => { root.wanted = root.open-index; }
+    item-clicked(id) => { root.item-clicked(id); }
   }
 }
 
@@ -152,11 +335,21 @@ export component UiModal inherits Rectangle {
   in property <string> confirm-label: "Confirm";
   in property <string> cancel-label: "Cancel";
   in property <bool> danger: false;
+  in property <bool> confirm-disabled: false;
+  in property <bool> has-confirm: true; // false: only the cancel button, for a dialog that just shows something
   callback confirmed();
   callback cancelled();
 
   visible: root.open;
   background: Tokens.overlay-scrim;
+
+  // The safe button has the focus first.
+  forward-focus: cancel-button;
+  changed open => {
+    if (root.open) {
+      cancel-button.focus();
+    }
+  }
 
   // Clicking scrim closes dialog
   TouchArea {
@@ -175,6 +368,26 @@ export component UiModal inherits Rectangle {
 
     // Absorb clicks inside the modal body
     TouchArea {}
+
+    // Before the first and after the last control: Tab stays in the dialog.
+    FocusScope {
+      width: 1px;
+      height: 1px;
+      focus-on-click: false;
+      focus-gained => { cancel-button.focus(); }
+    }
+
+    FocusScope {
+      focus-on-click: false;
+      focus-on-tab-navigation: false;
+      key-pressed(event) => {
+        if (event.text == Key.Escape) {
+          root.cancelled();
+          return accept;
+        }
+        // No shortcut runs behind the dialog.
+        return event.text == Key.Tab || event.text == Key.Backtab ? reject : accept;
+      }
 
     body-col := VerticalLayout {
       padding: Tokens.space-16;
@@ -204,6 +417,10 @@ export component UiModal inherits Rectangle {
             y: 5px;
             colorize: Tokens.text-secondary;
           }
+          close-focus := UiFocus {
+            radius: Tokens.radius-sm;
+            activated => { root.cancelled(); }
+          }
           close-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => { root.cancelled(); }
@@ -226,19 +443,28 @@ export component UiModal inherits Rectangle {
         spacing: Tokens.space-8;
         alignment: end;
 
-        UiButton {
+        cancel-button := UiButton {
           text: root.cancel-label;
           variant: "secondary";
           size: "sm";
           clicked => { root.cancelled(); }
         }
-        UiButton {
+        if root.has-confirm: UiButton {
           text: root.confirm-label;
+          disabled: root.confirm-disabled;
           variant: root.danger ? "danger" : "primary";
           size: "sm";
           clicked => { root.confirmed(); }
         }
       }
+    }
+    }
+
+    FocusScope {
+      width: 1px;
+      height: 1px;
+      focus-on-click: false;
+      focus-gained => { close-focus.focus(); }
     }
   }
 }

@@ -1,0 +1,61 @@
+// ui/panels/name_dialog.slint -- Dialog that asks for the name of a new collection or playlist.
+// Layer: ui  Rank: 3 (feature panel; one dialog for React's three in SongsTab, PresentationsTab and MediaTab)
+// Invariant: Rust sets the texts and `open`; an empty name cannot be confirmed.
+
+import { UiModal, UiTextInput } from "../primitives/mod.slint";
+
+export global NameDialog {
+  in property <bool> open: false;
+  in property <string> title: "";
+  in property <string> description: "";
+  in property <string> label: "";
+  in property <string> placeholder: "";
+  in property <string> confirm-label: "";
+  in-out property <string> text: "";
+
+  callback confirmed(string);
+  callback cancelled();
+}
+
+component NameDialogForm inherits FocusScope {
+  private property <bool> has-name: NameDialog.text != ""; // Rust also refuses a name of spaces only
+
+  function confirm() {
+    if (root.has-name) {
+      NameDialog.confirmed(NameDialog.text);
+    }
+  }
+
+  init => { field.focus(); }
+
+  key-pressed(event) => {
+    if (event.text == Key.Escape) {
+      NameDialog.cancelled();
+    }
+    return accept; // no shortcut runs behind the dialog
+  }
+
+  UiModal {
+    open: true;
+    title: NameDialog.title;
+    description: NameDialog.description;
+    confirm-label: NameDialog.confirm-label;
+    confirm-disabled: !root.has-name;
+    confirmed => { root.confirm(); }
+    cancelled => { NameDialog.cancelled(); }
+
+    field := UiTextInput {
+      label: NameDialog.label;
+      placeholder: NameDialog.placeholder;
+      text <=> NameDialog.text;
+      accepted => { root.confirm(); }
+    }
+  }
+}
+
+export component NameDialogView inherits Rectangle {
+  if NameDialog.open: NameDialogForm {
+    width: root.width;
+    height: root.height;
+  }
+}

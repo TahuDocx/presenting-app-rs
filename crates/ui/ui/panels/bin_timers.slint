@@ -5,25 +5,56 @@ import { Tokens } from "../tokens.slint";
 import { TimerRowData } from "../models.slint";
 import { UiButton, UiIconButton, UiSelect, UiTextInput, UiVScroll } from "../primitives/mod.slint";
 
+// What the tab and the bin header show and report (card 131 fills it); the defaults are the demo content.
+export global TimersBridge {
+  in property <int> selected-index: 0;
+  in property <int> mode-index: 0; // 0=CD, 1=To Time, 2=Up, 3=Clock
+  in-out property <string> duration-draft: "05:00"; // duration or target time
+  in-out property <string> end-draft: "";
+  in-out property <string> threshold-draft: "";
+  in property <bool> time-editable: true;
+  in property <string> readout: ""; // shown instead of the input when the time cannot be typed
+  in-out property <int> placement-index: 0;
+  in property <int> clock-format-index: 0; // 0=Auto, 1=12H, 2=24H
+  in property <string> auto-label: "Auto";
+  in property <bool> show-out: false;
+  in property <bool> show-stage: true;
+  in property <bool> allow-overrun: false;
+  in property <bool> running: false;
+  in property <[bool]> clock-12h: [true, true, true, true]; // per row
+  in property <bool> has-target: true;
+  in-out property <int> renaming-index: -1;
+  in-out property <string> rename-draft: "";
+  in property <bool> header-visible: true;
+  in property <bool> header-running: false;
+
+  callback row-clicked(int);
+  callback rename-started(int);
+  callback rename-committed();
+  callback play-clicked(int);
+  callback out-clicked(int);
+  callback stage-clicked(int);
+  callback format-clicked(int);
+  callback kind-chosen(int);
+  callback draft-accepted();
+  callback nudge-clicked(int); // minutes
+  callback placement-chosen(int);
+  callback preset-clicked(int); // minutes
+  callback target-clicked();
+  callback adjust-out-clicked();
+  callback adjust-stage-clicked();
+  callback overrun-clicked();
+  callback clock-format-chosen(int);
+  callback start-pause-clicked();
+  callback reset-clicked();
+  callback hide-clicked();
+  callback header-clicked();
+}
+
 export component BinTimersTab inherits Rectangle {
   in property <[TimerRowData]> timers: [];
-  in-out property <int> selected-timer-index: 0;
-  in-out property <int> mode-tab-index: 0; // 0=CD, 1=To Time, 2=Up, 3=Clock
-  in-out property <string> duration-draft: "05:00";
-  in-out property <string> end-message-draft: "";
-  in-out property <string> threshold-draft: "";
-  in-out property <int> placement-index: 0;
-  in-out property <int> clock-format-index: 0; // 0=Auto, 1=12H, 2=24H
-  in-out property <bool> show-out: false;
-  in-out property <bool> show-stg: true;
-  in-out property <bool> allow-overrun: false;
-  in-out property <bool> timer-running: false;
-  in-out property <bool> clock-12h: true; // React clock format auto = 12 h in the shot
-  in-out property <int> renaming-timer-index: -1;
-  in-out property <string> rename-draft: "";
 
   callback timer-context-menu(int, length, length);
-  callback timer-renamed(string, string);
   callback input-context-menu(length, length);
 
   background: Tokens.bg-base;
@@ -45,149 +76,172 @@ export component BinTimersTab inherits Rectangle {
       content-h: 8px * 2 + root.timers.length * 44px + max(0, root.timers.length - 1) * 6px;
 
       for timer[idx] in root.timers: Rectangle {
-        private property <bool> is-sel: idx == root.selected-timer-index;
         x: 10px;
         y: 8px + idx * 50px;
         width: parent.width - 20px;
         height: 44px;
         border-radius: Tokens.radius-md;
         border-width: 1px;
-        background: timer.is-running ? Tokens.accent-subtle : (is-sel ? Tokens.select-bg : (row-t.has-hover ? Tokens.bg-hover : Tokens.bg-surface));
-        border-color: timer.is-running ? Tokens.accent-default : (is-sel ? Tokens.select-border : Tokens.border-subtle); // inactive: no visible border
+        background: timer.is-running ? Tokens.accent-subtle : (timer.is-selected ? Tokens.select-bg : (row-t.has-hover ? Tokens.bg-hover : Tokens.bg-surface));
+        border-color: timer.is-running ? Tokens.accent-default : (timer.is-selected ? Tokens.select-border : Tokens.border-subtle); // inactive: no visible border
 
-        HorizontalLayout {
-          padding-left: 10px;
-          padding-right: 10px;
-          padding-top: 7px;
-          padding-bottom: 7px;
-          spacing: 10px;
-
-          // Kind pill: min 34 x 22, bg-canvas, 10/700
-          Rectangle {
-            width: max(34px, pill-txt.preferred-width + 12px);
-            height: 22px;
-            y: (parent.height - self.height) / 2;
-            border-radius: Tokens.radius-sm;
-            border-width: 1px;
-            background: timer.is-running ? Tokens.accent-subtle : Tokens.bg-elevated;
-            border-color: timer.is-running ? Tokens.accent-default : Tokens.border-default;
-            pill-txt := Text {
-              width: parent.width;
-              height: parent.height;
-              text: timer.kind-badge;
-              font-family: Tokens.font-mono;
-              font-size: 10px;
-              font-weight: 700;
-              color: timer.is-running ? Tokens.accent-text : Tokens.text-secondary;
-              horizontal-alignment: center;
-              vertical-alignment: center;
-            }
-          }
-
-          if idx != root.renaming-timer-index: Text {
-            horizontal-stretch: 1;
-            text: timer.label;
-            font-family: Tokens.font-ui;
-            font-size: Tokens.font-size-13;
-            font-weight: 600;
-            color: Tokens.text-primary;
-            vertical-alignment: center;
-            overflow: elide;
-          }
-
-          if idx == root.renaming-timer-index: UiTextInput {
-            horizontal-stretch: 1;
-            height: 24px;
-            y: (parent.height - self.height) / 2;
-            text <=> root.rename-draft;
-            accepted(val) => {
-              root.timer-renamed(timer.id, val);
-              root.renaming-timer-index = -1;
-            }
-            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
-          }
-
-          Text {
-            text: timer.display;
-            font-family: Tokens.font-mono;
-            font-size: Tokens.font-size-14;
-            font-weight: 700;
-            color: timer.is-running ? Tokens.accent-text : Tokens.text-primary;
-            vertical-alignment: center;
-          }
-
-          // Per-row actions grouped tightly (gap 4 px) matching TimersTab.tsx
-          HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: 4px;
-
-            if timer.kind == "clock": UiButton {
-              y: (parent.height - self.height) / 2;
-              height: 24px;
-              pad-x: 8px;
-              label-px: 11px;
-              width: 36px;
-              text: root.clock-12h ? "12h" : "24h";
-              variant: "secondary";
-              size: "sm";
-              mono: true;
-              clicked => { root.clock-12h = !root.clock-12h; }
-            }
-
-            if timer.kind != "clock": UiIconButton {
-              y: (parent.height - self.height) / 2;
-              size: "sm";
-              variant: timer.is-running ? "primary" : "ghost";
-              label: timer.is-running ? "Pause" : "Start";
-              icon: timer.is-running
-                ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
-                : @image-url("../../../../resources/icons/tabler/player-play.svg");
-              icon-size: 14px;
-            }
-
-            UiButton {
-              y: (parent.height - self.height) / 2;
-              height: 24px;
-              pad-x: 8px;
-              label-px: 11px;
-              width: 36px;
-              text: "Out";
-              variant: "secondary";
-              size: "sm";
-              active: timer.show-output;
-              active-tone: "accent-subtle";
-            }
-
-            UiButton {
-              y: (parent.height - self.height) / 2;
-              height: 24px;
-              pad-x: 8px;
-              label-px: 11px;
-              width: 36px;
-              text: "Stg";
-              variant: "secondary";
-              size: "sm";
-              active: timer.show-stage;
-              active-tone: "success-subtle";
-            }
-          }
-        }
-
+        // The row's buttons are children, so they get their own clicks.
         row-t := TouchArea {
           mouse-cursor: pointer;
-          clicked => {
-            root.selected-timer-index = idx;
-            root.mode-tab-index = idx;
-          }
-          double-clicked => {
-            root.selected-timer-index = idx;
-            root.renaming-timer-index = idx;
-            root.rename-draft = timer.label;
-          }
+          clicked => { TimersBridge.row-clicked(idx); }
+          double-clicked => { TimersBridge.rename-started(idx); }
           pointer-event(event) => {
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-              root.selected-timer-index = idx;
               root.timer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+          }
+
+          HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            spacing: 10px;
+
+            // Kind pill: min 34 x 22, bg-canvas, 10/700
+            Rectangle {
+              width: max(34px, pill-txt.preferred-width + 12px);
+              height: 22px;
+              y: (parent.height - self.height) / 2;
+              border-radius: Tokens.radius-sm;
+              border-width: 1px;
+              background: timer.is-running ? Tokens.accent-subtle : Tokens.bg-elevated;
+              border-color: timer.is-running ? Tokens.accent-default : Tokens.border-default;
+              pill-txt := Text {
+                width: parent.width;
+                height: parent.height;
+                text: timer.kind-badge;
+                font-family: Tokens.font-mono;
+                font-size: 10px;
+                font-weight: 700;
+                color: timer.is-running ? Tokens.accent-text : Tokens.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+              }
+            }
+
+            if idx != TimersBridge.renaming-index: Text {
+              horizontal-stretch: 1;
+              text: timer.label;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-13;
+              font-weight: 600;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+              overflow: elide;
+            }
+
+            // Name editor: looks like UiTextInput, but takes the focus at once and keeps the name when it loses it.
+            if idx == TimersBridge.renaming-index: Rectangle {
+              horizontal-stretch: 1;
+              height: 26px;
+              y: (parent.height - self.height) / 2;
+              border-radius: Tokens.radius-md;
+              border-width: 1px;
+              border-color: name-input.has-focus ? Tokens.ring-focus : Tokens.border-default;
+              background: Tokens.bg-surface;
+              clip: true;
+
+              name-input := TextInput {
+                x: 8px;
+                width: parent.width - 16px;
+                height: parent.height;
+                text <=> TimersBridge.rename-draft;
+                font-family: Tokens.font-ui;
+                font-size: 12px;
+                color: Tokens.text-primary;
+                selection-background-color: Tokens.accent-subtle;
+                selection-foreground-color: Tokens.text-primary;
+                vertical-alignment: center;
+                init => {
+                  self.focus();
+                  self.select-all();
+                }
+                accepted => { TimersBridge.rename-committed(); }
+                changed has-focus => {
+                  if (!self.has-focus) { TimersBridge.rename-committed(); }
+                }
+                key-pressed(event) => {
+                  if (event.text == Key.Escape) {
+                    TimersBridge.renaming-index = -1;
+                    return accept;
+                  }
+                  return reject;
+                }
+              }
+            }
+
+            Text {
+              text: timer.display;
+              font-family: Tokens.font-mono;
+              font-size: Tokens.font-size-14;
+              font-weight: 700;
+              color: timer.is-running ? Tokens.accent-text : Tokens.text-primary;
+              vertical-alignment: center;
+            }
+
+            // Per-row actions grouped tightly (gap 4 px) matching TimersTab.tsx
+            HorizontalLayout {
+              horizontal-stretch: 0;
+              spacing: 4px;
+
+              if timer.kind == "clock": UiButton {
+                y: (parent.height - self.height) / 2;
+                height: 24px;
+                pad-x: 8px;
+                label-px: 11px;
+                width: 36px;
+                text: TimersBridge.clock-12h[idx] ? "12h" : "24h";
+                variant: "secondary";
+                size: "sm";
+                mono: true;
+                clicked => { TimersBridge.format-clicked(idx); }
+              }
+
+              if timer.kind != "clock": UiIconButton {
+                y: (parent.height - self.height) / 2;
+                size: "sm";
+                variant: timer.is-running ? "primary" : "ghost";
+                label: (timer.is-running ? "Pause " : "Start ") + timer.label;
+                icon: timer.is-running
+                  ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+                  : @image-url("../../../../resources/icons/tabler/player-play.svg");
+                icon-size: 14px;
+                clicked => { TimersBridge.play-clicked(idx); }
+              }
+
+              UiButton {
+                y: (parent.height - self.height) / 2;
+                height: 24px;
+                pad-x: 8px;
+                label-px: 11px;
+                width: 36px;
+                text: "Out";
+                variant: "secondary";
+                size: "sm";
+                active: timer.show-output;
+                active-tone: "accent-subtle";
+                clicked => { TimersBridge.out-clicked(idx); }
+              }
+
+              UiButton {
+                y: (parent.height - self.height) / 2;
+                height: 24px;
+                pad-x: 8px;
+                label-px: 11px;
+                width: 36px;
+                text: "Stg";
+                variant: "secondary";
+                size: "sm";
+                active: timer.show-stage;
+                active-tone: "success-subtle";
+                clicked => { TimersBridge.stage-clicked(idx); }
+              }
             }
           }
         }
@@ -236,7 +290,7 @@ export component BinTimersTab inherits Rectangle {
             vertical-alignment: center;
           }
           Text {
-            text: root.placement-index == 0 ? "Top-Right" : (root.placement-index == 1 ? "Top-Left" : (root.placement-index == 2 ? "Bottom-Right" : "Bottom-Left"));
+            text: TimersBridge.placement-index == 0 ? "Top-Right" : (TimersBridge.placement-index == 1 ? "Top-Left" : (TimersBridge.placement-index == 2 ? "Bottom-Right" : "Bottom-Left"));
             font-family: Tokens.font-mono;
             font-size: 11px;
             font-weight: 600;
@@ -263,21 +317,21 @@ export component BinTimersTab inherits Rectangle {
 
             for label[idx] in ["CD", "To Time", "Up", "Clock"]: Rectangle {
               border-radius: Tokens.radius-sm;
-              border-width: idx == root.mode-tab-index ? 1px : 0px;
+              border-width: idx == TimersBridge.mode-index ? 1px : 0px;
               border-color: Tokens.select-border;
-              background: idx == root.mode-tab-index ? Tokens.select-bg : (mode-t.has-hover ? Tokens.bg-hover : transparent);
+              background: idx == TimersBridge.mode-index ? Tokens.select-bg : (mode-t.has-hover ? Tokens.bg-hover : transparent);
               Text {
                 width: parent.width;
                 height: parent.height;
                 text: label;
                 font-family: Tokens.font-ui;
                 font-size: Tokens.font-size-12;
-                font-weight: idx == root.mode-tab-index ? 600 : 500;
-                color: idx == root.mode-tab-index ? Tokens.text-primary : Tokens.text-secondary;
+                font-weight: idx == TimersBridge.mode-index ? 600 : 500;
+                color: idx == TimersBridge.mode-index ? Tokens.text-primary : Tokens.text-secondary;
                 horizontal-alignment: center;
                 vertical-alignment: center;
               }
-              mode-t := TouchArea { mouse-cursor: pointer; clicked => { root.mode-tab-index = idx; } }
+              mode-t := TouchArea { mouse-cursor: pointer; clicked => { TimersBridge.kind-chosen(idx); } }
             }
           }
         }
@@ -286,24 +340,47 @@ export component BinTimersTab inherits Rectangle {
         HorizontalLayout {
           height: 32px;
           spacing: 6px;
-          UiTextInput {
+          if TimersBridge.time-editable: UiTextInput {
             width: 82px;
             field-height: 32px;
-            text <=> root.duration-draft;
-            placeholder: root.mode-tab-index == 1 ? "10:30" : "05:00";
+            text <=> TimersBridge.duration-draft;
+            placeholder: TimersBridge.mode-index == 1 ? "10:30" : "05:00";
             mono: true;
+            accepted => { TimersBridge.draft-accepted(); }
             context-menu-requested(x, y) => { root.input-context-menu(x, y); }
           }
-          UiButton { y: 3px; text: "-1m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
-          UiButton { y: 3px; text: "+1m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
-          UiButton { y: 3px; text: "+5m"; variant: "secondary"; size: "sm"; mono: true; disabled: root.mode-tab-index == 3; }
+          // React .studio-timers-readonly-value
+          if !TimersBridge.time-editable: Rectangle {
+            width: max(82px, readout-txt.preferred-width + 22px);
+            height: 30px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: Tokens.border-default;
+            background: Tokens.bg-surface;
+            readout-txt := Text {
+              width: parent.width;
+              height: parent.height;
+              text: TimersBridge.readout;
+              font-family: Tokens.font-mono;
+              font-size: Tokens.font-size-13;
+              font-weight: 600;
+              color: Tokens.text-primary;
+              horizontal-alignment: center;
+              vertical-alignment: center;
+            }
+          }
+          UiButton { y: 3px; text: "-1m"; variant: "secondary"; size: "sm"; mono: true; disabled: TimersBridge.mode-index == 3; clicked => { TimersBridge.nudge-clicked(-1); } }
+          UiButton { y: 3px; text: "+1m"; variant: "secondary"; size: "sm"; mono: true; disabled: TimersBridge.mode-index == 3; clicked => { TimersBridge.nudge-clicked(1); } }
+          UiButton { y: 3px; text: "+5m"; variant: "secondary"; size: "sm"; mono: true; disabled: TimersBridge.mode-index == 3; clicked => { TimersBridge.nudge-clicked(5); } }
           Rectangle { horizontal-stretch: 1; }
           UiSelect {
             width: 140px;
             height: 32px;
             options: ["Top-Right", "Top-Left", "Bottom-Right", "Bottom-Left"];
-            selected-index <=> root.placement-index;
+            selected-index <=> TimersBridge.placement-index;
             compact: true;
+            changed(index) => { TimersBridge.placement-chosen(index); }
           }
         }
 
@@ -317,27 +394,27 @@ export component BinTimersTab inherits Rectangle {
             variant: "secondary";
             size: "sm";
             mono: true;
-            clicked => { root.duration-draft = "05:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+            clicked => { TimersBridge.preset-clicked(5); }
           }
           UiButton {
             text: "10:00";
             variant: "secondary";
             size: "sm";
             mono: true;
-            clicked => { root.duration-draft = "10:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+            clicked => { TimersBridge.preset-clicked(10); }
           }
           UiButton {
             text: "15:00";
             variant: "secondary";
             size: "sm";
             mono: true;
-            clicked => { root.duration-draft = "15:00"; root.mode-tab-index = 0; root.selected-timer-index = 0; }
+            clicked => { TimersBridge.preset-clicked(15); }
           }
-          UiButton {
+          if TimersBridge.has-target: UiButton {
             text: "Target 10:30 AM";
             variant: "secondary";
             size: "sm";
-            clicked => { root.duration-draft = "10:30"; root.mode-tab-index = 1; root.selected-timer-index = 1; }
+            clicked => { TimersBridge.target-clicked(); }
           }
         }
 
@@ -351,36 +428,37 @@ export component BinTimersTab inherits Rectangle {
             text: "● Out";
             variant: "secondary";
             size: "sm";
-            active: root.show-out;
+            active: TimersBridge.show-out;
             active-tone: "accent-subtle";
-            clicked => { root.show-out = !root.show-out; }
+            clicked => { TimersBridge.adjust-out-clicked(); }
           }
           UiButton {
             y: 3px;
             text: "● Stg";
             variant: "secondary";
             size: "sm";
-            active: root.show-stg;
+            active: TimersBridge.show-stage;
             active-tone: "success-subtle";
-            clicked => { root.show-stg = !root.show-stg; }
+            clicked => { TimersBridge.adjust-stage-clicked(); }
           }
-          if root.mode-tab-index <= 1: UiButton {
+          if TimersBridge.mode-index <= 1: UiButton {
             y: 3px;
             text: "● Overrun";
             variant: "secondary";
             size: "sm";
-            active: root.allow-overrun;
+            active: TimersBridge.allow-overrun;
             active-tone: "danger-subtle";
-            clicked => { root.allow-overrun = !root.allow-overrun; }
+            clicked => { TimersBridge.overrun-clicked(); }
           }
-          if root.mode-tab-index <= 1: UiTextInput {
+          if TimersBridge.mode-index <= 1: UiTextInput {
             horizontal-stretch: 1;
             field-height: 32px;
             placeholder: "End message (optional)";
-            text <=> root.end-message-draft;
+            text <=> TimersBridge.end-draft;
+            accepted => { TimersBridge.draft-accepted(); }
             context-menu-requested(x, y) => { root.input-context-menu(x, y); }
           }
-          if root.mode-tab-index == 2: HorizontalLayout {
+          if TimersBridge.mode-index == 2: HorizontalLayout {
             horizontal-stretch: 1;
             spacing: 6px;
             Text { text: "Limit:"; font-family: Tokens.font-ui; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
@@ -388,18 +466,19 @@ export component BinTimersTab inherits Rectangle {
               horizontal-stretch: 1;
               field-height: 32px;
               placeholder: "Off (e.g. 35:00)";
-              text <=> root.threshold-draft;
+              text <=> TimersBridge.threshold-draft;
               mono: true;
+              accepted => { TimersBridge.draft-accepted(); }
               context-menu-requested(x, y) => { root.input-context-menu(x, y); }
             }
           }
-          if root.mode-tab-index == 3: HorizontalLayout {
+          if TimersBridge.mode-index == 3: HorizontalLayout {
             horizontal-stretch: 1;
             spacing: 4px;
             Text { text: "Format:"; font-family: Tokens.font-ui; font-size: 11px; color: Tokens.text-muted; vertical-alignment: center; }
-            UiButton { y: 3px; text: "Auto"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 0; clicked => { root.clock-format-index = 0; } }
-            UiButton { y: 3px; text: "12H"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 1; clicked => { root.clock-format-index = 1; } }
-            UiButton { y: 3px; text: "24H"; variant: "secondary"; size: "sm"; active: root.clock-format-index == 2; clicked => { root.clock-format-index = 2; } }
+            UiButton { y: 3px; text: TimersBridge.auto-label; variant: "secondary"; size: "sm"; active: TimersBridge.clock-format-index == 0; clicked => { TimersBridge.clock-format-chosen(0); } }
+            UiButton { y: 3px; text: "12H"; variant: "secondary"; size: "sm"; active: TimersBridge.clock-format-index == 1; clicked => { TimersBridge.clock-format-chosen(1); } }
+            UiButton { y: 3px; text: "24H"; variant: "secondary"; size: "sm"; active: TimersBridge.clock-format-index == 2; clicked => { TimersBridge.clock-format-chosen(2); } }
           }
         }
 
@@ -409,28 +488,30 @@ export component BinTimersTab inherits Rectangle {
           private property <length> unit: (self.width - 16px) / 3.4;
           UiButton {
             width: parent.unit * 1.4;
-            text: root.timer-running ? "Pause" : "Start";
+            text: TimersBridge.running ? "Pause" : "Start";
             variant: "primary";
             size: "md";
-            disabled: root.mode-tab-index == 3;
+            disabled: TimersBridge.mode-index == 3;
             has-icon: true;
-            icon: root.timer-running
+            icon: TimersBridge.running
               ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
               : @image-url("../../../../resources/icons/tabler/player-play.svg");
-            clicked => { root.timer-running = !root.timer-running; }
+            clicked => { TimersBridge.start-pause-clicked(); }
           }
           UiButton {
             width: parent.unit;
             text: "Reset";
             variant: "secondary";
             size: "md";
-            disabled: root.mode-tab-index == 3;
+            disabled: TimersBridge.mode-index == 3;
+            clicked => { TimersBridge.reset-clicked(); }
           }
           UiButton {
             width: parent.unit;
             text: "Hide";
             variant: "danger";
             size: "md";
+            clicked => { TimersBridge.hide-clicked(); }
           }
         }
       }

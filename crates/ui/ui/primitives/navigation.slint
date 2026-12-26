@@ -3,6 +3,8 @@
 // Invariant: Active tabs use Tokens.select-bg / Tokens.select-border so selection never looks LIVE.
 
 import { Tokens } from "../tokens.slint";
+import { UiFocus } from "./focus.slint";
+import { UiContextMenuItem, UiContextMenuSurface } from "./overlays.slint";
 
 // 16. Tabs -- pill | underline variants with neutral select/* active indicator
 export component UiTabs inherits Rectangle {
@@ -23,6 +25,18 @@ export component UiTabs inherits Rectangle {
   border-width: root.round ? 0px : (root.variant == "pill" ? 1px : 0px);
   background: root.round ? Tokens.bg-base : (root.variant == "pill" ? Tokens.bg-surface : transparent);
   border-color: root.variant == "pill" ? Tokens.border-default : transparent;
+
+  // One Tab stop; the arrow keys change the tab, as in React.
+  UiFocus {
+    radius: root.border-radius;
+    steps: true;
+    stepped(direction) => {
+      if (root.active-index + direction >= 0 && root.active-index + direction < root.items.length) {
+        root.active-index += direction;
+        root.tab-selected(root.active-index);
+      }
+    }
+  }
 
   tabs-row := HorizontalLayout {
     padding: root.round ? 1px : (root.variant == "pill" ? 2px : 0px);
@@ -91,6 +105,17 @@ export component UiSelect inherits Rectangle {
   border-width: 1px;
   background: trig-touch.has-hover ? Tokens.bg-hover : Tokens.bg-surface;
   border-color: trig-touch.has-hover ? Tokens.border-strong : Tokens.border-default;
+
+  UiFocus {
+    steps: true;
+    activated => { dropdown.show(); }
+    stepped(direction) => {
+      if (root.selected-index + direction >= 0 && root.selected-index + direction < root.options.length) {
+        root.selected-index += direction;
+        root.changed(root.selected-index);
+      }
+    }
+  }
 
   HorizontalLayout {
     padding-left: root.pad-x;
@@ -184,19 +209,10 @@ export component UiSelect inherits Rectangle {
 }
 
 // 18. Menubar -- integrated desktop titlebar menus (File | Edit | View | Presentation | Window | Help)
-export struct UiMenuItemData {
-  id: string,
-  label: string,
-  shortcut: string,
-  is-separator: bool,
-  danger: bool,
-  disabled: bool,
-}
-
 export struct UiMenuGroupData {
   id: string,
   label: string,
-  items: [UiMenuItemData],
+  items: [UiContextMenuItem],
 }
 
 component MenubarTrigger inherits Rectangle {
@@ -214,6 +230,11 @@ component MenubarTrigger inherits Rectangle {
     : lbl.preferred-width + 18px;
   border-radius: Tokens.radius-sm;
   background: (menu-popup.is-open || trig.has-hover) ? Tokens.bg-hover : transparent;
+
+  UiFocus {
+    radius: Tokens.radius-sm;
+    activated => { menu-popup.show(); }
+  }
 
   lbl := Text {
     text: root.group.label;
@@ -235,77 +256,26 @@ component MenubarTrigger inherits Rectangle {
   menu-popup := PopupWindow {
     x: 0px;
     y: root.height + 4px; // trigger y 5 + 26 + 4 = 35, same menu top as before (was y 6 + 24 + 5)
-    // -1: Slint measures this menu 1 px wider than React's 239 px (the slide context menu needs +4).
-    width: max(196px, col.preferred-width - 1px);
+    width: surface.total-width;
+    height: surface.total-height;
+    close-policy: close-on-click-outside; // a click on a row with a submenu keeps the menu open
 
-    Rectangle {
-      width: parent.width;
-      height: col.preferred-height;
-      background: Tokens.bg-elevated;
-      border-width: 1px;
-      border-color: Tokens.border-default;
-      border-radius: Tokens.radius-md;
-      // React --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.55)
-      drop-shadow-offset-y: 12px;
-      drop-shadow-blur: 28px;
-      drop-shadow-color: #0000008c;
-
-      col := VerticalLayout {
-        padding: 5px;
-        spacing: 0px;
-
-        for item in root.group.items: Rectangle {
-          height: item.is-separator ? 9px : 28px;
-          border-radius: Tokens.radius-sm;
-          background: !item.is-separator && !item.disabled && row-touch.has-hover
-            ? (item.danger ? Tokens.danger-bg : Tokens.bg-active)
-            : transparent;
-          opacity: item.disabled ? 0.45 : 1.0;
-
-          if item.is-separator: Rectangle {
-            x: 4px;
-            y: 4px;
-            width: parent.width - 8px;
-            height: 1px;
-            background: Tokens.border-subtle;
-          }
-
-          if !item.is-separator: HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 8px;
-
-            Text {
-              horizontal-stretch: 1;
-              text: item.label;
-              font-family: Tokens.font-ui;
-              font-size: Tokens.font-size-13;
-              font-weight: 500;
-              color: item.danger ? Tokens.danger-fg : Tokens.text-primary;
-              vertical-alignment: center;
-              overflow: elide;
-            }
-
-            if item.shortcut != "": Rectangle { width: 8px; }
-
-            if item.shortcut != "": Text {
-              text: item.shortcut;
-              font-family: Tokens.font-mono;
-              font-size: Tokens.font-size-11;
-              color: Tokens.text-muted;
-              vertical-alignment: center;
-            }
-          }
-
-          row-touch := TouchArea {
-            enabled: !item.is-separator && !item.disabled;
-            mouse-cursor: default;
-            clicked => {
-              root.item-selected(item.id);
-              menu-popup.close();
-            }
-          }
+    TouchArea { // the empty corners beside an open submenu
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+          menu-popup.close();
         }
+      }
+    }
+
+    surface := UiContextMenuSurface {
+      x: 0px;
+      y: 0px;
+      width-adjust: -1px; // Slint measures this menu 1 px wider than React's 239 px
+      items: root.group.items;
+      item-clicked(id) => {
+        root.item-selected(id);
+        menu-popup.close();
       }
     }
   }

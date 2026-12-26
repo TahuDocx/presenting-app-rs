@@ -3,6 +3,7 @@
 // Invariant: Zero hardcoded hex colors; every control binds Tokens.*.
 
 import { Tokens } from "../tokens.slint";
+import { UiFocus } from "./focus.slint";
 
 // 1. Button -- primary | secondary | ghost | danger x sm | md | lg
 export component UiButton inherits Rectangle {
@@ -52,6 +53,12 @@ export component UiButton inherits Rectangle {
     font-size: root.label-size;
     font-weight: 600;
   }
+  focus-scope := UiFocus {
+    enabled: !root.disabled;
+    activated => { root.clicked(); }
+  }
+  forward-focus: focus-scope; // lets a dialog focus one of its buttons
+
   border-radius: Tokens.radius-md;
   border-width: 1px;
   opacity: root.disabled ? 0.45 : 1.0;
@@ -200,6 +207,12 @@ export component UiIconButton inherits Rectangle {
   accessible-role: button;
   accessible-label: root.label;
 
+  UiFocus {
+    radius: Tokens.radius-sm;
+    enabled: !root.disabled;
+    activated => { root.clicked(); }
+  }
+
   Image {
     source: root.icon;
     width: root.icon-size;
@@ -243,6 +256,15 @@ export component UiToggle inherits HorizontalLayout {
     opacity: root.disabled ? 0.45 : 1.0;
 
     animate background { duration: Tokens.motion-fast; }
+
+    UiFocus {
+      radius: 9px;
+      enabled: !root.disabled;
+      activated => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+      }
+    }
 
     thumb := Rectangle {
       width: 14px;
@@ -293,6 +315,15 @@ export component UiCheckbox inherits HorizontalLayout {
     background: (root.checked || root.indeterminate) ? Tokens.accent-default : Tokens.bg-surface;
     border-color: (root.checked || root.indeterminate) ? Tokens.accent-default : Tokens.border-strong;
     opacity: root.disabled ? 0.45 : 1.0;
+
+    UiFocus {
+      radius: Tokens.radius-sm;
+      enabled: !root.disabled;
+      activated => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+      }
+    }
 
     if root.checked && !root.indeterminate: Image {
       source: @image-url("../../../../resources/icons/tabler/check.svg");
@@ -350,6 +381,12 @@ export component UiRadio inherits HorizontalLayout {
     background: Tokens.bg-surface;
     border-color: root.selected ? Tokens.accent-default : Tokens.border-strong;
     opacity: root.disabled ? 0.45 : 1.0;
+
+    UiFocus {
+      radius: 8px;
+      enabled: !root.disabled;
+      activated => { root.clicked(); }
+    }
 
     if root.selected: Rectangle {
       width: 8px;
@@ -528,6 +565,11 @@ export component UiChip inherits Rectangle {
   border-width: 1px;
   background: root.selected ? Tokens.select-bg : (root.hovered ? Tokens.bg-hover : Tokens.bg-surface);
   border-color: root.selected ? Tokens.select-border : (root.hovered ? Tokens.border-strong : Tokens.border-default);
+
+  UiFocus {
+    radius: root.square ? Tokens.radius-md : root.height / 2;
+    activated => { root.clicked(); }
+  }
 
   layout := HorizontalLayout {
     padding-left: root.large ? 12px : 8px;

@@ -1,0 +1,175 @@
+// ui/panels/notices.slint -- Lock banner, crash recovery banner and Error Log (React ControlRoot.tsx).
+// Layer: ui  Rank: 5 (composes primitives/* and Tokens)
+// Invariant: Rust sets the texts; an empty text means no banner.
+
+import { Tokens } from "../tokens.slint";
+import { UiButton, UiEmptyState, UiModal, UiVScroll } from "../primitives/mod.slint";
+
+export struct ErrorLogRow {
+  time: string,
+  title: string,
+  detail: string,
+}
+
+export global NoticesBridge {
+  in property <string> lock-text: ""; // the library is read-only
+  in property <string> recovery-text: ""; // the last session ended unexpectedly
+  in property <[ErrorLogRow]> errors: []; // oldest first
+  in-out property <bool> error-log-open: false;
+
+  callback override-lock();
+  callback recovery-resumed();
+  callback recovery-dismissed();
+}
+
+// React .studio-lock-banner / .studio-recovery-banner: 6 px 12 px padding, 26 px buttons, 1 px line below.
+component Banner inherits Rectangle {
+  in property <string> text;
+  in property <image> icon;
+  in property <color> line-color: Tokens.border-default;
+
+  height: 39px;
+  vertical-stretch: 0;
+  background: Tokens.warning-bg;
+
+  Rectangle {
+    y: parent.height - 1px;
+    height: 1px;
+    background: root.line-color;
+  }
+
+  HorizontalLayout {
+    height: 38px;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    spacing: 8px;
+
+    Image {
+      source: root.icon;
+      width: 14px;
+      height: 14px;
+      y: (parent.height - self.height) / 2;
+      colorize: Tokens.warning-fg;
+    }
+
+    Text {
+      horizontal-stretch: 1;
+      min-width: 0px;
+      text: root.text;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-12;
+      color: Tokens.warning-fg;
+      vertical-alignment: center;
+      overflow: elide;
+    }
+
+    @children
+  }
+}
+
+export component LockBanner inherits Banner {
+  text: NoticesBridge.lock-text;
+  icon: @image-url("../../../../resources/icons/tabler/lock.svg");
+
+  UiButton {
+    text: "Override Lock";
+    size: "sm";
+    clicked => { NoticesBridge.override-lock(); }
+  }
+}
+
+export component RecoveryBanner inherits Banner {
+  text: NoticesBridge.recovery-text;
+  icon: @image-url("../../../../resources/icons/tabler/alert-triangle.svg");
+  line-color: Tokens.accent-default;
+
+  UiButton {
+    text: "Resume Last Output";
+    variant: "primary";
+    size: "sm";
+    clicked => { NoticesBridge.recovery-resumed(); }
+  }
+
+  UiButton {
+    text: "Dismiss";
+    size: "sm";
+    clicked => { NoticesBridge.recovery-dismissed(); }
+  }
+}
+
+component ErrorLogEntry inherits Rectangle {
+  in property <ErrorLogRow> entry;
+
+  height: col.preferred-height;
+  background: Tokens.bg-surface;
+  border-width: 1px;
+  border-color: Tokens.border-subtle;
+  border-radius: Tokens.radius-sm;
+
+  col := VerticalLayout {
+    padding-left: 11px;
+    padding-right: 11px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    spacing: 2px;
+
+    Text {
+      text: root.entry.time;
+      font-family: Tokens.font-mono;
+      font-size: Tokens.font-size-11;
+      color: Tokens.text-muted;
+    }
+
+    Text {
+      text: root.entry.title;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-13;
+      color: Tokens.text-primary;
+      wrap: word-wrap;
+    }
+
+    if root.entry.detail != "": Text {
+      text: root.entry.detail;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-12;
+      color: Tokens.text-muted;
+      wrap: word-wrap;
+    }
+  }
+}
+
+export component ErrorLogView inherits Rectangle {
+  if NoticesBridge.error-log-open: UiModal {
+    width: root.width;
+    height: root.height;
+    open: true;
+    title: "Error Log";
+    description: "Non-blocking operational errors recorded in this session.";
+    cancel-label: "Close";
+    has-confirm: false;
+    init => { self.focus(); }
+    cancelled => { NoticesBridge.error-log-open = false; }
+
+    if NoticesBridge.errors.length == 0: UiEmptyState {
+      title: "No errors recorded";
+      description: "All IPC and storage operations succeeded.";
+    }
+
+    if NoticesBridge.errors.length > 0: list := UiVScroll {
+      height: min(320px, entries.preferred-height);
+      content-h: entries.preferred-height;
+
+      // The state keeps at most 100 errors.
+      entries := VerticalLayout {
+        x: 0px;
+        width: list.width - 6px; // always leaves room for the scroll bar: the height depends on the width
+        spacing: 8px;
+        for error in NoticesBridge.errors: ErrorLogEntry {
+          entry: error;
+        }
+      }
+    }
+  }
+}

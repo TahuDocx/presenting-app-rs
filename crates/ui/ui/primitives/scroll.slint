@@ -11,6 +11,7 @@ export component UiVScroll inherits Rectangle {
   private property <length> bar-w: root.classic ? 15px : 6px;
   out property <bool> overflow: root.content-h > root.height;
   out property <length> inner-width: list.width;
+  out property <length> scroll-y: -list.content-y; // for lists that build only what is on screen
 
   clip: true;
 
@@ -20,6 +21,10 @@ export component UiVScroll inherits Rectangle {
     width: parent.width - (root.overflow ? root.bar-w : 0px);
     height: parent.height;
     content-height: root.content-h;
+    // The content can get shorter while it is scrolled down.
+    changed content-height => {
+      self.content-y = clamp(self.content-y, min(0px, self.height - self.content-height), 0px);
+    }
     @children
   }
 

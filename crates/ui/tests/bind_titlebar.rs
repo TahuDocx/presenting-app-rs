@@ -1,0 +1,180 @@
+//! Title bar on `ControlState`: menus, modes, toggles, theme and window buttons.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use presenting_core::settings::{LibrarySettings, Theme};
+use presenting_core::types::ShowState;
+use presenting_core::workspace::StudioMode;
+use presenting_ui::bind::Studio;
+use presenting_ui::state::control::{BackupModalMode, SettingsTabId};
+use presenting_ui::{ControlWindow, Tokens};
+use serde_json::json;
+use slint::{ComponentHandle, Model};
+use support::FakeBackend;
+
+fn open() -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
+  i_slint_backend_testing::init_no_event_loop();
+  let backend = Arc::new(FakeBackend::new());
+  let window = ControlWindow::new().unwrap();
+  let studio = Studio::new(&window, backend.clone());
+  (backend, window, studio)
+}
+
+/// `id|label|shortcut` per item, `-` for a separator, `!` when disabled, of one menu.
+fn menu(window: &ControlWindow, index: usize) -> Vec<String> {
+  let group = window.get_menubar_menus().row_data(index).unwrap();
+  let lines = group.items.iter().map(|item| {
+    if item.is_separator {
+      return "-".to_string();
+    }
+    let off = if item.disabled { "!" } else { "" };
+    format!("{off}{}|{}|{}", item.id, item.label, item.shortcut)
+  });
+  lines.collect()
+}
+
+#[test]
+fn titlebar_menus_match_react() {
+  let (_backend, window, _studio) = open();
+  assert_eq!(
+    menu(&window, 0),
+    [
+      "file-new-song|New Song|Ctrl+N",
+      "file-new-presentation|New Presentation|Ctrl+Shift+N",
+      "-",
+      "file-backup-now|Backup Library Now…|",
+      "file-restore-backup|Restore Backup…|",
+      "-",
+      "file-settings|Settings…|Ctrl+,",
+      "-",
+      "file-close-window|Close Window|"
+    ]
+  );
+  assert_eq!(
+    menu(&window, 1),
+    [
+      "!edit-undo|Undo|Ctrl+Z",
+      "!edit-redo|Redo|Ctrl+Shift+Z",
+      "-",
+      "edit-keyboard-shortcuts|Keyboard Shortcuts…|"
+    ]
+  );
+  assert_eq!(menu(&window, 3).len(), 5);
+  assert_eq!(menu(&window, 4).len(), 10);
+  assert_eq!(
+    menu(&window, 5),
+    [
+      "help-error-log|Error Log...|",
+      "help-force-ipc-error|Force IPC Error Test|"
+    ]
+  );
+}
+
+#[test]
+fn titlebar_menu_model_changes_only_with_its_text() {
+  let (_backend, window, studio) = open();
+  let before = window.get_menubar_menus();
+  studio.dispatch(|state, _| state.status_message = "x".to_string());
+  assert!(window.get_menubar_menus() == before);
+  studio.dispatch(|state, _| {
+    use presenting_core::shortcuts::ShortcutActionId;
+    state
+      .shortcuts
+      .bindings
+      .insert(ShortcutActionId::NewSong, vec![]);
+  });
+  assert_eq!(menu(&window, 0)[0], "file-new-song|New Song|");
+}
+
+#[test]
+fn titlebar_modes_and_view_menu() {
+  let (_backend, window, studio) = open();
+  window.invoke_mode_selected(2);
+  assert_eq!(studio.state().mode, StudioMode::Stage);
+  assert_eq!(window.get_active_mode(), 2);
+  window.invoke_menubar_command("view-edit-mode".into());
+  assert_eq!(studio.state().mode, StudioMode::Edit);
+  assert_eq!(window.get_active_mode(), 1);
+}
+
+#[test]
+fn titlebar_theme_follows_the_saved_setting() {
+  let (backend, window, _studio) = open();
+  let light = LibrarySettings {
+    theme: Theme::Light,
+    ..LibrarySettings::default()
+  };
+  backend.ok("saveLibrarySettings", serde_json::to_value(light).unwrap());
+  window.invoke_theme_toggled();
+  assert!(window.global::<Tokens>().get_is_light());
+  assert_eq!(
+    backend.calls_to("saveLibrarySettings"),
+    [json!([{"theme": "light"}])]
+  );
+}
+
+#[test]
+fn titlebar_unwired_output_window_stays_off() {
+  let (backend, window, studio) = open();
+  window.set_output_open(true); // the button flips itself before the callback
+  window.invoke_window_toggled("output".into());
+  assert!(!window.get_output_open());
+  assert_eq!(
+    studio.state().toasts.toasts[0].title,
+    "Port not wired: toggleWindow"
+  );
+  backend.ok("toggleWindow", json!({"stage": true}));
+  window.invoke_window_toggled("stage".into());
+  assert!(window.get_stage_open());
+  assert_eq!(
+    backend.calls_to("toggleWindow"),
+    [json!(["output"]), json!(["stage"])]
+  );
+}
+
+#[test]
+fn titlebar_menu_commands() {
+  let (backend, window, studio) = open();
+  let run = |id: &str| window.invoke_menubar_command(id.into());
+  run("file-new-song");
+  assert!(studio.state().new_song_modal_open);
+  run("file-new-presentation");
+  assert!(studio.state().new_presentation_modal_open);
+  run("file-restore-backup");
+  assert_eq!(
+    studio.state().backup_modal_mode,
+    Some(BackupModalMode::Restore)
+  );
+  run("file-settings");
+  assert!(studio.state().settings_modal_open);
+  assert_eq!(studio.state().settings_active_tab, SettingsTabId::General);
+  run("edit-keyboard-shortcuts");
+  assert!(studio.state().shortcuts_modal_open);
+  run("pres-black");
+  assert_eq!(
+    studio.state().output.output_state.show_state,
+    ShowState::Black
+  );
+  run("win-wireless-remote");
+  assert!(studio.state().remote_popover_open);
+  run("no-such-id");
+  assert_eq!(backend.calls_to("forceTestError").len(), 0);
+  run("help-force-ipc-error");
+  assert_eq!(backend.calls_to("forceTestError").len(), 1);
+}
+
+#[test]
+fn titlebar_window_buttons() {
+  let (backend, window, _studio) = open();
+  window.invoke_minimize_clicked();
+  window.invoke_maximize_clicked();
+  window.invoke_close_clicked();
+  assert_eq!(
+    backend.call_names(),
+    ["minimizeWindow", "maximizeWindow", "closeWindow"]
+  );
+}

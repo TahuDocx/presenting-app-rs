@@ -124,6 +124,21 @@ component TemplateThumb inherits Rectangle {
   }
 }
 
+// What the tab shows and reports (card 132 fills it); the defaults are the demo content.
+export global TemplatesBridge {
+  // Song, Scripture, Presentation, Media Text
+  in property <[string]> default-names: ["Default Center", "Scripture Centered", "Title + Subtitle", "Lower-Third Bar"];
+  in property <[[string]]> badges: [["Song"], ["Media Text"], ["Scripture"], ["Presentation"], []]; // per card
+  in property <bool> delete-open: false;
+  in property <string> delete-text: "";
+
+  callback card-clicked(int);
+  callback card-double-clicked(int);
+  callback new-clicked();
+  callback delete-confirmed();
+  callback delete-cancelled();
+}
+
 // One "Defaults by Content" card (.studio-templates-default-row): uppercase kind above the assigned template name.
 component DefaultRow inherits Rectangle {
   in property <string> kind: "";
@@ -165,10 +180,8 @@ component DefaultRow inherits Rectangle {
 
 export component BinTemplatesTab inherits Rectangle {
   in property <[TemplateCardData]> templates: [];
-  in-out property <int> active-template-index: 0;
 
-  callback template-selected(int);
-  callback new-template-clicked();
+  callback template-selected(int); // unused: clicks go through TemplatesBridge
   callback template-context-menu(int, length, length);
 
   background: Tokens.bg-base;
@@ -221,11 +234,10 @@ export component BinTemplatesTab inherits Rectangle {
             }
           }
 
-          // Defaults assigned in the React seed (DEFAULT_TEMPLATES_MAP); static until settings are wired.
-          DefaultRow { kind: "SONG"; name: "Default Center"; }
-          DefaultRow { kind: "SCRIPTURE"; name: "Scripture Centered"; }
-          DefaultRow { kind: "PRESENTATION"; name: "Title + Subtitle"; }
-          DefaultRow { kind: "MEDIA TEXT"; name: "Lower-Third Bar"; }
+          DefaultRow { kind: "SONG"; name: TemplatesBridge.default-names[0]; }
+          DefaultRow { kind: "SCRIPTURE"; name: TemplatesBridge.default-names[1]; }
+          DefaultRow { kind: "PRESENTATION"; name: TemplatesBridge.default-names[2]; }
+          DefaultRow { kind: "MEDIA TEXT"; name: TemplatesBridge.default-names[3]; }
         }
       }
 
@@ -266,7 +278,7 @@ export component BinTemplatesTab inherits Rectangle {
             size: "sm";
             has-icon: true;
             icon: @image-url("../../../../resources/icons/tabler/plus.svg");
-            clicked => { root.new-template-clicked(); }
+            clicked => { TemplatesBridge.new-clicked(); }
           }
         }
 
@@ -283,8 +295,15 @@ export component BinTemplatesTab inherits Rectangle {
         vertical-stretch: 1;
         content-h: grid-pad * 2 + root.rows * root.card-h + max(0, root.rows - 1) * grid-gap;
 
-        for tpl[idx] in root.templates: Rectangle {
-          private property <bool> is-live-tpl: idx == root.active-template-index;
+        // Only the cards on screen exist; scrolling gives them other templates.
+        private property <length> row-step: root.card-h + grid-gap;
+        private property <int> first: max(0, floor((self.scroll-y - grid-pad) / row-step)) * root.cols;
+        private property <int> on-screen: (ceil(self.height / row-step) + 1) * root.cols;
+
+        for slot in max(0, min(grid-scroll.on-screen, root.templates.length - grid-scroll.first)): Rectangle {
+          private property <int> idx: grid-scroll.first + slot;
+          private property <TemplateCardData> tpl: root.templates[idx];
+          private property <bool> is-live-tpl: tpl.is-live;
           private property <length> card-w: (grid-scroll.inner-width - grid-pad * 2 - grid-gap * (root.cols - 1)) / root.cols;
 
           x: grid-pad + mod(idx, root.cols) * (card-w + grid-gap);
@@ -340,16 +359,15 @@ export component BinTemplatesTab inherits Rectangle {
 
             if tpl.default-for != "": HorizontalLayout {
               alignment: start;
-              UiBadge { text: tpl.default-for; tone: "neutral"; }
+              spacing: 4px; // React .studio-template-badges
+              for label in TemplatesBridge.badges[idx]: UiBadge { text: label; tone: "neutral"; }
             }
           }
 
           t-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => {
-              root.active-template-index = idx;
-              root.template-selected(idx);
-            }
+            clicked => { TemplatesBridge.card-clicked(idx); }
+            double-clicked => { TemplatesBridge.card-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                 root.template-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);

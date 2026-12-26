@@ -7,6 +7,47 @@ import { Tokens } from "../tokens.slint";
 import { ArrangementChipData, SlideCardData } from "../models.slint";
 import { UiBadge, UiButton, UiChip, UiDivider, UiTabs, UiVScroll } from "../primitives/mod.slint";
 
+// One card of List mode: consecutive slides of one section.
+export struct SlideGroupData {
+  label: string,
+  section-type: string,
+  first: int,
+  count: int,
+  count-label: string,
+}
+
+// List row texts, parallel to the slides; without them the row uses the card's two lines.
+export struct SlideRowData {
+  summary: string,
+  lines-label: string,
+}
+
+// What the Slides panel shows besides its row lists; `ui::bind::slides` connects it to the state.
+export global SlidesBridge {
+  in property <bool> has-song: true; // React shows "Quick Edit" only for a song
+  in property <bool> can-edit-slide: false; // "Edit Slide": a presentation deck
+  in property <string> footer-hint: "Right-click any slide for actions · Space / → Next";
+  in property <[SlideGroupData]> groups: [
+    { label: "Verse 1", section-type: "verse", first: 0, count: 2, count-label: "2 slides" },
+    { label: "Chorus", section-type: "chorus", first: 2, count: 2, count-label: "2 slides" },
+    { label: "Verse 2", section-type: "verse", first: 4, count: 2, count-label: "2 slides" },
+    { label: "Bridge", section-type: "bridge", first: 6, count: 2, count-label: "2 slides" },
+    { label: "Chorus", section-type: "chorus", first: 8, count: 2, count-label: "2 slides" },
+    { label: "Tag", section-type: "tag", first: 10, count: 2, count-label: "2 slides" },
+  ];
+  in property <[SlideRowData]> rows: [];
+  // Section colours of the state (custom colours too); empty: the colour of the section type.
+  in property <[color]> chip-colors: [];
+  in property <[color]> group-colors: [];
+  in property <[color]> slide-colors: [];
+  callback view-selected(int);
+  callback chip-clicked(int);
+  callback slide-double-clicked(int);
+  callback quick-slide-clicked();
+  callback quick-edit-clicked();
+  callback edit-slide-clicked();
+}
+
 export component SlidesPanel inherits Rectangle {
   in property <string> deck-title: "Amazing Grace";
   in property <[ArrangementChipData]> arrangement-chips: [];
@@ -17,8 +58,6 @@ export component SlidesPanel inherits Rectangle {
 
   callback slide-clicked(int);
   callback slide-context-menu(int, length, length);
-  callback quick-slide-clicked();
-  callback quick-edit-clicked();
 
   min-width: 320px;
   background: Tokens.bg-base;
@@ -52,7 +91,7 @@ export component SlidesPanel inherits Rectangle {
             vertical-alignment: center;
           }
 
-          UiBadge {
+          if root.slides.length > 0: UiBadge {
             y: (parent.height - self.height) / 2;
             text: root.slides.length + (root.slides.length == 1 ? " slide" : " slides");
             tone: "neutral";
@@ -66,15 +105,23 @@ export component SlidesPanel inherits Rectangle {
             text: "+ Quick Slide";
             variant: "secondary";
             size: "sm";
-            clicked => { root.quick-slide-clicked(); }
+            clicked => { SlidesBridge.quick-slide-clicked(); }
           }
 
-          UiButton {
+          if SlidesBridge.has-song: UiButton {
             y: (parent.height - self.height) / 2;
             text: "Quick Edit";
             variant: "secondary";
             size: "sm";
-            clicked => { root.quick-edit-clicked(); }
+            clicked => { SlidesBridge.quick-edit-clicked(); }
+          }
+
+          if SlidesBridge.can-edit-slide: UiButton {
+            y: (parent.height - self.height) / 2;
+            text: "Edit Slide";
+            variant: "secondary";
+            size: "sm";
+            clicked => { SlidesBridge.edit-slide-clicked(); }
           }
 
           UiTabs {
@@ -83,6 +130,7 @@ export component SlidesPanel inherits Rectangle {
             active-index <=> root.view-mode;
             variant: "pill";
             compact: true;
+            tab-selected(index) => { SlidesBridge.view-selected(index); }
           }
         }
 
@@ -98,17 +146,23 @@ export component SlidesPanel inherits Rectangle {
             spacing: 4px;
             alignment: start;
 
-            for chip in root.arrangement-chips: UiChip {
+            for chip[occ] in root.arrangement-chips: UiChip {
               text: chip.label;
               large: true;
               has-swatch: true;
-              swatch-color: Tokens.section-color(chip.section-type);
-              selected: root.active-slide-index >= chip.slide-index && root.active-slide-index < chip.slide-index + 2;
-              clicked => {
-                root.active-slide-index = chip.slide-index;
-                root.slide-clicked(chip.slide-index);
-              }
+              swatch-color: occ < SlidesBridge.chip-colors.length
+                ? SlidesBridge.chip-colors[occ]
+                : Tokens.section-color(chip.section-type);
+              selected: chip.is-active;
+              clicked => { SlidesBridge.chip-clicked(occ); }
             }
+          }
+
+          if root.arrangement-chips.length == 0: UiBadge {
+            x: 0px;
+            y: (parent.height - self.height) / 2;
+            text: "Arrangement: --";
+            tone: "neutral";
           }
         }
       }
@@ -155,7 +209,14 @@ export component SlidesPanel inherits Rectangle {
 
         out property <length> grid-content-h: pad * 2 + rows * card-h + max(0, rows - 1) * gap + live-extra;
 
-        for slide[idx] in root.slides: Rectangle {
+        // Only the cards on screen exist (one row extra for a half row and the live card's 2 px);
+        // scrolling gives them other slides.
+        private property <int> first: max(0, floor((self.scroll-y - live-extra - pad) / (card-h + gap))) * cols;
+        private property <int> on-screen: (ceil(self.height / (card-h + gap)) + 2) * cols;
+
+        for slot in max(0, min(on-screen, root.slides.length - first)): Rectangle {
+          private property <int> idx: first + slot;
+          private property <SlideCardData> slide: root.slides[idx];
           private property <int> col-idx: mod(idx, cols);
           private property <int> row-idx: floor(idx / cols);
           private property <bool> is-live-card: idx == root.active-slide-index;
@@ -178,7 +239,9 @@ export component SlidesPanel inherits Rectangle {
             // 4px Section Color Top Strip
             Rectangle {
               height: 4px;
-              background: Tokens.section-color(slide.section-type);
+              background: idx < SlidesBridge.slide-colors.length
+                ? SlidesBridge.slide-colors[idx]
+                : Tokens.section-color(slide.section-type);
             }
 
             // Neutral Card Header: mono index (01, 02) + section label on section start + bg icon + LIVE badge
@@ -299,10 +362,8 @@ export component SlidesPanel inherits Rectangle {
 
           card-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => {
-              root.active-slide-index = idx;
-              root.slide-clicked(idx);
-            }
+            clicked => { root.slide-clicked(idx); }
+            double-clicked => { SlidesBridge.slide-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                 root.slide-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -316,30 +377,36 @@ export component SlidesPanel inherits Rectangle {
       if root.view-mode == 1: UiVScroll {
         width: parent.width;
         height: parent.height;
-        content-h: list-col.preferred-height;
 
-        list-col := VerticalLayout {
-          width: parent.inner-width;
-          padding: 12px;
-          spacing: 10px;
-          alignment: start;
+        // Groups follow each other in slide order, so `first` counts all rows above a group and its
+        // place needs no layout. Card: 9 px (padding 8 + border 1), 26 px header, 42 px per row,
+        // 5 px (each row slot carries its own 4 px gap); 12 px around the list, 10 px between cards.
+        private property <int> group-count: SlidesBridge.groups.length;
+        private property <int> row-count: group-count == 0 ? 0
+          : SlidesBridge.groups[group-count - 1].first + SlidesBridge.groups[group-count - 1].count;
+        content-h: 24px + group-count * 40px + max(0, group-count - 1) * 10px + row-count * 42px;
 
-          for chip[grp-idx] in root.arrangement-chips: Rectangle {
+          for group[grp-idx] in SlidesBridge.groups: Rectangle {
+            // Only the rows (and headers) on screen exist. `top`, `bottom`: the view in this card.
+            private property <length> top: parent.scroll-y - self.y;
+            private property <length> bottom: top + parent.height;
+            private property <int> from: clamp(floor((top - 35px) / 42px), 0, group.count);
+            private property <int> to: clamp(ceil((bottom - 35px) / 42px), from, group.count);
+
+            x: 12px;
+            y: 12px + grp-idx * 50px + group.first * 42px;
+            width: parent.inner-width - 24px;
+            height: 40px + group.count * 42px;
             border-radius: Tokens.radius-md;
             border-width: 1px;
             border-color: Tokens.border-default;
             background: Tokens.bg-surface;
 
-            // Card padding 8 + 1 border; each row slot carries its own 4 px gap, so the bottom padding is 4 + 4.
-            VerticalLayout {
-              padding-left: 9px;
-              padding-right: 9px;
-              padding-top: 9px;
-              padding-bottom: 5px;
-              spacing: 0px;
-
               // Section Group Header: 20 px, then a 6 px gap to the rows
-              Rectangle {
+              if top < 35px && bottom > 0px: Rectangle {
+                x: 9px;
+                y: 9px;
+                width: parent.width - 18px;
                 height: 26px;
 
                 Rectangle {
@@ -356,11 +423,13 @@ export component SlidesPanel inherits Rectangle {
                     height: 14px;
                     y: (parent.height - self.height) / 2;
                     border-radius: Tokens.radius-full;
-                    background: Tokens.section-color(chip.section-type);
+                    background: grp-idx < SlidesBridge.group-colors.length
+                      ? SlidesBridge.group-colors[grp-idx]
+                      : Tokens.section-color(group.section-type);
                   }
 
                   Text {
-                    text: chip.label;
+                    text: group.label;
                     font-family: Tokens.font-ui;
                     font-size: Tokens.font-size-12;
                     font-weight: 600;
@@ -370,7 +439,7 @@ export component SlidesPanel inherits Rectangle {
 
                   Text {
                     horizontal-stretch: 1;
-                    text: "2 slides";
+                    text: group.count-label;
                     font-family: Tokens.font-ui;
                     font-size: Tokens.font-size-11;
                     color: Tokens.text-muted;
@@ -401,12 +470,16 @@ export component SlidesPanel inherits Rectangle {
               }
 
               // Rows belonging to this section occurrence: 38 px row + 4 px gap = 42 px slot
-              for slide[idx] in root.slides: Rectangle {
-                private property <bool> in-group: slide.section-id == chip.section-id;
+              for slot in to - from: Rectangle {
+                private property <int> idx: group.first + from + slot;
+                private property <SlideCardData> slide: root.slides[idx];
                 private property <bool> is-live-row: idx == root.active-slide-index;
+                private property <bool> has-text: idx < SlidesBridge.rows.length;
 
-                visible: in-group;
-                height: in-group ? 42px : 0px;
+                x: 9px;
+                y: 35px + (from + slot) * 42px;
+                width: parent.width - 18px;
+                height: 42px;
 
                 Rectangle {
                   y: 0px;
@@ -431,7 +504,7 @@ export component SlidesPanel inherits Rectangle {
                     border-color: Tokens.accent-default;
                   }
 
-                  if in-group: HorizontalLayout {
+                  HorizontalLayout {
                     padding-left: 11px;
                     padding-right: 11px;
                     spacing: 10px;
@@ -447,7 +520,8 @@ export component SlidesPanel inherits Rectangle {
 
                     Text {
                       horizontal-stretch: 1;
-                      text: slide.line-2 != "" ? (slide.line-1 + " · " + slide.line-2) : slide.line-1;
+                      text: has-text ? SlidesBridge.rows[idx].summary
+                        : slide.line-2 != "" ? (slide.line-1 + " · " + slide.line-2) : slide.line-1;
                       font-family: Tokens.font-ui;
                       font-size: Tokens.font-size-13;
                       font-weight: is-live-row ? 600 : 500;
@@ -477,7 +551,8 @@ export component SlidesPanel inherits Rectangle {
                     }
 
                     if !is-live-row: Text {
-                      text: slide.line-2 != "" ? "2 lines" : "1 line";
+                      text: has-text ? SlidesBridge.rows[idx].lines-label
+                        : slide.line-2 != "" ? "2 lines" : "1 line";
                       font-family: Tokens.font-ui;
                       font-size: Tokens.font-size-11;
                       color: Tokens.text-muted;
@@ -486,12 +561,9 @@ export component SlidesPanel inherits Rectangle {
                   }
 
                   list-touch := TouchArea {
-                    enabled: in-group;
                     mouse-cursor: pointer;
-                    clicked => {
-                      root.active-slide-index = idx;
-                      root.slide-clicked(idx);
-                    }
+                    clicked => { root.slide-clicked(idx); }
+                    double-clicked => { SlidesBridge.slide-double-clicked(idx); }
                     pointer-event(event) => {
                       if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                         root.slide-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -500,9 +572,7 @@ export component SlidesPanel inherits Rectangle {
                   }
                 }
               }
-            }
           }
-        }
       }
     }
 
@@ -519,7 +589,7 @@ export component SlidesPanel inherits Rectangle {
 
         Text {
           horizontal-stretch: 1;
-          text: "Right-click any slide for actions · Space / → Next";
+          text: SlidesBridge.footer-hint;
           font-family: Tokens.font-ui;
           font-size: Tokens.font-size-11;
           color: Tokens.text-muted;

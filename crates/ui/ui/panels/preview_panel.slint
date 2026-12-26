@@ -2,7 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/* and Tokens; display/* isolated on 16:9 stage)
 
 import { Tokens } from "../tokens.slint";
-import { UiBadge, UiButton, UiDivider, UiIconButton } from "../primitives/mod.slint";
+import { UiBadge, UiButton, UiDivider, UiFocus, UiIconButton } from "../primitives/mod.slint";
 
 component StateTile inherits Rectangle {
   in property <string> label: "";
@@ -42,6 +42,11 @@ component StateTile inherits Rectangle {
       color: root.active ? Tokens.text-on-accent : Tokens.text-primary;
       horizontal-alignment: center;
     }
+  }
+
+  UiFocus {
+    radius: Tokens.radius-sm;
+    activated => { root.clicked(); }
   }
 
   t := TouchArea {
@@ -88,20 +93,36 @@ component LayerTile inherits Rectangle {
     background: Tokens.accent-default;
   }
 
+  UiFocus {
+    radius: Tokens.radius-sm;
+    activated => { root.clicked(); }
+  }
+
   lt := TouchArea {
     mouse-cursor: pointer;
     clicked => { root.clicked(); }
   }
 }
 
+// What the Live Preview shows besides the layers, and what its buttons report;
+// `ui::bind::preview` connects it to the output state.
+export global PreviewBridge {
+  in property <bool> clear-active: false;
+  in property <string> show-state: "program"; // program | black | logo
+  in property <string> countdown-text: "04:30"; // empty: no countdown pill
+  in property <bool> has-slides: true; // React disables the transport without slides
+  callback clear-toggled();
+  callback screen-toggled(string); // "black" or "logo"
+  callback layer-clicked(string); // content, bg, message, overlay or audio
+  callback clear-all();
+  callback lock-toggled();
+}
+
 export component PreviewPanel inherits Rectangle {
   in property <string> live-line-1: "Amazing grace, how sweet the sound";
   in property <string> live-line-2: "That saved a wretch like me";
-  in property <string> countdown-text: "04:30";
   in property <bool> output-open: true;
   in-out property <bool> output-locked: false;
-  in-out property <bool> clear-active: false;
-  in-out property <string> show-state: "program"; // program | black | logo
 
   in-out property <bool> layer-content: true;
   in-out property <bool> layer-bg: true;
@@ -109,10 +130,12 @@ export component PreviewPanel inherits Rectangle {
   in-out property <bool> layer-overlay: false;
   in-out property <bool> layer-audio: false;
 
+  // Narrowest width that shows the whole transport row.
+  out property <length> needed-width: transport.min-width + 20px;
+
   callback prev-clicked();
   callback next-clicked();
   callback next-group-clicked();
-  callback clear-all-clicked();
   callback canvas-context-menu(length, length);
 
   private property <int> active-layer-count:
@@ -126,7 +149,8 @@ export component PreviewPanel inherits Rectangle {
   private property <length> stage-w: root.width - 84px;
 
   private property <bool> is-stage-live:
-    root.show-state == "program" && (root.layer-content || root.layer-bg);
+    PreviewBridge.show-state == "program"
+    && ((root.layer-content && !PreviewBridge.clear-active) || root.layer-bg);
 
   height: preview-col.preferred-height;
   background: Tokens.bg-base;
@@ -201,7 +225,7 @@ export component PreviewPanel inherits Rectangle {
           border-radius: Tokens.radius-md;
           border-width: root.is-stage-live ? 2px : 1px;
           border-color: root.is-stage-live ? Tokens.accent-default : Tokens.border-default;
-          background: root.show-state == "black"
+          background: PreviewBridge.show-state == "black"
             ? Tokens.display-bg
             : (root.layer-bg
               ? @linear-gradient(135deg, #131B2E 0%, #060911 100%)
@@ -209,7 +233,7 @@ export component PreviewPanel inherits Rectangle {
           clip: true;
 
           // Program / Clear text content
-          if root.show-state == "program" && !root.clear-active && root.layer-content: VerticalLayout {
+          if PreviewBridge.show-state == "program" && !PreviewBridge.clear-active && root.layer-content: VerticalLayout {
             padding-left: root.stage-w * 0.08;
             padding-right: root.stage-w * 0.08;
             alignment: center;
@@ -236,7 +260,7 @@ export component PreviewPanel inherits Rectangle {
           }
 
           // Logo state visual
-          if root.show-state == "logo": VerticalLayout {
+          if PreviewBridge.show-state == "logo": VerticalLayout {
             alignment: center;
             spacing: 6px;
             HorizontalLayout {
@@ -268,7 +292,7 @@ export component PreviewPanel inherits Rectangle {
           }
 
           // Blackout state caption
-          if root.show-state == "black": Text {
+          if PreviewBridge.show-state == "black": Text {
             text: "BLACK";
             width: parent.width;
             height: parent.height;
@@ -280,7 +304,7 @@ export component PreviewPanel inherits Rectangle {
           }
 
           // Countdown overlay pill (top-right, shown only when overlay layer is toggled on)
-          if root.show-state == "program" && root.layer-overlay: Rectangle {
+          if PreviewBridge.show-state == "program" && root.layer-overlay && PreviewBridge.countdown-text != "": Rectangle {
             x: parent.width - 52px;
             y: 6px;
             width: 44px;
@@ -291,7 +315,7 @@ export component PreviewPanel inherits Rectangle {
             border-color: Tokens.display-accent;
 
             Text {
-              text: root.countdown-text;
+              text: PreviewBridge.countdown-text;
               width: parent.width;
               height: parent.height;
               font-family: Tokens.font-mono;
@@ -329,33 +353,29 @@ export component PreviewPanel inherits Rectangle {
             StateTile {
               label: "Clear";
               icon: @image-url("../../../../resources/icons/tabler/square.svg");
-              active: root.clear-active;
-              clicked => { root.clear-active = !root.clear-active; }
+              active: PreviewBridge.clear-active;
+              clicked => { PreviewBridge.clear-toggled(); }
             }
 
             StateTile {
               label: "Black";
               icon: @image-url("../../../../resources/icons/tabler/square-filled.svg");
-              active: root.show-state == "black";
-              clicked => {
-                root.show-state = root.show-state == "black" ? "program" : "black";
-              }
+              active: PreviewBridge.show-state == "black";
+              clicked => { PreviewBridge.screen-toggled("black"); }
             }
 
             StateTile {
               label: "Logo";
               icon: @image-url("../../../../resources/icons/tabler/circle-dot.svg");
-              active: root.show-state == "logo";
-              clicked => {
-                root.show-state = root.show-state == "logo" ? "program" : "logo";
-              }
+              active: PreviewBridge.show-state == "logo";
+              clicked => { PreviewBridge.screen-toggled("logo"); }
             }
           }
         }
       }
 
       // Row 2: Transport bar (Prev | Next | Next Group | Lock)
-      HorizontalLayout {
+      transport := HorizontalLayout {
         spacing: 6px;
 
         UiButton {
@@ -367,6 +387,7 @@ export component PreviewPanel inherits Rectangle {
           gap: 7px;
           has-icon: true;
           icon: @image-url("../../../../resources/icons/tabler/chevron-left.svg");
+          disabled: !PreviewBridge.has-slides;
           clicked => { root.prev-clicked(); }
         }
 
@@ -381,6 +402,7 @@ export component PreviewPanel inherits Rectangle {
           icon-trailing: true;
           has-icon: true;
           icon: @image-url("../../../../resources/icons/tabler/chevron-right.svg");
+          disabled: !PreviewBridge.has-slides;
           clicked => { root.next-clicked(); }
         }
 
@@ -394,6 +416,7 @@ export component PreviewPanel inherits Rectangle {
           icon-trailing: true;
           has-icon: true;
           icon: @image-url("../../../../resources/icons/tabler/chevrons-right.svg");
+          disabled: !PreviewBridge.has-slides;
           clicked => { root.next-group-clicked(); }
         }
 
@@ -408,7 +431,7 @@ export component PreviewPanel inherits Rectangle {
             ? @image-url("../../../../resources/icons/tabler/lock.svg")
             : @image-url("../../../../resources/icons/tabler/lock-open.svg");
           icon-size: 14px;
-          clicked => { root.output-locked = !root.output-locked; }
+          clicked => { PreviewBridge.lock-toggled(); }
         }
       }
 
@@ -452,27 +475,27 @@ export component PreviewPanel inherits Rectangle {
             LayerTile {
               icon: @image-url("../../../../resources/icons/tabler/typography.svg");
               active: root.layer-content;
-              clicked => { root.layer-content = !root.layer-content; }
+              clicked => { PreviewBridge.layer-clicked("content"); }
             }
             LayerTile {
               icon: @image-url("../../../../resources/icons/tabler/photo.svg");
               active: root.layer-bg;
-              clicked => { root.layer-bg = !root.layer-bg; }
+              clicked => { PreviewBridge.layer-clicked("bg"); }
             }
             LayerTile {
               icon: @image-url("../../../../resources/icons/tabler/align-left.svg");
               active: root.layer-message;
-              clicked => { root.layer-message = !root.layer-message; }
+              clicked => { PreviewBridge.layer-clicked("message"); }
             }
             LayerTile {
               icon: @image-url("../../../../resources/icons/tabler/clock.svg");
               active: root.layer-overlay;
-              clicked => { root.layer-overlay = !root.layer-overlay; }
+              clicked => { PreviewBridge.layer-clicked("overlay"); }
             }
             LayerTile {
               icon: @image-url("../../../../resources/icons/tabler/music.svg");
               active: root.layer-audio;
-              clicked => { root.layer-audio = !root.layer-audio; }
+              clicked => { PreviewBridge.layer-clicked("audio"); }
             }
 
             Rectangle {
@@ -485,16 +508,7 @@ export component PreviewPanel inherits Rectangle {
             LayerTile {
               danger: true;
               icon: @image-url("../../../../resources/icons/tabler/x.svg");
-              clicked => {
-                root.layer-content = false;
-                root.layer-bg = false;
-                root.layer-message = false;
-                root.layer-overlay = false;
-                root.layer-audio = false;
-                root.clear-active = false;
-                root.show-state = "program";
-                root.clear-all-clicked();
-              }
+              clicked => { PreviewBridge.clear-all(); }
             }
           }
         }

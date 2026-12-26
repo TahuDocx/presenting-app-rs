@@ -1,0 +1,319 @@
+//! ui::bind -- `Studio`: runs `ControlState` actions for the Control window and redraws its panels.
+//! Layer: ui  Rank: 4 (state, generated Slint component, core::ports)
+//! Invariant: only `Studio::dispatch` changes the state; a panel file only maps callbacks to actions
+//! (`wire`) and state to properties (`refresh`).
+
+use std::cell::{Cell, Ref, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::mpsc::{self, TryRecvError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use presenting_core::ports::Backend;
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use crate::ControlWindow;
+use crate::generated::UiContextMenuItem;
+use crate::state::control::ControlState;
+
+mod bible;
+mod collections;
+mod effects;
+mod inspector;
+mod keys;
+mod layout;
+mod media;
+mod media_preview;
+mod notices;
+mod overlays;
+mod presentations;
+mod preview;
+mod preview_menu;
+mod service;
+mod service_menu;
+mod slides;
+mod slides_menu;
+mod songs;
+mod templates;
+mod timers;
+mod titlebar;
+
+/// Backend shared with worker threads.
+pub type SharedBackend = Arc<dyn Backend + Send + Sync>;
+
+type Action = Box<dyn FnOnce(&mut ControlState, &dyn Backend)>;
+
+/// Work on another thread: gives the action for its result once that is there.
+type Job = Box<dyn FnMut() -> Result<Action, TryRecvError>>;
+
+/// The Control window's state and backend; lives on the UI thread.
+pub struct Studio {
+  window: slint::Weak<ControlWindow>,
+  state: RefCell<ControlState>,
+  backend: SharedBackend,
+  waiting: RefCell<VecDeque<Action>>,
+  jobs: RefCell<Vec<Job>>,
+  clock: Cell<fn() -> i64>,
+  effects: RefCell<Option<effects::Effects>>, // `None` until `start`
+}
+
+/// Unix milliseconds now.
+fn system_now_ms() -> i64 {
+  SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .map_or(0, |elapsed| {
+      i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+    })
+}
+
+impl Studio {
+  /// State with React's initial values, connected to every bound panel of `window`.
+  ///
+  /// # Side Effects
+  /// Sets the window's callbacks and properties.
+  #[must_use]
+  pub fn new(window: &ControlWindow, backend: SharedBackend) -> Rc<Self> {
+    let studio = Rc::new(Self {
+      window: window.as_weak(),
+      state: RefCell::new(ControlState::new()),
+      backend,
+      waiting: RefCell::new(VecDeque::new()),
+      jobs: RefCell::new(Vec::new()),
+      clock: Cell::new(system_now_ms),
+      effects: RefCell::new(None),
+    });
+    wire(window, &studio);
+    refresh(window, &studio.state());
+    studio
+  }
+
+  /// Run `action` on the state, then redraw. During another action it waits for that one to end:
+  /// a file dialog inside a backend call runs its own event loop.
+  ///
+  /// # Side Effects
+  /// Whatever `action` does; sets window properties.
+  pub fn dispatch(&self, action: impl FnOnce(&mut ControlState, &dyn Backend) + 'static) {
+    self.waiting.borrow_mut().push_back(Box::new(action));
+    let Ok(mut state) = self.state.try_borrow_mut() else {
+      return;
+    };
+    while let Some(next) = self.next_waiting() {
+      state.now_ms = (self.clock.get())();
+      next(&mut state, self.backend.as_ref());
+      if let Some(effects) = self.effects.borrow_mut().as_mut() {
+        effects.run(&mut state, self.backend.as_ref());
+      }
+    }
+    if let Some(window) = self.window.upgrade() {
+      refresh(&window, &state);
+    }
+  }
+
+  fn next_waiting(&self) -> Option<Action> {
+    self.waiting.borrow_mut().pop_front()
+  }
+
+  /// Load everything and keep outputs, phones and the recovery file in step from now on.
+  pub fn start(&self) {
+    self.effects.replace(Some(effects::Effects::default()));
+    self.dispatch(|state, be| state.initialize_studio(be));
+  }
+
+  /// Run `work` on its own thread; a later `tick` gives its result to `done` on the UI thread.
+  ///
+  /// # Side Effects
+  /// Starts a thread; ending the app does not wait for it.
+  pub fn background<T: Send + 'static>(
+    &self,
+    work: impl FnOnce(&dyn Backend) -> T + Send + 'static,
+    done: impl FnOnce(&mut ControlState, &dyn Backend, T) + 'static,
+  ) {
+    let (sender, receiver) = mpsc::channel();
+    let backend = self.backend();
+    std::thread::spawn(move || sender.send(work(backend.as_ref())));
+    let mut done = Some(done);
+    self.jobs.borrow_mut().push(Box::new(move || {
+      let result = receiver.try_recv()?;
+      let done = done.take().ok_or(TryRecvError::Disconnected)?;
+      Ok(Box::new(move |state, be| done(state, be, result)))
+    }));
+  }
+
+  /// Transcode `media_id` to MP4 on its own thread, with a running job in the state meanwhile.
+  pub fn transcode_media(&self, media_id: String, keep_original: bool) {
+    let id = media_id.clone();
+    self.dispatch(move |state, _| state.begin_transcode(&id));
+    let id = media_id.clone();
+    self.background(
+      move |be| be.transcode_media(&id, Some(keep_original)),
+      move |state, be, result| state.finish_transcode(be, &media_id, result),
+    );
+  }
+
+  /// Hand over the results of finished jobs; a job whose thread panicked is dropped.
+  fn collect_jobs(&self) {
+    let mut ready = Vec::new();
+    self.jobs.borrow_mut().retain_mut(|job| match job() {
+      Ok(action) => {
+        ready.push(action);
+        false
+      }
+      Err(error) => error == TryRecvError::Empty,
+    });
+    for action in ready {
+      self.dispatch(action);
+    }
+  }
+
+  /// Work that waits for time to pass; the window calls it four times a second.
+  pub fn tick(self: &Rc<Self>) {
+    self.collect_jobs();
+    let now_ms = (self.clock.get())();
+    if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
+      timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
+    }
+    let due = self.state.try_borrow().is_ok_and(|state| {
+      let effects = self.effects.borrow();
+      effects.as_ref().is_some_and(|e| e.is_due(&state, now_ms))
+    });
+    if due {
+      let studio = Rc::clone(self);
+      self.dispatch(move |state, be| {
+        if let Some(effects) = studio.effects.borrow_mut().as_mut() {
+          effects.tick(state, be);
+        }
+      });
+    }
+  }
+
+  /// The current state, for tests and for reading inside a callback; never keep it over a `dispatch`.
+  #[must_use]
+  pub fn state(&self) -> Ref<'_, ControlState> {
+    self.state.borrow()
+  }
+
+  /// The backend, for work on another thread.
+  #[must_use]
+  pub fn backend(&self) -> SharedBackend {
+    Arc::clone(&self.backend)
+  }
+
+  /// Replace the clock; tests use a fixed time.
+  pub fn set_clock(&self, clock: fn() -> i64) {
+    self.clock.set(clock);
+  }
+}
+
+/// Show `rows` in `current`, touching only rows that differ, so scroll and open editors stay.
+/// Returns a model to set when `current` cannot be changed in place (the property's first value).
+#[must_use]
+pub fn sync_rows<T: Clone + PartialEq + 'static>(
+  current: &ModelRc<T>,
+  rows: Vec<T>,
+) -> Option<ModelRc<T>> {
+  let Some(model) = current.as_any().downcast_ref::<VecModel<T>>() else {
+    return Some(ModelRc::new(VecModel::from(rows)));
+  };
+  while model.row_count() > rows.len() {
+    model.remove(model.row_count() - 1);
+  }
+  for (index, row) in rows.into_iter().enumerate() {
+    match model.row_data(index) {
+      Some(old) if old == row => {}
+      Some(_) => model.set_row_data(index, row),
+      None => model.push(row),
+    }
+  }
+  None
+}
+
+/// Context menu of one kind of row: React's items for that row, and what an item does.
+struct RowMenu {
+  kind: &'static str,
+  items: fn(&ControlState, i32) -> Vec<UiContextMenuItem>,
+  run: fn(&mut ControlState, &dyn Backend, i32, &str),
+}
+
+/// Menus of the bound panels; the index is the row under the pointer, -1 for none.
+const ROW_MENUS: &[RowMenu] = &[
+  // One `<panel>::MENU,` line per panel.
+  bible::MENU,
+  preview_menu::MENU,
+  slides_menu::MENU,
+  media::MENU,
+  presentations::MENU,
+  songs::MENU,
+  service_menu::MENU,
+  templates::MENU,
+];
+
+fn row_menu(kind: &str) -> Option<&'static RowMenu> {
+  ROW_MENUS.iter().find(|menu| menu.kind == kind)
+}
+
+/// Fill a menu when it opens and run the chosen item.
+fn wire_row_menus(window: &ControlWindow, studio: &Rc<Studio>) {
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  window.on_context_menu_opening(move |kind, index| {
+    if let (Some(menu), Some(window)) = (row_menu(&kind), weak.upgrade())
+      && let Ok(state) = st.state.try_borrow()
+    {
+      let items = (menu.items)(&state, index);
+      window.set_context_menu_items(ModelRc::new(VecModel::from(items)));
+    }
+  });
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  window.on_menu_action(move |id| {
+    if let Some(window) = weak.upgrade()
+      && let Some(menu) = row_menu(&window.get_context_menu_kind())
+    {
+      let index = window.get_context_menu_index();
+      st.dispatch(move |state, be| (menu.run)(state, be, index, &id));
+    }
+  });
+}
+
+/// Connect every bound panel's callbacks.
+fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
+  wire_row_menus(window, studio);
+  collections::wire(window, studio);
+  keys::wire(window, studio);
+  layout::wire(window, studio);
+  notices::wire(window, studio);
+  overlays::wire(window, studio);
+  service::wire(window, studio);
+  slides::wire(window, studio);
+  preview::wire(window, studio);
+  inspector::wire(window, studio);
+  songs::wire(window, studio);
+  presentations::wire(window, studio);
+  media::wire(window, studio);
+  bible::wire(window, studio);
+  timers::wire(window, studio);
+  templates::wire(window, studio);
+  media_preview::wire(window, studio);
+  titlebar::wire(window, studio);
+}
+
+/// Copy the state to every bound panel's properties.
+fn refresh(window: &ControlWindow, state: &ControlState) {
+  collections::refresh(window);
+  layout::refresh(window, state);
+  notices::refresh(window, state);
+  overlays::refresh(window, state);
+  service::refresh(window, state);
+  slides::refresh(window, state);
+  preview::refresh(window, state);
+  inspector::refresh(window, state);
+  songs::refresh(window, state);
+  presentations::refresh(window, state);
+  media::refresh(window, state);
+  bible::refresh(window, state);
+  timers::refresh(window, state);
+  templates::refresh(window, state);
+  media_preview::refresh(window, state);
+  titlebar::refresh(window, state);
+}

@@ -22,16 +22,16 @@ import {
   UiTabs,
   UiSelect,
   UiTooltip,
-  UiContextMenuSurface,
-  UiContextMenuItem,
+  UiMenubar,
   UiModal,
-  UiToastHost,
-  UiToastItem,
 } from "./mod.slint";
 
 export component UiGalleryView inherits Rectangle {
   callback close-gallery();
   callback open-sample-context-menu(length, length);
+  callback open-sample-card-menu(length, length);
+  callback theme-toggled(); // the owner saves the theme
+  callback push-toast();
 
   private property <bool> sample-toggle: true;
   private property <bool> sample-check: true;
@@ -83,7 +83,7 @@ export component UiGalleryView inherits Rectangle {
           variant: "secondary";
           size: "sm";
           y: (parent.height - self.height) / 2;
-          clicked => { Tokens.is-light = !Tokens.is-light; }
+          clicked => { root.theme-toggled(); }
         }
 
         UiButton {
@@ -178,6 +178,13 @@ export component UiGalleryView inherits Rectangle {
                 Text { horizontal-stretch: 1; text: "Right-click this selected Slide Card"; font-family: Tokens.font-ui; font-size: 15px; color: Tokens.text-primary; vertical-alignment: center; }
                 Image { source: @image-url("../../../../resources/icons/tabler/search.svg"); width: 16px; height: 16px; y: (parent.height - self.height) / 2; colorize: Tokens.text-secondary; }
               }
+              TouchArea {
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.open-sample-card-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                }
+              }
             }
           }
         }
@@ -235,7 +242,19 @@ export component UiGalleryView inherits Rectangle {
                 size: "sm";
                 clicked => { root.sample-modal-open = true; }
               }
-              UiButton { text: "Push Toast"; variant: "ghost"; size: "sm"; }
+              UiButton { text: "Push Toast"; variant: "ghost"; size: "sm"; clicked => { root.push-toast(); } }
+              UiTooltip { text: "Play selected slide"; shortcut: "Space"; }
+              UiMenubar {
+                menus: [
+                  { id: "sample-file", label: "File", items: [
+                    { id: "sample-new", label: "New Song", shortcut: "Ctrl+N" },
+                    { id: "sample-close", label: "Close Window" },
+                  ] },
+                  { id: "sample-edit", label: "Edit", items: [
+                    { id: "sample-undo", label: "Undo", shortcut: "Ctrl+Z" },
+                  ] },
+                ];
+              }
             }
             UiEmptyState {
               has-icon: true;
@@ -269,18 +288,6 @@ export component UiGalleryView inherits Rectangle {
         }
       }
     }
-  }
-
-  // Toasts float over the page at the bottom right, like React's ToastHost
-  UiToastHost {
-    x: parent.width - 376px;
-    y: parent.height - self.height - 16px;
-    width: 360px;
-    height: self.preferred-height;
-    toasts: [
-      { id: "t1", tone: "info", title: "Design system synced", detail: "152 FigCraft variables active" },
-      { id: "t2", tone: "success", title: "Offline fonts loaded", detail: "7 bundled font families ready" },
-    ];
   }
 
   UiModal {

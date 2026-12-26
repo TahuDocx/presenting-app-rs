@@ -377,6 +377,8 @@ export component EditModePanel inherits HorizontalLayout {
       // Top Add Toolbar
       Rectangle {
         height: root.bar-tall ? 43px : 39px;
+        min-width: 0px; // in a narrow window the end of the toolbar is cut, not the Element Inspector
+        clip: true;
         background: Tokens.bg-base;
         HorizontalLayout {
           padding-left: 12px;

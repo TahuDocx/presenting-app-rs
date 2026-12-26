@@ -1,0 +1,56 @@
+// ui/primitives/focus.slint -- Keyboard focus of the controls: Tab stop, ring, Enter / Space and arrow keys.
+// Layer: ui  Rank: 0 (primitive leaf; Tokens only)
+// Invariant: a key the control does not use goes on to the window, so shortcuts keep working.
+
+import { Tokens } from "../tokens.slint";
+
+export global KeyOrigin {
+  // The key now going up to the window came from a focused control, not from a text field.
+  in-out property <bool> control: false;
+}
+
+// React :focus-visible: outline 2 px, offset 2 px
+component FocusRing inherits Rectangle {
+  border-width: 2px;
+  border-color: Tokens.ring-focus;
+}
+
+// Put one inside a control, as large as the control. The mouse never focuses it.
+export component UiFocus inherits FocusScope {
+  in property <length> radius: Tokens.radius-md;
+  in property <bool> steps: false; // true: the arrow keys call `stepped`
+  in property <bool> vertical-up: false; // Up is +1 for a value, -1 (the row above) for a list
+  callback activated();
+  callback stepped(int); // -1 or 1
+
+  focus-on-click: false;
+
+  key-pressed(event) => {
+    if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+      if (event.text == Key.Return || event.text == " ") {
+        if (!event.repeat) {
+          root.activated();
+        }
+        return accept;
+      }
+      if (root.steps && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+        root.stepped(event.text == Key.RightArrow ? 1 : -1);
+        return accept;
+      }
+      if (root.steps && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+        root.stepped((event.text == Key.UpArrow) == root.vertical-up ? 1 : -1);
+        return accept;
+      }
+    }
+    KeyOrigin.control = true;
+    return reject;
+  }
+
+  if root.has-focus: FocusRing {
+    x: -4px;
+    y: -4px;
+    width: parent.width + 8px;
+    height: parent.height + 8px;
+    border-radius: root.radius + 4px;
+  }
+}

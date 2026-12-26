@@ -4,17 +4,59 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { SongRowData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiTextInput } from "../primitives/mod.slint";
+import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiTextInput } from "../primitives/mod.slint";
+
+// One row of a library sidebar.
+export struct SideRow { label: string, count: string, warn: bool, selected: bool }
+
+// Set by the shortcut router; the search field of the open tab takes the focus and clears it.
+export global SearchFocus {
+  in-out property <bool> wanted: false;
+}
+
+// Songs tab <-> Rust. The defaults are the demo content.
+export global SongsBridge {
+  in property <[SideRow]> sidebar: [
+    { label: "All Songs", count: "6", selected: true },
+    { label: "Recent" },
+    { label: "Flagged" },
+  ];
+  in property <[string]> tags: ["All", "Grace", "Hymn", "Modern", "Praise", "Worship"];
+  in property <int> selected-tag: 0;
+  in-out property <string> query: "";
+  in property <int> total: 6;
+  in property <string> empty-title: "";
+  in property <string> empty-text: "";
+  in property <string> empty-action: "";
+  in property <string> delete-text: ""; // the delete dialog is open while this is set
+
+  callback sidebar-clicked(int);
+  callback tag-clicked(int);
+  callback search-edited(string);
+  callback row-clicked(int);
+  callback row-double-clicked(int);
+  callback add-clicked(int);
+  callback empty-clicked();
+  callback new-clicked();
+  callback delete-confirmed();
+  callback delete-cancelled();
+}
 
 export component BinSongsTab inherits HorizontalLayout {
   in property <[SongRowData]> songs: [];
-  in-out property <int> selected-collection: 0;
-  in-out property <int> selected-tag: 0;
-  in-out property <string> search-query: "";
-  in-out property <int> selected-song-index: 1; // Amazing Grace, as in the React seed
+  private property <length> row-h: 32px;
+
+  private property <bool> search-wanted: SearchFocus.wanted;
+  function take-search-focus() {
+    if (SearchFocus.wanted) {
+      search.focus();
+      SearchFocus.wanted = false;
+    }
+  }
+  changed search-wanted => { root.take-search-focus(); }
+  init => { root.take-search-focus(); }
 
   callback song-selected(int);
-  callback add-to-service(int);
   callback row-context-menu(int, length, length);
   callback input-context-menu(length, length);
 
@@ -44,15 +86,11 @@ export component BinSongsTab inherits HorizontalLayout {
         }
       }
 
-      for col[idx] in [
-        { label: "All Songs", count: "6" },
-        { label: "Recent", count: "" },
-        { label: "Flagged", count: "" },
-      ]: Rectangle {
+      for col[idx] in SongsBridge.sidebar: Rectangle {
         height: 26px;
         border-radius: Tokens.radius-sm;
         // Item styling follows Rust (user, 2026-12-17): filled highlight on the selected row
-        background: idx == root.selected-collection
+        background: col.selected
           ? Tokens.select-bg
           : (c-touch.has-hover ? Tokens.bg-hover : transparent);
 
@@ -65,22 +103,23 @@ export component BinSongsTab inherits HorizontalLayout {
             text: col.label;
             font-family: Tokens.font-ui;
             font-size: Tokens.font-size-12;
-            font-weight: idx == root.selected-collection ? 600 : 400;
-            color: idx == root.selected-collection ? Tokens.text-primary : Tokens.text-secondary;
+            font-weight: col.selected ? 600 : 400;
+            color: col.selected ? Tokens.text-primary : Tokens.text-secondary;
             vertical-alignment: center;
+            overflow: elide;
           }
           if col.count != "": Text {
             text: col.count;
             font-family: Tokens.font-mono;
             font-size: Tokens.font-size-11;
-            color: Tokens.text-muted;
+            color: col.warn ? Tokens.warning-fg : Tokens.text-muted;
             vertical-alignment: center;
           }
         }
 
         c-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { root.selected-collection = idx; }
+          clicked => { SongsBridge.sidebar-clicked(idx); }
         }
       }
     }
@@ -112,10 +151,11 @@ export component BinSongsTab inherits HorizontalLayout {
             height: 26px;
             y: (parent.height - 26px) / 2;
 
-            UiTextInput {
+            search := UiTextInput {
               width: parent.width;
               placeholder: "Search songs, lyrics, author, CCLI...";
-              text <=> root.search-query;
+              text <=> SongsBridge.query;
+              edited(value) => { SongsBridge.search-edited(value); }
               has-leading-icon: true;
               leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
               context-menu-requested(x, y) => { root.input-context-menu(x, y); }
@@ -148,11 +188,11 @@ export component BinSongsTab inherits HorizontalLayout {
             alignment: start;
             height: 24px;
             y: (parent.height - 24px) / 2;
-            for tag[idx] in ["All", "Grace", "Hymn", "Modern", "Praise", "Worship"]: UiChip {
+            for tag[idx] in SongsBridge.tags: UiChip {
               text: tag;
               medium: true;
-              selected: idx == root.selected-tag;
-              clicked => { root.selected-tag = idx; }
+              selected: idx == SongsBridge.selected-tag;
+              clicked => { SongsBridge.tag-clicked(idx); }
             }
           }
         }
@@ -192,19 +232,42 @@ export component BinSongsTab inherits HorizontalLayout {
           y: 0px;
           width: parent.width - 15px;
           height: parent.height;
+          content-height: root.songs.length * root.row-h;
+          // A filter can shorten the list while it is scrolled down.
+          changed content-height => {
+            self.content-y = clamp(self.content-y, min(0px, self.height - self.content-height), 0px);
+          }
 
-        VerticalLayout {
-          x: 0px;
-          y: 0px;
-          width: list.width;
-          spacing: 0px;
-          alignment: start;
+          // Only the rows on screen exist (one more for a half row at each end): building all rows
+          // of a 666-song library blocked the window for 1.8 s. Scrolling gives them other songs.
+          private property <int> first-row: max(0, floor(-self.content-y / root.row-h));
+          private property <int> rows-on-screen: ceil(self.height / root.row-h) + 1;
 
-          for song[idx] in root.songs: Rectangle {
-            height: 32px;
-            background: idx == root.selected-song-index
+          for slot in max(0, min(list.rows-on-screen, root.songs.length - list.first-row)): Rectangle {
+            private property <int> idx: list.first-row + slot;
+            private property <SongRowData> song: root.songs[idx];
+            x: 0px;
+            y: idx * root.row-h;
+            width: list.width;
+            height: root.row-h;
+            background: song.is-selected
               ? Tokens.select-bg
               : (r-touch.has-hover ? Tokens.bg-hover : transparent);
+
+            // Before the cells, so "+ Service" is on top of it and gets its own clicks.
+            r-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => {
+                root.song-selected(idx);
+                SongsBridge.row-clicked(idx);
+              }
+              double-clicked => { SongsBridge.row-double-clicked(idx); }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+              }
+            }
 
             HorizontalLayout {
               padding-left: 10px;
@@ -216,7 +279,7 @@ export component BinSongsTab inherits HorizontalLayout {
                 text: song.title;
                 font-family: Tokens.font-ui;
                 font-size: Tokens.font-size-12;
-                font-weight: idx == root.selected-song-index ? 600 : 500;
+                font-weight: song.is-selected ? 600 : 500;
                 color: Tokens.text-primary;
                 vertical-alignment: center;
                 overflow: elide;
@@ -279,7 +342,7 @@ export component BinSongsTab inherits HorizontalLayout {
                   text: "+ Service";
                   variant: "ghost";
                   size: "sm";
-                  clicked => { root.add-to-service(idx); }
+                  clicked => { SongsBridge.add-clicked(idx); }
                 }
               }
             }
@@ -290,21 +353,18 @@ export component BinSongsTab inherits HorizontalLayout {
               height: 1px;
               background: Tokens.border-subtle;
             }
-
-            r-touch := TouchArea {
-              mouse-cursor: pointer;
-              clicked => {
-                root.selected-song-index = idx;
-                root.song-selected(idx);
-              }
-              pointer-event(event) => {
-                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                  root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                }
-              }
-            }
           }
         }
+
+        if root.songs.length == 0 && SongsBridge.empty-title != "": UiEmptyState {
+          width: parent.width;
+          height: parent.height;
+          has-icon: true;
+          icon: @image-url("../../../../resources/icons/tabler/music.svg");
+          title: SongsBridge.empty-title;
+          description: SongsBridge.empty-text;
+          action-label: SongsBridge.empty-action;
+          action-clicked => { SongsBridge.empty-clicked(); }
         }
 
         // Scrollbar: 15 px track on the right (React's gutter width), thumb scaled to the visible part; click or drag to scroll.

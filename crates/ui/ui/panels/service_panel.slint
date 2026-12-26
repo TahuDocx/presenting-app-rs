@@ -6,13 +6,22 @@ import { Tokens } from "../tokens.slint";
 import { ServiceItemData } from "../models.slint";
 import { UiBadge, UiButton, UiDivider, UiIconButton, UiSelect } from "../primitives/mod.slint";
 
-export component ServicePanel inherits Rectangle {
+// What the Service panel shows and reports; `ui::bind::service` connects it to the state.
+export global ServiceBridge {
   in property <[string]> playlists: ["Sunday Morning Service", "Wednesday Prayer Night", "Youth Worship"];
   in-out property <int> selected-playlist-index: 0;
-  in property <[ServiceItemData]> items: [];
-  in-out property <int> active-item-index: 1;
-  callback item-selected(int);
+  in property <bool> has-playlist: true; // React hides Rename, Delete and "+ Note" without one
+  in property <int> active-item-index: 1;
+  in property <string> save-status: "Saved";
+  callback playlist-selected(int);
+  callback delete-playlist-clicked();
   callback add-note-clicked();
+  callback item-clicked(int);
+  callback item-double-clicked(int);
+}
+
+export component ServicePanel inherits Rectangle {
+  in property <[ServiceItemData]> items: [];
   callback item-context-menu(int, length, length);
 
   background: Tokens.bg-base;
@@ -46,9 +55,10 @@ export component ServicePanel inherits Rectangle {
 
           UiSelect {
             horizontal-stretch: 1;
-            options: root.playlists;
-            selected-index <=> root.selected-playlist-index;
+            options: ServiceBridge.playlists;
+            selected-index <=> ServiceBridge.selected-playlist-index;
             compact: true;
+            changed(index) => { ServiceBridge.playlist-selected(index); }
           }
 
           UiIconButton {
@@ -61,7 +71,7 @@ export component ServicePanel inherits Rectangle {
             icon: @image-url("../../../../resources/icons/tabler/plus.svg");
             icon-size: 14px;
           }
-          UiIconButton {
+          if ServiceBridge.has-playlist: UiIconButton {
             width: 24px;
             height: 24px;
             y: (parent.height - self.height) / 2;
@@ -71,7 +81,7 @@ export component ServicePanel inherits Rectangle {
             icon: @image-url("../../../../resources/icons/tabler/edit.svg");
             icon-size: 14px;
           }
-          UiIconButton {
+          if ServiceBridge.has-playlist: UiIconButton {
             width: 24px;
             height: 24px;
             y: (parent.height - self.height) / 2;
@@ -80,6 +90,7 @@ export component ServicePanel inherits Rectangle {
             label: "Delete Service Plan";
             icon: @image-url("../../../../resources/icons/tabler/trash.svg");
             icon-size: 14px;
+            clicked => { ServiceBridge.delete-playlist-clicked(); }
           }
         }
       }
@@ -93,16 +104,25 @@ export component ServicePanel inherits Rectangle {
     }
 
     // Scrollable mixed service items list (keeps Rust colored TIME/SONG/BIBLE/DECK/NOTE pill badges)
-    ScrollView {
+    plan := ScrollView {
       vertical-stretch: 1;
+      content-width: self.visible-width;
+      content-height: 8px * 2 + root.items.length * 44px + max(0, root.items.length - 1) * 4px;
+      changed content-height => {
+        self.content-y = clamp(self.content-y, min(0px, self.visible-height - self.content-height), 0px);
+      }
 
-      VerticalLayout {
-        padding: 8px;
-        spacing: 4px;
-        alignment: start;
+      // Only the rows on screen exist (44 px + 4 px gap each); scrolling gives them other items.
+      private property <int> first: max(0, floor((-self.content-y - 8px) / 48px));
+      private property <int> on-screen: ceil(self.visible-height / 48px) + 1;
 
-        for item[idx] in root.items: Rectangle {
-          private property <bool> is-live-row: idx == root.active-item-index;
+        for slot in max(0, min(plan.on-screen, root.items.length - plan.first)): Rectangle {
+          private property <int> idx: plan.first + slot;
+          private property <ServiceItemData> item: root.items[idx];
+          private property <bool> is-live-row: idx == ServiceBridge.active-item-index;
+          x: 8px;
+          y: 8px + idx * 48px;
+          width: plan.visible-width - 16px;
           height: 44px;
           border-radius: Tokens.radius-md;
           border-width: 1px;
@@ -189,10 +209,8 @@ export component ServicePanel inherits Rectangle {
 
           row-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => {
-              root.active-item-index = idx;
-              root.item-selected(idx);
-            }
+            clicked => { ServiceBridge.item-clicked(idx); }
+            double-clicked => { ServiceBridge.item-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                 root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -200,7 +218,6 @@ export component ServicePanel inherits Rectangle {
             }
           }
         }
-      }
     }
 
     // Footer: Saved + "+ Note" on left, "N items" Badge on right (1:1 Electron ServicePanel.tsx)
@@ -214,19 +231,19 @@ export component ServicePanel inherits Rectangle {
         spacing: 8px;
 
         Text {
-          text: "Saved";
+          text: ServiceBridge.save-status;
           font-family: Tokens.font-ui;
           font-size: Tokens.font-size-11;
           color: Tokens.text-muted;
           vertical-alignment: center;
         }
 
-        UiButton {
+        if ServiceBridge.has-playlist: UiButton {
           y: (parent.height - self.height) / 2;
           text: "+ Note";
           variant: "ghost";
           size: "sm";
-          clicked => { root.add-note-clicked(); }
+          clicked => { ServiceBridge.add-note-clicked(); }
         }
 
         Rectangle { horizontal-stretch: 1; }

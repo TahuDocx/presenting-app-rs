@@ -3,7 +3,49 @@
 
 import { Tokens } from "../tokens.slint";
 import { BibleVerseData } from "../models.slint";
-import { UiButton, UiChip, UiSelect, UiTextInput, UiToggle } from "../primitives/mod.slint";
+import { UiButton, UiChip, UiEmptyState, UiSelect, UiTextInput, UiToggle } from "../primitives/mod.slint";
+
+// What the tab shows and reports (card 130 fills it); the defaults are the demo content.
+export global BibleBridge {
+  in property <[string]> translations: ["KJV", "WEB"];
+  in-out property <int> translation-index: 0;
+  in property <[string]> chips: ["WEB"]; // the other translations
+  in property <[string]> books: [
+    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
+    "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",
+    "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi", "Matthew",
+    "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians", "Philippians",
+    "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter",
+    "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
+  ];
+  in property <int> book-index: 42; // John
+  in property <int> chapter-count: 21;
+  in property <int> chapter-index: 2; // Ch 3
+  in property <int> verse-first: 15; // v. 16, -1 for none
+  in property <int> verse-count: 3;
+  in-out property <string> ref-input: "John 3:16-18";
+  in property <string> preview-ref: "John 3:16-18 (KJV)";
+  in-out property <int> per-slide-index: 0;
+  in-out property <bool> show-numbers: true;
+  in property <bool> can-present: true;
+  in property <bool> empty: false; // no Bible is installed
+  in property <string> copy-text;
+  in property <int> copy-count; // each new value sends `copy-text` to the clipboard
+
+  callback opened();
+  callback translation-chosen(int);
+  callback chip-clicked(int);
+  callback lookup();
+  callback book-clicked(int);
+  callback chapter-clicked(int);
+  callback verse-clicked(int, bool); // row, Shift held
+  callback verse-double-clicked(int);
+  callback present-clicked();
+  callback add-to-service-clicked();
+  callback per-slide-chosen(int);
+  callback show-numbers-toggled(bool);
+}
 
 // One 26 px pick row in a 28 px slot (React .studio-bible-item + 2 px column gap). The selected block itself is drawn by
 // PickColumn as ONE rounded rectangle over the whole selected run, so joined rows never show a seam at any display scale.
@@ -11,8 +53,11 @@ component PickRow inherits Rectangle {
   in property <string> text: "";
   in property <bool> mono: false;
   in property <bool> selected: false;
-  callback clicked();
+  callback clicked(bool); // Shift held
+  callback double-clicked();
   callback right-clicked(length, length);
+
+  private property <bool> shift;
 
   height: 28px;
 
@@ -40,10 +85,14 @@ component PickRow inherits Rectangle {
   touch := TouchArea {
     height: 26px;
     mouse-cursor: pointer;
-    clicked => { root.clicked(); }
+    clicked => { root.clicked(root.shift); }
+    double-clicked => { root.double-clicked(); }
     pointer-event(event) => {
-      if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-        root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+      if (event.kind == PointerEventKind.down) {
+        root.shift = event.modifiers.shift;
+        if (event.button == PointerEventButton.right) {
+          root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
       }
     }
   }
@@ -125,40 +174,25 @@ component PickColumn inherits Rectangle {
 
 export component BinBibleTab inherits Rectangle {
   in property <[BibleVerseData]> verses: [];
-  in-out property <int> translation-index: 0; // 0=KJV, 1=WEB
-  in-out property <string> ref-input: "John 3:16-18";
-  in-out property <int> selected-book: 42; // John (0-based in the 66-book list)
-  in-out property <int> selected-chapter: 2; // Ch 3
-  in-out property <int> selected-verse: 15; // v. 16 (first selected verse)
-  in-out property <int> selected-count: 3; // verses 16-18
-  in-out property <int> verses-per-slide: 0;
-  in-out property <bool> show-verse-numbers: true;
 
-  callback present-clicked();
-  callback add-to-service-clicked();
-  callback verse-context-menu(int, length, length);
+  callback verse-context-menu(int, length, length); // row, -1 for the preview
   callback input-context-menu(length, length);
 
-  private property <[string]> books: [
-    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
-    "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",
-    "Ecclesiastes", "Song of Solomon", "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
-    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi", "Matthew",
-    "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians", "Philippians",
-    "Colossians", "1 Thessalonians", "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter",
-    "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
-  ];
-  private property <[int]> chapter-counts: [
-    50, 40, 27, 36, 34, 24, 21, 4, 31, 24,
-    22, 25, 29, 36, 10, 13, 10, 42, 150, 31,
-    12, 8, 66, 52, 5, 48, 12, 14, 3, 9,
-    1, 4, 7, 3, 3, 3, 2, 14, 4, 28,
-    16, 24, 21, 28, 16, 16, 13, 6, 6, 4,
-    4, 5, 3, 6, 4, 3, 1, 13, 5, 5,
-    3, 5, 1, 1, 1, 22
-  ];
-
   background: Tokens.bg-base;
+  init => { BibleBridge.opened(); }
+
+  // Slint reaches the clipboard only through a text input, so this one stays out of sight.
+  clipboard := TextInput {
+    visible: false;
+    width: 0px;
+    height: 0px;
+  }
+  property <int> copy-count: BibleBridge.copy-count;
+  changed copy-count => {
+    clipboard.text = BibleBridge.copy-text;
+    clipboard.select-all();
+    clipboard.copy();
+  }
 
   VerticalLayout {
     padding-left: 10px;
@@ -175,16 +209,17 @@ export component BinBibleTab inherits Rectangle {
       UiSelect {
         width: 72px;
         height: 28px;
-        options: ["KJV", "WEB"];
-        selected-index <=> root.translation-index;
+        options: BibleBridge.translations;
+        selected-index <=> BibleBridge.translation-index;
         compact: true;
+        changed(index) => { BibleBridge.translation-chosen(index); }
       }
 
-      UiChip {
-        text: root.translation-index == 0 ? "WEB" : "KJV";
+      for chip[idx] in BibleBridge.chips: UiChip {
+        text: chip;
         selected: false;
         square: true;
-        clicked => { root.translation-index = root.translation-index == 0 ? 1 : 0; }
+        clicked => { BibleBridge.chip-clicked(idx); }
       }
 
       Rectangle {
@@ -196,7 +231,8 @@ export component BinBibleTab inherits Rectangle {
           field-height: 28px;
           focus-ring: true;
           placeholder: "John 3:16-18 or Psalm 23";
-          text <=> root.ref-input;
+          text <=> BibleBridge.ref-input;
+          accepted => { BibleBridge.lookup(); }
           context-menu-requested(x, y) => { root.input-context-menu(x, y); }
         }
 
@@ -219,7 +255,8 @@ export component BinBibleTab inherits Rectangle {
         text: "Present";
         variant: "primary";
         size: "sm";
-        clicked => { root.present-clicked(); }
+        disabled: !BibleBridge.can-present;
+        clicked => { BibleBridge.present-clicked(); }
       }
 
       UiButton {
@@ -227,7 +264,8 @@ export component BinBibleTab inherits Rectangle {
         text: "Add to Service";
         variant: "secondary";
         size: "sm";
-        clicked => { root.add-to-service-clicked(); }
+        disabled: !BibleBridge.can-present;
+        clicked => { BibleBridge.add-to-service-clicked(); }
       }
     }
 
@@ -244,14 +282,16 @@ export component BinBibleTab inherits Rectangle {
           width: 96px;
           height: 24px;
           options: ["1 verse", "2 verses", "3 verses", "4 verses", "5 verses"];
-          selected-index <=> root.verses-per-slide;
+          selected-index <=> BibleBridge.per-slide-index;
           compact: true;
+          changed(index) => { BibleBridge.per-slide-chosen(index); }
         }
 
         UiToggle {
           height: 24px;
           label: "Superscript";
-          checked <=> root.show-verse-numbers;
+          checked <=> BibleBridge.show-numbers;
+          toggled(on) => { BibleBridge.show-numbers-toggled(on); }
         }
       }
 
@@ -290,18 +330,18 @@ export component BinBibleTab inherits Rectangle {
           PickColumn {
             width: parent.width - 1px;
             height: parent.height;
-            count: root.books.length;
-            center-index: root.selected-book;
-            sel-first: root.selected-book;
+            count: BibleBridge.books.length;
+            center-index: BibleBridge.book-index;
+            sel-first: BibleBridge.book-index;
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;
               padding-left: 4px;
               padding-right: 4px;
-              for book[idx] in root.books: PickRow {
+              for book[idx] in BibleBridge.books: PickRow {
                 text: book;
-                selected: idx == root.selected-book;
-                clicked => { root.selected-book = idx; }
+                selected: idx == BibleBridge.book-index;
+                clicked => { BibleBridge.book-clicked(idx); }
               }
             }
           }
@@ -314,19 +354,19 @@ export component BinBibleTab inherits Rectangle {
           PickColumn {
             width: parent.width - 1px;
             height: parent.height;
-            count: root.chapter-counts[root.selected-book];
-            center-index: root.selected-chapter;
-            sel-first: root.selected-chapter;
+            count: BibleBridge.chapter-count;
+            center-index: BibleBridge.chapter-index;
+            sel-first: BibleBridge.chapter-index;
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;
               padding-left: 4px;
               padding-right: 4px;
-              for n in root.chapter-counts[root.selected-book]: PickRow {
+              for n in BibleBridge.chapter-count: PickRow {
                 text: "Ch " + (n + 1);
                 mono: true;
-                selected: n == root.selected-chapter;
-                clicked => { root.selected-chapter = n; }
+                selected: n == BibleBridge.chapter-index;
+                clicked => { BibleBridge.chapter-clicked(n); }
               }
             }
           }
@@ -340,9 +380,9 @@ export component BinBibleTab inherits Rectangle {
             width: parent.width - 1px;
             height: parent.height;
             count: root.verses.length;
-            center-index: root.selected-verse;
-            sel-first: root.selected-verse;
-            sel-count: root.selected-count;
+            center-index: BibleBridge.verse-first;
+            sel-first: BibleBridge.verse-first;
+            sel-count: BibleBridge.verse-count;
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;
@@ -352,7 +392,8 @@ export component BinBibleTab inherits Rectangle {
                 text: "v. " + v.verse-num;
                 mono: true;
                 selected: v.is-selected;
-                clicked => { root.selected-verse = idx; root.selected-count = 1; }
+                clicked(shift) => { BibleBridge.verse-clicked(idx, shift); }
+                double-clicked => { BibleBridge.verse-double-clicked(idx); }
                 right-clicked(x, y) => { root.verse-context-menu(idx, x, y); }
               }
             }
@@ -366,6 +407,14 @@ export component BinBibleTab inherits Rectangle {
           background: Tokens.bg-canvas;
           clip: true;
 
+          TouchArea {
+            pointer-event(event) => {
+              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                root.verse-context-menu(-1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              }
+            }
+          }
+
           VerticalLayout {
             padding-top: 10px;
             padding-bottom: 10px;
@@ -374,8 +423,8 @@ export component BinBibleTab inherits Rectangle {
             spacing: 6px;
             alignment: start;
 
-            Text {
-              text: root.ref-input + " (" + (root.translation-index == 0 ? "KJV" : "WEB") + ")";
+            if BibleBridge.preview-ref != "": Text {
+              text: BibleBridge.preview-ref;
               font-family: Tokens.font-ui;
               font-size: Tokens.font-size-12;
               font-weight: 600;
@@ -393,7 +442,7 @@ export component BinBibleTab inherits Rectangle {
                   y: 0px;
                   height: parent.height - 4px;
                   spacing: 4px;
-                  if root.show-verse-numbers: Rectangle {
+                  if BibleBridge.show-numbers: Rectangle {
                     width: num-txt.preferred-width;
                     num-txt := Text {
                       y: -2px;
@@ -418,6 +467,19 @@ export component BinBibleTab inherits Rectangle {
           }
         }
       }
+    }
+  }
+
+  // React shows this instead of the browser; the touch area keeps clicks off the browser below.
+  if BibleBridge.empty: Rectangle {
+    background: Tokens.bg-base;
+    TouchArea {}
+    UiEmptyState {
+      width: parent.width;
+      has-icon: true;
+      icon: @image-url("../../../../resources/icons/tabler/book.svg");
+      title: "No Bible translations installed";
+      description: "Place SQLite Bible databases in your library's bibles folder to browse and present scripture offline.";
     }
   }
 }

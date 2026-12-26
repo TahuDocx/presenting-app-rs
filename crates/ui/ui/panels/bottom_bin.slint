@@ -11,13 +11,13 @@ import {
   TimerRowData,
 } from "../models.slint";
 import { UiBadge, UiButton, UiIconButton, UiTabs } from "../primitives/mod.slint";
-import { BinSongsTab } from "./bin_songs.slint";
-import { BinPresentationsTab } from "./bin_presentations.slint";
-import { BinMediaTab } from "./bin_media.slint";
+import { BinSongsTab, SongsBridge } from "./bin_songs.slint";
+import { BinPresentationsTab, PresBridge } from "./bin_presentations.slint";
+import { BinMediaTab, MediaBridge } from "./bin_media.slint";
 import { BinBibleTab } from "./bin_bible.slint";
 import { BinAudioTab } from "./bin_audio.slint";
 import { BinTemplatesTab } from "./bin_templates.slint";
-import { BinTimersTab } from "./bin_timers.slint";
+import { BinTimersTab, TimersBridge } from "./bin_timers.slint";
 
 export component BottomBinPanel inherits Rectangle {
   in-out property <int> active-tab: 0; // 0=Songs, 1=Presentations, 2=Media, 3=Bible, 4=Audio, 5=Templates, 6=Timers
@@ -31,8 +31,6 @@ export component BottomBinPanel inherits Rectangle {
   in property <[TemplateCardData]> templates: [];
   in property <[TimerRowData]> timers: [];
 
-  private property <bool> media-double-show: true;
-  private property <bool> header-timer-running: false;
 
   callback song-selected(int);
   callback deck-selected(int);
@@ -44,7 +42,6 @@ export component BottomBinPanel inherits Rectangle {
   callback bible-context-menu(int, length, length);
   callback template-context-menu(int, length, length);
   callback timer-context-menu(int, length, length);
-  callback timer-renamed(string, string);
   callback input-context-menu(length, length);
 
   height: root.collapsed ? 34px : root.expanded-height;
@@ -85,21 +82,21 @@ export component BottomBinPanel inherits Rectangle {
         if root.active-tab == 0: HorizontalLayout {
           spacing: 8px;
           Text {
-            text: root.songs.length + (root.songs.length == 1 ? " song" : " songs");
+            text: SongsBridge.total + (SongsBridge.total == 1 ? " song" : " songs");
             font-family: Tokens.font-ui;
             font-size: Tokens.font-size-12;
             color: Tokens.text-muted;
             vertical-alignment: center;
           }
           // React .studio-bottom-bin-actions .ui-btn[data-size=sm]: 24 px tall, padding 0 10, 11 px text
-          UiButton { y: 5px; height: 24px; pad-x: 10px; label-px: 11px; text: "+ New Song"; variant: "primary"; size: "sm"; }
+          UiButton { y: 5px; height: 24px; pad-x: 10px; label-px: 11px; text: "+ New Song"; variant: "primary"; size: "sm"; clicked => { SongsBridge.new-clicked(); } }
         }
 
         // PresentationsTabHeaderActions
         if root.active-tab == 1: HorizontalLayout {
           spacing: 8px;
           Text {
-            text: root.decks.length + (root.decks.length == 1 ? " deck" : " decks");
+            text: PresBridge.total + (PresBridge.total == 1 ? " deck" : " decks");
             font-family: Tokens.font-ui;
             font-size: Tokens.font-size-12;
             color: Tokens.text-muted;
@@ -111,6 +108,7 @@ export component BottomBinPanel inherits Rectangle {
             pad-x: 10px;
             label-px: 11px;
             text: "Quick Slide";
+            clicked => { PresBridge.quick-slide-clicked(); }
             variant: "secondary";
             size: "sm";
             has-icon: true;
@@ -122,6 +120,8 @@ export component BottomBinPanel inherits Rectangle {
             pad-x: 10px;
             label-px: 11px;
             text: "New Presentation";
+            disabled: PresBridge.read-only;
+            clicked => { PresBridge.new-clicked(); }
             variant: "primary";
             size: "sm";
             has-icon: true;
@@ -137,10 +137,10 @@ export component BottomBinPanel inherits Rectangle {
             height: 24px;
             pad-x: 10px;
             label-px: 11px;
-            text: root.media-double-show ? "1× Prev · 2× Show" : "1× Show";
+            text: MediaBridge.double-show ? "1× Prev · 2× Show" : "1× Show";
             variant: "secondary";
             size: "sm";
-            clicked => { root.media-double-show = !root.media-double-show; }
+            clicked => { MediaBridge.click-mode-clicked(); }
           }
           UiButton {
             y: 5px;
@@ -148,6 +148,7 @@ export component BottomBinPanel inherits Rectangle {
             pad-x: 10px;
             label-px: 11px;
             text: "Import";
+            clicked => { MediaBridge.import-clicked(); }
             variant: "primary";
             size: "sm";
             has-icon: true;
@@ -161,16 +162,16 @@ export component BottomBinPanel inherits Rectangle {
         if root.active-tab == 6: HorizontalLayout {
           spacing: 6px;
           UiBadge { y: 7px; text: "Ctrl+F5"; tone: "neutral"; mono: true; }
-          UiButton {
+          if TimersBridge.header-visible: UiButton {
             y: 4px;
-            text: root.header-timer-running ? "Pause" : "Start";
-            variant: root.header-timer-running ? "primary" : "secondary";
+            text: TimersBridge.header-running ? "Pause" : "Start";
+            variant: TimersBridge.header-running ? "primary" : "secondary";
             size: "sm";
             has-icon: true;
-            icon: root.header-timer-running
+            icon: TimersBridge.header-running
               ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
               : @image-url("../../../../resources/icons/tabler/player-play.svg");
-            clicked => { root.header-timer-running = !root.header-timer-running; }
+            clicked => { TimersBridge.header-clicked(); }
           }
         }
 
@@ -253,7 +254,6 @@ export component BottomBinPanel inherits Rectangle {
         height: parent.height;
         timers: root.timers;
         timer-context-menu(idx, x, y) => { root.timer-context-menu(idx, x, y); }
-        timer-renamed(id, name) => { root.timer-renamed(id, name); }
         input-context-menu(x, y) => { root.input-context-menu(x, y); }
       }
     }

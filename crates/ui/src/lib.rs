@@ -1,6 +1,7 @@
 //! presenting_ui -- Slint views, primitives, layout math, and shortcut routing.
 //! Layer: ui  Rank: 3 (depends on core + slint; never services or infra)
 
+pub mod bind;
 pub mod control;
 pub mod filters;
 pub mod list_scroll;
@@ -15,6 +16,6 @@ mod generated {
   slint::include_modules!();
 }
 
-pub use generated::{ControlWindow, Tokens};
+pub use generated::*;
 
 pub use control::ControlHandle;

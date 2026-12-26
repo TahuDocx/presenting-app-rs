@@ -3,6 +3,7 @@
 // Invariant: Zero hardcoded hex colors; inputs expose context-menu-requested for studio dark menus.
 
 import { Tokens } from "../tokens.slint";
+import { UiFocus } from "./focus.slint";
 
 // 12. TextInput -- studio-dense input + optional label/helper/error + right-click context menu hook
 export component UiTextInput inherits VerticalLayout {
@@ -19,6 +20,7 @@ export component UiTextInput inherits VerticalLayout {
   in property <bool> focus-ring: false; // React-style 2 px outer ring while focused (Bible reference input)
   in property <bool> has-leading-icon: false;
   in property <image> leading-icon;
+  forward-focus: input; // lets a panel call focus() on the field
   callback edited(string);
   callback accepted(string);
   callback context-menu-requested(length, length);
@@ -201,6 +203,11 @@ export component UiNumberInput inherits HorizontalLayout {
   in property <length> label-width: 0px; // minimum width of the inline label, so X/Y/W/H fields share one width
   callback changed(int);
 
+  function step-by(direction: int) {
+    root.value = clamp(root.value + direction * root.step, root.min, root.max);
+    root.changed(root.value);
+  }
+
   spacing: Tokens.space-6;
   alignment: root.fill ? stretch : start;
 
@@ -218,9 +225,16 @@ export component UiNumberInput inherits HorizontalLayout {
     height: root.field-height;
     border-radius: Tokens.radius-md;
     border-width: 1px;
-    border-color: Tokens.border-default;
+    border-color: focus-scope.has-focus ? Tokens.ring-focus : Tokens.border-default; // the ring is clipped here
     background: Tokens.bg-surface;
     clip: true;
+
+    // One Tab stop: Down and Left take one step down, Up and Right one step up.
+    focus-scope := UiFocus {
+      steps: true;
+      vertical-up: true;
+      stepped(direction) => { root.step-by(direction); }
+    }
 
     HorizontalLayout {
       spacing: 0px;
@@ -237,14 +251,7 @@ export component UiNumberInput inherits HorizontalLayout {
         }
         dec-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => {
-            if (root.value - root.step >= root.min) {
-              root.value -= root.step;
-            } else {
-              root.value = root.min;
-            }
-            root.changed(root.value);
-          }
+          clicked => { root.step-by(-1); }
         }
       }
 
@@ -280,14 +287,7 @@ export component UiNumberInput inherits HorizontalLayout {
         }
         inc-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => {
-            if (root.value + root.step <= root.max) {
-              root.value += root.step;
-            } else {
-              root.value = root.max;
-            }
-            root.changed(root.value);
-          }
+          clicked => { root.step-by(1); }
         }
       }
     }
@@ -338,6 +338,18 @@ export component UiSlider inherits Rectangle {
     background: Tokens.text-primary;
     border-width: 2px;
     border-color: Tokens.accent-default;
+
+    // Twenty steps from end to end
+    UiFocus {
+      radius: 6px;
+      enabled: !root.disabled;
+      steps: true;
+      vertical-up: true;
+      stepped(direction) => {
+        root.value = clamp(root.value + direction * (root.max - root.min) / 20, root.min, root.max);
+        root.changed(root.value);
+      }
+    }
   }
 
   touch := TouchArea {

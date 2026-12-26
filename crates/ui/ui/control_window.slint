@@ -16,9 +16,13 @@ import {
   TimerRowData,
 } from "./models.slint";
 import {
+  KeyOrigin,
   UiContextMenuItem,
   UiContextMenuSurface,
   UiMenuGroupData,
+  UiMenuMark,
+  UiModal,
+  UiSubmenuItem,
   UiToastHost,
   UiToastItem,
 } from "./primitives/mod.slint";
@@ -31,6 +35,23 @@ import { InspectorPanel } from "./panels/inspector_panel.slint";
 import { BottomBinPanel } from "./panels/bottom_bin.slint";
 import { EditModePanel } from "./panels/edit_mode.slint";
 import { StageModePanel } from "./panels/stage_mode.slint";
+import { TemplatesBridge } from "./panels/bin_templates.slint";
+export { TemplatesBridge }
+export { TimersBridge } from "./panels/bin_timers.slint";
+export { BibleBridge } from "./panels/bin_bible.slint";
+export { InspectorBridge } from "./panels/inspector_panel.slint";
+export { PreviewBridge } from "./panels/preview_panel.slint";
+export { SlidesBridge } from "./panels/slides_panel.slint";
+export { ServiceBridge } from "./panels/service_panel.slint";
+import { SongsBridge } from "./panels/bin_songs.slint";
+import { NameDialogView } from "./panels/name_dialog.slint";
+export { NameDialog } from "./panels/name_dialog.slint";
+import { ErrorLogView, LockBanner, NoticesBridge, RecoveryBanner } from "./panels/notices.slint";
+export { ErrorLogRow, NoticesBridge } from "./panels/notices.slint";
+import { PresBridge } from "./panels/bin_presentations.slint";
+export { MediaBridge, MediaExtra, MediaPreview } from "./panels/bin_media.slint";
+export { DeckExtra, PresBridge } from "./panels/bin_presentations.slint";
+export { SearchFocus, SideRow, SongsBridge } from "./panels/bin_songs.slint";
 
 export {
   Tokens,
@@ -46,16 +67,58 @@ export {
   TimerRowData,
   UiContextMenuItem,
   UiMenuGroupData,
+  UiMenuMark,
+  UiSubmenuItem,
   UiToastItem,
+}
+
+// A line between two panes. It moves while it is dragged, so the pointer is measured from the window.
+component Splitter inherits Rectangle {
+  in property <bool> horizontal: false; // true: a horizontal line that moves up and down
+  in property <length> size; // current size of the pane it changes
+  callback started();
+  callback dragged(start: length, delta: length); // pane size at the start, pointer distance since
+  callback finished();
+
+  private property <length> start-size;
+  private property <length> start-at;
+
+  background: touch.has-hover || touch.pressed ? Tokens.accent-default : Tokens.border-subtle;
+
+  touch := TouchArea {
+    private property <length> at: root.horizontal
+      ? self.absolute-position.y + self.mouse-y
+      : self.absolute-position.x + self.mouse-x;
+
+    mouse-cursor: root.horizontal ? ns-resize : ew-resize;
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+        root.start-size = root.size;
+        root.start-at = self.at;
+        root.started();
+      }
+      if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+        root.finished();
+      }
+    }
+    moved => {
+      if (self.pressed) {
+        root.dragged(root.start-size, self.at - root.start-at);
+      }
+    }
+  }
 }
 
 export component ControlWindow inherits Window {
   no-frame: true;
+  resize-border-width: root.maximized ? 0px : 6px; // a window without a frame has no other edge to drag
   title: "Presenting App";
   preferred-width: 1440px;
   preferred-height: 900px;
-  min-width: 1280px;
-  min-height: 720px;
+  // Wider than half a 1920 px screen (user, 2026-12-25): the app widens a snapped window to it at once.
+  out property <length> smallest-width: 1280px;
+  min-width: root.smallest-width;
+  min-height: 500px; // half the height of a 1080 px screen must fit
   background: Tokens.bg-canvas;
 
   // M0 public properties (preserved for M0 lockdown & E2E suites)
@@ -66,6 +129,8 @@ export component ControlWindow inherits Window {
   in-out property <bool> context-menu-open: false;
   in-out property <length> context-menu-x: 0px;
   in-out property <length> context-menu-y: 0px;
+  out property <string> context-menu-kind: ""; // service | slide | song | ...
+  out property <int> context-menu-index: -1; // row under the pointer
   property <bool> context-slide-has-bg: false; // set before opening the slide menu; React lists Clear Slide Background only then
   in-out property <[UiContextMenuItem]> context-menu-items: [
     { id: "present", label: "Present Live", shortcut: "Enter", is-separator: false, danger: false, disabled: false, has-submenu: false },
@@ -88,12 +153,14 @@ export component ControlWindow inherits Window {
   in-out property <bool> output-open: false; // off at start, like React
   in-out property <bool> stage-open: false;
   in-out property <bool> confidence-open: false;
+  in-out property <bool> remote-running: false;
 
   // Workspace Layout v2 splitter sizes
   // Defaults match presenting-app DEFAULT_WORKSPACE_LAYOUT (shared/types.ts): 260 / 340 / 256.
   in-out property <length> left-col-width: 260px;
   in-out property <length> right-col-width: 340px;
   in-out property <length> bottom-bin-height: 256px;
+  in-out property <bool> layout-dragging: false; // a splitter is held: Rust leaves the sizes alone
 
   // Mock data models (pure frontend, zero backend wiring)
   in property <[UiMenuGroupData]> menubar-menus: [];
@@ -109,6 +176,17 @@ export component ControlWindow inherits Window {
   in property <[TemplateCardData]> templates: [];
   in property <[TimerRowData]> timers: [];
   in-out property <[UiToastItem]> toasts: [];
+
+  // Danger dialog
+  in property <bool> danger-open: false;
+  in property <string> danger-title: "";
+  in property <string> danger-description: "";
+  in property <string> danger-confirm-label: "";
+  in property <string> danger-cancel-label: "";
+
+  // Shortcut router: the last key was a repeat; no text field has the focus
+  out property <bool> key-repeat: false;
+  out property <bool> keys-in-window: key-scope.has-focus || KeyOrigin.control;
 
   // Live preview mirror (updated locally when clicking mock slides)
   in-out property <string> live-line-1: "Amazing grace, how sweet the sound";
@@ -126,25 +204,53 @@ export component ControlWindow inherits Window {
   callback close-clicked();
   callback titlebar-drag-start();
   callback key-pressed(text: string, ctrl: bool, shift: bool, alt: bool, meta: bool) -> bool;
-  callback menu-action(label: string);
+  callback context-menu-opening(kind: string, index: int);
+  callback menu-action(id: string);
   callback menubar-command(id: string);
+  callback mode-selected(index: int);
+  callback window-toggled(kind: string); // output | stage | confidence
+  callback remote-clicked();
+  callback theme-toggled();
   callback slide-selected(index: int);
   callback step-slide(delta: int);
   callback next-group-clicked();
-  callback timer-renamed(id: string, name: string);
   callback resize-left-col(start: float, delta: float, container: float, other: float) -> float;
-  callback resize-right-col(start: float, delta: float, container: float, other: float) -> float;
+  callback resize-right-col(start: float, delta: float, container: float, other: float, needed: float) -> float;
   callback resize-bottom-bin(start: float, delta: float, container: float) -> float;
   callback dismiss-toast(id: string);
+  callback danger-confirmed();
+  callback danger-cancelled();
+  callback layout-changed(); // splitter released, bin folded or tab chosen
+  callback backend-event(); // the app has queued events for the UI thread
+  callback key-captured(text: string, ctrl: bool, shift: bool, alt: bool, meta: bool) -> bool;
 
   forward-focus: key-scope;
+
+  // Give the keyboard back to the shortcuts after a click outside a text field.
+  public function focus-keys() {
+    key-scope.focus();
+  }
+
+  // A closed dialog gives the keyboard back to the shortcuts.
+  property <bool> dialog-open: root.danger-open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+    || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
+  changed dialog-open => {
+    if (!root.dialog-open) {
+      root.focus-keys();
+    }
+  }
+
+  changed bottom-bin-collapsed => { root.layout-changed(); }
+  changed active-bottom-tab => { root.layout-changed(); }
 
   property <bool> popup-open: context-popup.is-open;
   changed popup-open => {
     root.context-menu-open = self.popup-open;
   }
 
-  function open-context-menu(x: length, y: length, kind: string) {
+  function open-context-menu(x: length, y: length, kind: string, index: int) {
+    root.context-menu-kind = kind;
+    root.context-menu-index = index;
     root.context-menu-x = clamp(x, 4px, max(4px, root.width - 232px));
     root.context-menu-y = clamp(y, 4px, max(4px, root.height - 320px));
     if (kind == "input") {
@@ -309,11 +415,25 @@ export component ControlWindow inherits Window {
         ];
       }
     }
+    root.context-menu-opening(kind, index); // Rust may replace the items
+    if (root.context-menu-items.length == 0) {
+      return; // nothing under the pointer has a menu
+    }
     context-popup.show();
     root.context-menu-open = true;
   }
 
   key-scope := FocusScope {
+    capture-key-pressed(event) => {
+      KeyOrigin.control = false; // a focused control sets it when it passes the key on
+      root.key-repeat = event.repeat;
+      if (root.key-captured(event.text, event.modifiers.control, event.modifiers.shift,
+                            event.modifiers.alt, event.modifiers.meta)) {
+        return accept;
+      }
+      return reject;
+    }
+
     key-pressed(event) => {
       if (root.key-pressed(event.text, event.modifiers.control, event.modifiers.shift,
                            event.modifiers.alt, event.modifiers.meta)) {
@@ -332,39 +452,49 @@ export component ControlWindow inherits Window {
         output-open <=> root.output-open;
         stage-open <=> root.stage-open;
         confidence-open <=> root.confidence-open;
+        remote-active <=> root.remote-running;
         is-macos: root.is-macos;
         menu-item-selected(id) => {
           if (id == "view-gallery") {
             root.gallery-open = !root.gallery-open;
-          } else if (id == "view-toggle-theme") {
-            Tokens.is-light = !Tokens.is-light;
           } else if (id == "view-toggle-bottom-bin") {
             root.bottom-bin-collapsed = !root.bottom-bin-collapsed;
-          } else if (id == "view-show-mode") {
-            root.gallery-open = false;
-            root.active-mode = 0;
-          } else if (id == "view-edit-mode") {
-            root.gallery-open = false;
-            root.active-mode = 1;
-          } else if (id == "view-stage-mode") {
-            root.gallery-open = false;
-            root.active-mode = 2;
           } else if (id == "file-close-window") {
             root.close-clicked();
+          } else if (id == "help-error-log") {
+            NoticesBridge.error-log-open = true;
           } else {
+            if (id == "view-show-mode" || id == "view-edit-mode" || id == "view-stage-mode") {
+              root.gallery-open = false;
+            }
             root.menubar-command(id);
           }
         }
-        mode-changed(_idx) => { root.gallery-open = false; }
+        mode-changed(idx) => {
+          root.gallery-open = false;
+          root.mode-selected(idx);
+        }
+        toggle-output => { root.window-toggled("output"); }
+        toggle-stage => { root.window-toggled("stage"); }
+        toggle-confidence => { root.window-toggled("confidence"); }
+        toggle-remote => { root.remote-clicked(); }
+        toggle-theme => { root.theme-toggled(); }
         minimize-clicked => { root.minimize-clicked(); }
         maximize-clicked => { root.maximize-clicked(); }
         close-clicked => { root.close-clicked(); }
         titlebar-drag-start => { root.titlebar-drag-start(); }
+        window-width: root.width;
+        error-count: NoticesBridge.errors.length;
+        open-error-log => { NoticesBridge.error-log-open = true; }
       }
+
+      if NoticesBridge.lock-text != "": LockBanner {}
+      if NoticesBridge.recovery-text != "": RecoveryBanner {}
 
       // Main studio body
       body := Rectangle {
         vertical-stretch: 1;
+        min-height: 0px; // never taller than the window, so the bin and the toasts stay in it
         background: Tokens.bg-canvas;
         clip: true;
 
@@ -373,7 +503,7 @@ export component ControlWindow inherits Window {
           pointer-event(event) => {
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
               root.context-slide-has-bg = false;
-              root.open-context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, "slide");
+              root.open-context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, "slide", -1);
             }
           }
         }
@@ -383,7 +513,10 @@ export component ControlWindow inherits Window {
           width: parent.width;
           height: parent.height;
           close-gallery => { root.gallery-open = false; }
-          open-sample-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+          theme-toggled => { root.theme-toggled(); }
+          open-sample-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
+          open-sample-card-menu(x, y) => { root.open-context-menu(x, y, "gallery-card", -1); }
+          push-toast => { root.menubar-command("gallery-push-toast"); }
         }
 
         // Show Mode (Workspace Layout v2)
@@ -395,37 +528,29 @@ export component ControlWindow inherits Window {
           // Top 3-column row: Service Plan | Slides | Preview + Inspector
           top-row := HorizontalLayout {
             vertical-stretch: 1;
+            min-height: 0px;
             spacing: 0px;
 
             // Left column: Full-height Service Plan
             service-col := ServicePanel {
               width: root.left-col-width;
               items: root.service-items;
-              item-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "service"); }
+              item-context-menu(idx, x, y) => { root.open-context-menu(x, y, "service", idx); }
             }
 
             // Left vertical splitter
-            Rectangle {
+            Splitter {
               width: 4px;
-              background: left-split.has-hover || left-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
-              property <length> drag-start-w: root.left-col-width;
-              left-split := TouchArea {
-                mouse-cursor: ew-resize;
-                pointer-event(event) => {
-                  if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                    drag-start-w = root.left-col-width;
-                  }
-                }
-                moved => {
-                  if (self.pressed) {
-                    root.left-col-width = root.resize-left-col(
-                      drag-start-w / 1px,
-                      (self.mouse-x - self.pressed-x) / 1px,
-                      root.width / 1px,
-                      root.right-col-width / 1px
-                    ) * 1px;
-                  }
-                }
+              size: root.left-col-width;
+              started => { root.layout-dragging = true; }
+              dragged(start, delta) => {
+                root.left-col-width = root.resize-left-col(
+                  start / 1px, delta / 1px, root.width / 1px, right-col.width / 1px
+                ) * 1px;
+              }
+              finished => {
+                root.layout-dragging = false;
+                root.layout-changed();
               }
             }
 
@@ -440,37 +565,32 @@ export component ControlWindow inherits Window {
               view-mode <=> root.slides-view-mode;
               last-shortcut: root.last-shortcut;
               slide-clicked(idx) => { root.slide-selected(idx); }
-              slide-context-menu(idx, x, y) => { root.context-slide-has-bg = idx >= 0 && idx < root.slides.length && root.slides[idx].has-bg; root.open-context-menu(x, y, "slide"); }
+              slide-context-menu(idx, x, y) => { root.context-slide-has-bg = idx >= 0 && idx < root.slides.length && root.slides[idx].has-bg; root.open-context-menu(x, y, "slide", idx); }
             }
 
             // Right vertical splitter
-            Rectangle {
+            Splitter {
               width: 4px;
-              background: right-split.has-hover || right-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
-              property <length> drag-start-w: root.right-col-width;
-              right-split := TouchArea {
-                mouse-cursor: ew-resize;
-                pointer-event(event) => {
-                  if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                    drag-start-w = root.right-col-width;
-                  }
-                }
-                moved => {
-                  if (self.pressed) {
-                    root.right-col-width = root.resize-right-col(
-                      drag-start-w / 1px,
-                      (self.mouse-x - self.pressed-x) / 1px,
-                      root.width / 1px,
-                      root.left-col-width / 1px
-                    ) * 1px;
-                  }
-                }
+              size: right-col.width;
+              started => { root.layout-dragging = true; }
+              dragged(start, delta) => {
+                root.right-col-width = root.resize-right-col(
+                  start / 1px, delta / 1px, root.width / 1px, root.left-col-width / 1px,
+                  right-col.needed-width / 1px
+                ) * 1px;
+              }
+              finished => {
+                root.layout-dragging = false;
+                root.layout-changed();
               }
             }
 
             // Right column: Live Preview + Inspector
             right-col := Rectangle {
-              width: root.right-col-width;
+              // Room for the transport buttons and the Inspector tabs (React measureRightColumnMinWidth)
+              property <length> needed-width: max(preview-pane.needed-width, inspector-pane.needed-width);
+              width: max(root.right-col-width, self.needed-width);
+              clip: true;
               background: Tokens.bg-base;
 
               VerticalLayout {
@@ -489,51 +609,34 @@ export component ControlWindow inherits Window {
                   prev-clicked => { root.step-slide(-1); }
                   next-clicked => { root.step-slide(1); }
                   next-group-clicked => { root.next-group-clicked(); }
-                  canvas-context-menu(x, y) => { root.open-context-menu(x, y, "preview"); }
+                  canvas-context-menu(x, y) => { root.open-context-menu(x, y, "preview", -1); }
                 }
 
                 inspector-pane := InspectorPanel {
                   vertical-stretch: 1;
                   section-rows: root.section-rows;
-                  arrangement: root.arrangement-chips;
                   meta-title: root.active-deck-title;
                   content-live: root.layer-content;
                   bg-live: root.layer-bg;
                   msg-live: root.layer-message;
-                  overlay-live: root.layer-overlay;
                   output-locked: root.output-locked;
-                  clear-layer(target) => {
-                    if (target == "content") { root.layer-content = false; }
-                    if (target == "bg") { root.layer-bg = false; }
-                    if (target == "message") { root.layer-message = false; }
-                    if (target == "overlay") { root.layer-overlay = false; }
-                  }
                 }
               }
             }
           }
 
           // Horizontal BottomBin splitter (visible when expanded)
-          if !root.bottom-bin-collapsed: Rectangle {
+          if !root.bottom-bin-collapsed: Splitter {
             height: 4px;
-            background: bin-split.has-hover || bin-split.pressed ? Tokens.accent-default : Tokens.border-subtle;
-            property <length> drag-start-h: root.bottom-bin-height;
-            bin-split := TouchArea {
-              mouse-cursor: ns-resize;
-              pointer-event(event) => {
-                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                  drag-start-h = root.bottom-bin-height;
-                }
-              }
-              moved => {
-                if (self.pressed) {
-                  root.bottom-bin-height = root.resize-bottom-bin(
-                    drag-start-h / 1px,
-                    (self.mouse-y - self.pressed-y) / 1px,
-                    body.height / 1px
-                  ) * 1px;
-                }
-              }
+            horizontal: true;
+            size: root.bottom-bin-height;
+            started => { root.layout-dragging = true; }
+            dragged(start, delta) => {
+              root.bottom-bin-height = root.resize-bottom-bin(start / 1px, delta / 1px, body.height / 1px) * 1px;
+            }
+            finished => {
+              root.layout-dragging = false;
+              root.layout-changed();
             }
           }
 
@@ -548,14 +651,13 @@ export component ControlWindow inherits Window {
             bible-verses: root.bible-verses;
             templates: root.templates;
             timers: root.timers;
-            song-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "song"); }
-            presentation-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "presentation"); }
-            media-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "media"); }
-            bible-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "bible"); }
-            template-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "template"); }
-            timer-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "timer"); }
-            timer-renamed(id, name) => { root.timer-renamed(id, name); }
-            input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+            song-context-menu(idx, x, y) => { root.open-context-menu(x, y, "song", idx); }
+            presentation-context-menu(idx, x, y) => { root.open-context-menu(x, y, "presentation", idx); }
+            media-context-menu(idx, x, y) => { root.open-context-menu(x, y, "media", idx); }
+            bible-context-menu(idx, x, y) => { root.open-context-menu(x, y, "bible", idx); }
+            template-context-menu(idx, x, y) => { root.open-context-menu(x, y, "template", idx); }
+            timer-context-menu(idx, x, y) => { root.open-context-menu(x, y, "timer", idx); }
+            input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
           }
         }
 
@@ -564,26 +666,27 @@ export component ControlWindow inherits Window {
           width: parent.width;
           height: parent.height;
           slides: root.slides;
-          layer-context-menu(_idx, x, y) => {
-            root.open-context-menu(x, y, edit-panel.edit-target == 0 ? "edit-slide-layer" : "edit-template-layer");
+          layer-context-menu(idx, x, y) => {
+            root.open-context-menu(x, y, edit-panel.edit-target == 0 ? "edit-slide-layer" : "edit-template-layer", idx);
           }
-          slide-thumb-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "edit-slide-thumb"); }
-          input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+          slide-thumb-context-menu(idx, x, y) => { root.open-context-menu(x, y, "edit-slide-thumb", idx); }
+          input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
         }
 
         // Stage Mode (1:1 Electron StageMode.tsx)
         if !root.gallery-open && root.active-mode == 2: StageModePanel {
           width: parent.width;
           height: parent.height;
-          item-context-menu(_idx, x, y) => { root.open-context-menu(x, y, "stage-item"); }
-          input-context-menu(x, y) => { root.open-context-menu(x, y, "input"); }
+          item-context-menu(idx, x, y) => { root.open-context-menu(x, y, "stage-item", idx); }
+          input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
         }
 
         // Non-blocking bottom-right ToastHost overlay
         if root.toasts.length > 0: UiToastHost {
-          x: parent.width - 356px;
-          y: parent.height - self.preferred-height - 16px;
-          width: 340px;
+          x: parent.width - 376px;
+          y: parent.height - self.height - 16px;
+          width: 360px;
+          height: self.preferred-height; // a layout outside a layout is as tall as its parent otherwise
           toasts: root.toasts;
           dismissed(id) => { root.dismiss-toast(id); }
         }
@@ -591,14 +694,86 @@ export component ControlWindow inherits Window {
     }
   }
 
+  UiModal {
+    open: root.danger-open;
+    title: root.danger-title;
+    description: root.danger-description;
+    confirm-label: root.danger-confirm-label;
+    cancel-label: root.danger-cancel-label;
+    danger: true;
+    confirmed => { root.danger-confirmed(); }
+    cancelled => { root.danger-cancelled(); }
+  }
+
+  UiModal {
+    open: SongsBridge.delete-text != "";
+    title: "Delete Song";
+    description: SongsBridge.delete-text;
+    confirm-label: "Delete";
+    cancel-label: "Cancel";
+    danger: true;
+    confirmed => { SongsBridge.delete-confirmed(); }
+    cancelled => { SongsBridge.delete-cancelled(); }
+  }
+
+  UiModal {
+    open: PresBridge.delete-text != "";
+    title: "Delete Presentation";
+    description: PresBridge.delete-text;
+    confirm-label: "Delete Presentation";
+    cancel-label: "Cancel";
+    danger: true;
+    confirmed => { PresBridge.delete-confirmed(); }
+    cancelled => { PresBridge.delete-cancelled(); }
+  }
+
+  // Delete a template (React TemplatesTab's own dialog)
+  UiModal {
+    open: TemplatesBridge.delete-open;
+    title: "Delete Template";
+    description: TemplatesBridge.delete-text;
+    confirm-label: "Delete Template";
+    cancel-label: "Cancel";
+    danger: true;
+    confirmed => { TemplatesBridge.delete-confirmed(); }
+    cancelled => { TemplatesBridge.delete-cancelled(); }
+  }
+
+  ErrorLogView {
+    width: root.width;
+    height: root.height;
+  }
+
+  NameDialogView {
+    width: root.width;
+    height: root.height;
+  }
+
   // App-drawn dark ContextMenu popup
   context-popup := PopupWindow {
-    x: root.context-menu-x;
-    y: root.context-menu-y;
-    width: menu-surface.width;
-    height: menu-surface.height;
+    // As large as the window, so a submenu fits on any side of the menu.
+    x: 0px;
+    y: 0px;
+    width: root.width;
+    height: root.height;
+    close-policy: close-on-click-outside; // a click on a row with a submenu keeps the menu open
 
-    menu-surface := UiContextMenuSurface {
+    TouchArea {
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+          root.context-menu-open = false;
+          context-popup.close();
+        }
+      }
+    }
+
+    UiContextMenuSurface {
+      x: root.context-menu-x;
+      y: root.context-menu-y;
+      at-x: root.context-menu-x;
+      at-y: root.context-menu-y;
+      window-width: root.width;
+      window-height: root.height;
       items: root.context-menu-items;
       item-clicked(id) => {
         root.menu-action(id);
