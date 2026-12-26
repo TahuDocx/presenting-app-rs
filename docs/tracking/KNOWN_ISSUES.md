@@ -5,19 +5,8 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I12, I14, I25 and I26 were checked by the user on 2026-12-26.
-
-## Fixed, waits for your check
-
-### I7. Splitters flicker and do not follow the pointer
-
-- **Fixed** 2026-12-25: the pointer is measured from the window. Tested with several moves in one drag, not with a real mouse.
-- **Check**: drag all three splitters; the line stays under the pointer. Part of M1-2.
-
-### I5. Gallery: the sample Slide Card had no menu
-
-- **Fixed** 2026-12-25, with the other missing samples. The rest was seen in the real window; this right-click was not.
-- **Check** (only when you use the gallery): `cargo run -p presenting-app -- --ui-gallery`, right-click the Slide Card.
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15 and I25 to I27 were checked by the user on
+2026-12-26.
 
 ## App
 
@@ -139,7 +128,6 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 
 - **Service Plan**: no text and no `+ New Service Plan` button when there is no plan, no text when the plan is empty;
   a row does not show its note; Alt+Up and Alt+Down do not move a row.
-- **Slides panel**: no text "Select a song or presentation" when nothing is open.
 - **Media**: the line between the cards and the preview pane cannot be dragged to change the width.
 - **Title bar**: no "Clicker blocked" / "Clicker ignored" badge when clicker rejection is on.
 

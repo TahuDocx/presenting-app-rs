@@ -6,6 +6,7 @@ mod support;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use i_slint_backend_testing::ElementHandle;
 use presenting_core::content::{DeckItemKind, Presentation, Song};
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlWindow, SlidesBridge};
@@ -60,6 +61,21 @@ fn slides_panel_shows_the_deck() {
     bridge.get_footer_hint(),
     "Right-click any slide for actions · Space / → Next"
   );
+}
+
+#[test]
+fn slides_panel_says_what_to_do_when_it_is_empty() {
+  let (window, studio) = open();
+  let shows = |text: &str| ElementHandle::find_by_accessible_label(&window, text).count() > 0;
+  let title = "Select a song or presentation";
+  assert!(!shows(title));
+  studio.dispatch(|state, _| state.set_active_deck(None));
+  assert!(shows(title));
+  assert!(shows(
+    "Choose an item from Songs or Service Plan to view and present slides."
+  ));
+  window.global::<SlidesBridge>().invoke_view_selected(1);
+  assert!(shows(title), "also in List view");
 }
 
 #[test]

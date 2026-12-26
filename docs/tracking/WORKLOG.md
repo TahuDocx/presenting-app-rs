@@ -1422,3 +1422,17 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: they were not in the plan of step 3; found while going through the window with Tab.
 - **Positives / What Went Well**: the window check showed that the ring looked like the LIVE border and got lost after Enter.
 - **Next Steps**: user checks the keyboard and I5, then commit; step 4 (M1 shell) follows.
+
+## 2026-12-26 (splitter check, text for an empty Slides panel)
+- **Category**: UI
+- **Feature / Function**: `slides_panel.slint`
+- **Problem / Request**: User: steps 4 and 5 of the fix plan (I7, and the Slides panel part of I24).
+- **Goal**: An empty Slides panel says what to do, as in React.
+- **Details**:
+  - "Select a song or presentation" with its hint shows in Grid and List view when nothing is open.
+  - Step 4 needed no code: all three splitters follow a drag exactly and keep their sizes; the user checked them.
+  - Checked in the real window. 1164 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: M2-1 to M2-4 wait for the user's second check; uncommitted.
+- **Why the Gap**: the preview and the slide cards are new since the first check.
+- **Positives / What Went Well**: a start right after a forced end was traced to the old process still closing.
+- **Next Steps**: user checks M2-1 to M2-4, then commit; step 6 (M3, New Song and import) follows.

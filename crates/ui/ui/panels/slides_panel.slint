@@ -5,7 +5,9 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { ArrangementChipData, SlideCardData } from "../models.slint";
-import { FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiListFocus, UiTabs, UiVScroll } from "../primitives/mod.slint";
+import {
+  FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTabs, UiVScroll,
+} from "../primitives/mod.slint";
 
 // One card of List mode: consecutive slides of one section.
 export struct SlideGroupData {
@@ -184,6 +186,17 @@ export component SlidesPanel inherits Rectangle {
       vertical-stretch: 1;
       background: Tokens.bg-canvas;
       clip: true;
+
+      if root.slides.length == 0: UiEmptyState {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: self.preferred-height;
+        has-icon: true;
+        icon: @image-url("../../../../resources/icons/tabler/layout-grid.svg");
+        title: "Select a song or presentation";
+        description: "Choose an item from Songs or Service Plan to view and present slides.";
+      }
 
       if root.view-mode == 0: grid := UiVScroll {
         width: parent.width;
