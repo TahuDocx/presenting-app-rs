@@ -117,6 +117,26 @@ fn keeps_machine_paths_under_app_data_and_relocates_portable_paths_to_library_fo
 }
 
 #[test]
+fn trimi_infra_paths() {
+  let err = get_app_data_dir("\u{feff}").unwrap_err();
+  assert_eq!(err.code, AppErrorCode::InvalidInput);
+  assert_eq!(get_app_data_dir("\u{85}").unwrap(), PathBuf::from("\u{85}"));
+  assert_eq!(
+    app_data_root(Some("\u{85}")).unwrap(),
+    PathBuf::from("\u{85}")
+  );
+  assert_eq!(
+    app_data_root(Some("\u{feff}")).unwrap(),
+    app_data_root(None).unwrap()
+  );
+  let blank = resolve_data_paths(Path::new("appdata"), Some("\u{feff}")).unwrap();
+  assert_eq!(blank.library_dir, blank.app_data_dir);
+  let nel = resolve_data_paths(Path::new("appdata"), Some("\u{85}")).unwrap();
+  assert_ne!(nel.library_dir, nel.app_data_dir);
+  assert!(nel.library_dir.ends_with("\u{85}"));
+}
+
+#[test]
 fn app_data_root_prefers_non_blank_env_override_and_falls_back_to_default() {
   let temp = tempfile::TempDir::new().unwrap();
   let override_dir = temp.path().join("custom-user-data");

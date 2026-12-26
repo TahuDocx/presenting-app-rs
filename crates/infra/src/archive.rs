@@ -4,6 +4,8 @@
 
 use std::io::{Cursor, Read, Write};
 
+use presenting_core::js_text::js_trim;
+
 use crate::error::{AppError, AppErrorCode, AppResult};
 
 /// One file of an archive (React `ZipEntryInput` / `ZipEntry`).
@@ -62,7 +64,7 @@ pub fn sanitize_zip_entry_name(raw_name: &str) -> AppResult<String> {
     ));
   }
   let replaced = raw_name.replace('\\', "/");
-  let slash_normalized = replaced.trim();
+  let slash_normalized = js_trim(&replaced);
   if slash_normalized.is_empty() {
     return Err(AppError::new(
       AppErrorCode::InvalidInput,
@@ -394,5 +396,43 @@ mod tests {
 
     let err = extract_zip_entries(&bytes).unwrap_err();
     assert_eq!(err.code, AppErrorCode::InvalidInput);
+  }
+
+  #[test]
+  fn zip_bom_names() {
+    assert_eq!(
+      sanitize_zip_entry_name("\u{feff}songs/a.txt").unwrap(),
+      "songs/a.txt"
+    );
+    assert_eq!(
+      sanitize_zip_entry_name("songs/a.txt\u{feff}").unwrap(),
+      "songs/a.txt"
+    );
+    assert_eq!(
+      sanitize_zip_entry_name("\u{85}songs/a.txt").unwrap(),
+      "\u{85}songs/a.txt"
+    );
+    assert_eq!(sanitize_zip_entry_name("\u{85}").unwrap(), "\u{85}");
+  }
+
+  #[test]
+  fn zip_bom_errors() {
+    let err = sanitize_zip_entry_name("\u{feff}").unwrap_err();
+    assert_eq!(err.code, AppErrorCode::InvalidInput);
+    assert_eq!(err.message, "ZIP entry name cannot be empty.");
+
+    let err = sanitize_zip_entry_name("\u{feff}/abs.txt").unwrap_err();
+    assert_eq!(err.code, AppErrorCode::InvalidInput);
+    assert_eq!(
+      err.message,
+      "ZIP entry path must be relative: \"\u{feff}/abs.txt\""
+    );
+
+    let err = sanitize_zip_entry_name("\u{feff}C:/x.txt").unwrap_err();
+    assert_eq!(err.code, AppErrorCode::InvalidInput);
+    assert_eq!(
+      err.message,
+      "ZIP entry path must be relative: \"\u{feff}C:/x.txt\""
+    );
   }
 }

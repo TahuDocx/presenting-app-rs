@@ -11,6 +11,7 @@ use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use presenting_core::error::{AppError, AppErrorCode, AppResult};
+use presenting_core::js_text::js_trim;
 use presenting_core::media::{MediaCodecStatus, MediaKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -69,10 +70,10 @@ pub fn classify_media_codec(
 ) -> CodecClassification {
   let normalized_ext = ext.to_lowercase();
   let normalized_v = video_codec
-    .map(|value| value.to_lowercase().trim().to_string())
+    .map(|value| js_trim(&value.to_lowercase()).to_string())
     .filter(|value| !value.is_empty());
   let normalized_a = audio_codec
-    .map(|value| value.to_lowercase().trim().to_string())
+    .map(|value| js_trim(&value.to_lowercase()).to_string())
     .filter(|value| !value.is_empty());
 
   if kind == MediaKind::Image {
@@ -196,7 +197,12 @@ pub fn parse_out_time_seconds(line: &str) -> Option<f64> {
   let raw = line
     .strip_prefix("out_time_us=")
     .or_else(|| line.strip_prefix("out_time_ms="))?;
-  let value: f64 = raw.trim().parse().ok()?;
+  let text = js_trim(raw);
+  let value: f64 = if text.is_empty() {
+    0.0
+  } else {
+    text.parse().ok()?
+  };
   if value.is_finite() && value >= 0.0 {
     Some(value / 1_000_000.0)
   } else {
@@ -296,7 +302,7 @@ fn parse_finite_number(raw: Option<&Value>) -> Option<f64> {
   match raw? {
     Value::Number(num) => num.as_f64().filter(|value| value.is_finite()),
     Value::String(text) => {
-      let trimmed = text.trim();
+      let trimmed = js_trim(text);
       if trimmed.is_empty() {
         return None;
       }
@@ -631,7 +637,7 @@ pub fn transcode_media_to_mp4(
   let cancel = options.cancel;
   let mut on_progress = options.on_progress;
   let mut handle_line = |raw_line: &str| {
-    if let Some(pct) = progress_percent_from_line(raw_line.trim(), duration_sec)
+    if let Some(pct) = progress_percent_from_line(js_trim(raw_line), duration_sec)
       && let Some(cb) = on_progress.as_mut()
     {
       cb(pct);
@@ -699,7 +705,7 @@ pub fn transcode_media_to_mp4(
       AppErrorCode::MediaFailed,
       format!("FFmpeg exited with code {code_text}"),
     );
-    let trimmed = stderr_tail.trim();
+    let trimmed = js_trim(&stderr_tail);
     if !trimmed.is_empty() {
       err = err.with_detail(trimmed.to_string());
     }
@@ -741,6 +747,46 @@ mod tests {
     metadata_from_ffprobe_json, parse_out_time_seconds, probe_media_file,
     progress_percent_from_line, resolve_tool_path, transcode_media_to_mp4,
   };
+
+  #[test]
+  fn trimi_probe_codec() {
+    use super::parse_finite_number;
+    let v = |c: &str| classify_media_codec(MediaKind::Video, ".mp4", Some(c), None, None);
+    for c in ["\u{feff}h264", "h264\u{feff}", "\u{feff}"] {
+      assert_eq!(v(c).codec_status, MediaCodecStatus::Native);
+    }
+    let r = v("\u{85}h264");
+    assert_eq!(r.codec_status, MediaCodecStatus::NeedsTranscode);
+    assert_eq!(
+      r.codec_warning,
+      Some(
+        "Video codec \"\u{85}h264\" is not universally native; transcode to H.264 MP4".to_string()
+      )
+    );
+    let a = |c: &str| classify_media_codec(MediaKind::Audio, ".mp3", None, Some(c), None);
+    assert_eq!(a("\u{feff}aac").codec_status, MediaCodecStatus::Native);
+    let r = a("\u{85}aac");
+    assert_eq!(r.codec_status, MediaCodecStatus::NeedsTranscode);
+    assert_eq!(
+      r.codec_warning,
+      Some("Audio codec \"\u{85}aac\" may not play natively".to_string())
+    );
+    let n = |t: &str| parse_finite_number(Some(&serde_json::json!(t)));
+    assert_eq!(n("\u{feff}12"), Some(12.0));
+    assert_eq!(n("\u{85}12"), None);
+    assert_eq!(n("12\u{85}"), None);
+    assert_eq!(n("\u{feff}"), None);
+  }
+
+  #[test]
+  fn trimi_probe_out_time() {
+    assert_eq!(
+      parse_out_time_seconds("out_time_us=\u{feff}5000000"),
+      Some(5.0)
+    );
+    assert_eq!(parse_out_time_seconds("out_time_us=\u{85}5000000"), None);
+    assert_eq!(parse_out_time_seconds("out_time_us=5000000\u{85}"), None);
+  }
 
   #[test]
   fn codec_classify_cases() {
@@ -935,6 +981,19 @@ mod tests {
         "/out/clip.tmp.mp4",
       ]
     );
+  }
+
+  #[test]
+  fn outempty_progress_lines() {
+    assert_eq!(parse_out_time_seconds("out_time_us="), Some(0.0));
+    assert_eq!(parse_out_time_seconds("out_time_us=  "), Some(0.0));
+    assert_eq!(parse_out_time_seconds("out_time_ms="), Some(0.0));
+    assert_eq!(parse_out_time_seconds("out_time_us=N/A"), None);
+    assert_eq!(
+      progress_percent_from_line("out_time_us=", Some(10.0)),
+      Some(0)
+    );
+    assert_eq!(progress_percent_from_line("out_time_us=", None), None);
   }
 
   #[test]

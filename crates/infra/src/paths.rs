@@ -4,6 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use presenting_core::js_text::js_trim;
 use presenting_core::{AppError, AppErrorCode};
 
 use crate::error::{AppResult, from_io};
@@ -58,7 +59,7 @@ pub struct DataPaths {
 /// # Errors
 /// Returns `InvalidInput` when `base_dir` is empty or whitespace-only.
 pub fn get_app_data_dir(base_dir: &str) -> AppResult<PathBuf> {
-  if base_dir.trim().is_empty() {
+  if js_trim(base_dir).is_empty() {
     return Err(AppError::new(
       AppErrorCode::InvalidInput,
       "App data directory cannot be empty.",
@@ -74,10 +75,7 @@ pub fn get_app_data_dir(base_dir: &str) -> AppResult<PathBuf> {
 /// # Errors
 /// Returns `InvalidInput` when a non-blank override is invalid, or `IoError` when no OS config dir exists.
 pub fn app_data_root(env_override: Option<&str>) -> AppResult<PathBuf> {
-  match env_override
-    .map(str::trim)
-    .filter(|value| !value.is_empty())
-  {
+  match env_override.map(js_trim).filter(|value| !value.is_empty()) {
     Some(value) => get_app_data_dir(value),
     None => {
       let dirs = directories::BaseDirs::new().ok_or_else(|| {
@@ -101,7 +99,7 @@ pub fn resolve_data_paths(
 ) -> AppResult<DataPaths> {
   let app_data = get_app_data_dir(&app_data_dir.to_string_lossy())?;
   let library_dir = match library_folder
-    .map(str::trim)
+    .map(js_trim)
     .filter(|value| !value.is_empty())
   {
     Some(folder) => {
