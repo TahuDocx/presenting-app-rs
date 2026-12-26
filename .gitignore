@@ -3,6 +3,6 @@
 *.tmp
 .claude/scheduled_tasks.lock
 graphify-out/
-docs/wire/log/
+docs/wire/
 __pycache__/
 docs/compare/
