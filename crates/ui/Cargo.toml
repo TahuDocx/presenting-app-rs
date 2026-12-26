@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 presenting-core.workspace = true
+# ui::state builds settings patches (`Partial<T>` JSON) for core::ports (wire W2-4).
+serde_json.workspace = true
 slint.workspace = true
 
 [build-dependencies]
@@ -14,7 +16,8 @@ slint-build.workspace = true
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
-serde_json.workspace = true
+# tests/support FakeBackend decodes scripted replies (`DeserializeOwned`, card 175).
+serde.workspace = true
 ttf-parser.workspace = true
 
 [lints]
