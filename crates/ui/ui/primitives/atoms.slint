@@ -53,8 +53,10 @@ export component UiButton inherits Rectangle {
     font-size: root.label-size;
     font-weight: 600;
   }
+  in property <bool> tab-stop: true; // false: Tab passes it, for the same button in every row of a list
   focus-scope := UiFocus {
     enabled: !root.disabled;
+    focus-on-tab-navigation: root.tab-stop;
     activated => { root.clicked(); }
   }
   forward-focus: focus-scope; // lets a dialog focus one of its buttons

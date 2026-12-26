@@ -1403,3 +1403,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: neither app has a control that sends a message, an alert or a prop, so only tests show those.
 - **Positives / What Went Well**: with boxes measured first, all placement tests passed on the first run.
 - **Next Steps**: user checks timers and the logo picture, then commit; step 3 (keyboard) follows.
+
+## 2026-12-26 (keyboard in menus, select lists and lists)
+- **Category**: Feature
+- **Feature / Function**: `UiContextMenuSurface`, `UiMenubar`, `UiSelect`, `UiListFocus`, `Splitter`; `ui::bind::menu_keys`
+- **Problem / Request**: User: step 3 of the fix plan (I2: the keyboard does not reach menus and lists).
+- **Goal**: The app can be used without a mouse: open a menu, choose a song, present it.
+- **Details**:
+  - Menus: Up, Down, Home and End skip separators and disabled rows; Right opens a submenu, Left closes it; Left and Right
+    change the menu of the menu bar, which is now one Tab stop.
+  - Escape closes a menu with its submenu at once, and Up or Down on a select opens its list: both as in React (Radix).
+  - A list is one Tab stop; the arrow keys move and scroll, Enter does what React's row does. In the slide grid Left, Right
+    and Space stay the shortcuts for presenting, and Up and Down go through all slides one by one (user's idea).
+  - The ring follows the live slide; the user's video showed it staying behind, so Enter went back to an old slide.
+  - Splitters move 16 px per arrow key. Minimize, maximize and close can be reached with Tab.
+  - Checked in the real window with keys only. 1163 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: side lists, template cards and timer rows; letter keys in menus; uncommitted.
+- **Why the Gap**: they were not in the plan of step 3; found while going through the window with Tab.
+- **Positives / What Went Well**: the window check showed that the ring looked like the LIVE border and got lost after Enter.
+- **Next Steps**: user checks the keyboard and I5, then commit; step 4 (M1 shell) follows.

@@ -169,6 +169,29 @@ fn a_dialog_takes_and_keeps_the_focus() {
 }
 
 #[test]
+fn enter_on_a_slide_keeps_the_focus_there() {
+  let (_backend, window, studio) = open();
+  let first = bounds(&labelled(&window, "01"));
+  let is_on_first = || ring(&window).is_some_and(|ring| inside(first, ring));
+  for _ in 0..80 {
+    tap(&window, Key::Tab);
+    if is_on_first() {
+      break;
+    }
+  }
+  tap(&window, Key::Return);
+  next_turn();
+  assert_eq!(studio.state().active_slide_index, Some(0));
+  assert!(is_on_first(), "the next Tab goes on from here");
+  tap(&window, Key::RightArrow); // the shortcut for the next slide
+  next_turn();
+  assert_eq!(studio.state().active_slide_index, Some(1));
+  let second = bounds(&labelled(&window, "02"));
+  let ring = ring(&window).expect("still in the list");
+  assert!(inside(second, ring), "the ring goes with the live slide");
+}
+
+#[test]
 fn escape_closes_the_error_log() {
   let (_backend, window, _studio) = open();
   let bridge = window.global::<NoticesBridge>();

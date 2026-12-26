@@ -4,7 +4,9 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { DeckCardData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiTabs, UiTextInput } from "../primitives/mod.slint";
+import {
+  FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTabs, UiTextInput,
+} from "../primitives/mod.slint";
 import { SearchFocus, SideRow } from "./bin_songs.slint";
 
 // Texts that `DeckCardData` has no field for: poster heading, footer line and the list's slide number.
@@ -236,7 +238,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
       UiDivider {}
 
       // Grid Mode (0): React grid-template-columns repeat(auto-fill, minmax(208px, 1fr)), gap 10, padding 10
-      if root.view-mode == 0: ScrollView {
+      if root.view-mode == 0: grid := ScrollView {
         vertical-stretch: 1;
 
         private property <length> pad: 10px;
@@ -258,6 +260,24 @@ export component BinPresentationsTab inherits HorizontalLayout {
         private property <int> first: max(0, floor((-self.content-y - pad) / (card-h + gap))) * cols;
         private property <int> on-screen: (ceil(self.visible-height / (card-h + gap)) + 1) * cols;
 
+        keys := UiListFocus {
+          count: root.decks.length;
+          start: PresBridge.selected;
+          columns: grid.cols;
+          side-keys: true;
+          row-x: grid.pad + mod(self.current, grid.cols) * (grid.card-w + grid.gap);
+          row-y: grid.pad + floor(self.current / grid.cols) * (grid.card-h + grid.gap);
+          row-w: grid.card-w;
+          row-h: grid.card-h;
+          view-y: -grid.content-y;
+          view-h: grid.visible-height;
+          scroll-to(y) => { grid.content-y = -y; }
+          activated(idx) => {
+            root.deck-selected(idx);
+            PresBridge.deck-clicked(idx);
+          }
+        }
+
         for slot in max(0, min(on-screen, root.decks.length - first)): Rectangle {
           private property <int> idx: first + slot;
           private property <DeckCardData> deck: root.decks[idx];
@@ -276,6 +296,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
           card-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => {
+              keys.current = idx;
               root.deck-selected(idx);
               PresBridge.deck-clicked(idx);
             }
@@ -395,11 +416,21 @@ export component BinPresentationsTab inherits HorizontalLayout {
                   text: "+ Service";
                   variant: "secondary";
                   size: "sm";
+                  tab-stop: idx == keys.current;
                   clicked => { PresBridge.add-clicked(idx); }
                 }
               }
             }
           }
+        }
+
+        // Outside the card, so it cannot be taken for the LIVE border.
+        if keys.has-focus && keys.count > 0: FocusRing {
+          x: keys.row-x - 4px;
+          y: keys.row-y - 4px;
+          width: keys.row-w + 8px;
+          height: keys.row-h + 8px;
+          border-radius: Tokens.radius-md + 4px;
         }
       }
 
@@ -438,6 +469,21 @@ export component BinPresentationsTab inherits HorizontalLayout {
           private property <int> first: max(0, floor(-self.content-y / 32px));
           private property <int> on-screen: ceil(self.visible-height / 32px) + 1;
 
+            row-keys := UiListFocus {
+              count: root.decks.length;
+              start: PresBridge.selected;
+              row-y: self.current * 32px;
+              row-w: rows-view.visible-width;
+              row-h: 32px;
+              view-y: -rows-view.content-y;
+              view-h: rows-view.visible-height;
+              scroll-to(y) => { rows-view.content-y = -y; }
+              activated(idx) => {
+                root.deck-selected(idx);
+                PresBridge.deck-clicked(idx);
+              }
+            }
+
             for slot in max(0, min(rows-view.on-screen, root.decks.length - rows-view.first)): Rectangle {
               private property <int> idx: rows-view.first + slot;
               private property <DeckCardData> deck: root.decks[idx];
@@ -449,6 +495,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
               dl-t := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                  row-keys.current = idx;
                   root.deck-selected(idx);
                   PresBridge.deck-clicked(idx);
                 }
@@ -483,10 +530,18 @@ export component BinPresentationsTab inherits HorizontalLayout {
                 HorizontalLayout {
                   width: 84px;
                   alignment: end;
-                  UiButton { y: 3px; text: "+ Service"; variant: "ghost"; size: "sm"; clicked => { PresBridge.add-clicked(idx); } }
+                  UiButton { y: 3px; text: "+ Service"; variant: "ghost"; size: "sm"; tab-stop: idx == row-keys.current; clicked => { PresBridge.add-clicked(idx); } }
                 }
               }
               Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+            }
+
+            if row-keys.has-focus && row-keys.count > 0: FocusRing {
+              x: row-keys.row-x;
+              y: row-keys.row-y;
+              width: row-keys.row-w;
+              height: row-keys.row-h;
+              border-radius: 0px;
             }
         }
       }

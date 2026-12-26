@@ -10,7 +10,7 @@ export global KeyOrigin {
 }
 
 // React :focus-visible: outline 2 px, offset 2 px
-component FocusRing inherits Rectangle {
+export component FocusRing inherits Rectangle {
   border-width: 2px;
   border-color: Tokens.ring-focus;
 }
@@ -18,10 +18,14 @@ component FocusRing inherits Rectangle {
 // Put one inside a control, as large as the control. The mouse never focuses it.
 export component UiFocus inherits FocusScope {
   in property <length> radius: Tokens.radius-md;
+  in property <bool> inside: false; // ring on the control's own edge, where the 4 px around it are cut off
   in property <bool> steps: false; // true: the arrow keys call `stepped`
+  in property <bool> step-x: true; // false: Left and Right go on to the window
+  in property <bool> step-y: true; // false: Up and Down go to `other-key`
   in property <bool> vertical-up: false; // Up is +1 for a value, -1 (the row above) for a list
   callback activated();
   callback stepped(int); // -1 or 1
+  callback other-key(string) -> bool; // any key left over; true when the control used it
 
   focus-on-click: false;
 
@@ -33,12 +37,15 @@ export component UiFocus inherits FocusScope {
         }
         return accept;
       }
-      if (root.steps && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+      if (root.steps && root.step-x && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
         root.stepped(event.text == Key.RightArrow ? 1 : -1);
         return accept;
       }
-      if (root.steps && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+      if (root.steps && root.step-y && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
         root.stepped((event.text == Key.UpArrow) == root.vertical-up ? 1 : -1);
+        return accept;
+      }
+      if (root.other-key(event.text)) {
         return accept;
       }
     }
@@ -47,10 +54,102 @@ export component UiFocus inherits FocusScope {
   }
 
   if root.has-focus: FocusRing {
-    x: -4px;
-    y: -4px;
-    width: parent.width + 8px;
-    height: parent.height + 8px;
-    border-radius: root.radius + 4px;
+    private property <length> around: root.inside ? 0px : 4px;
+    x: -self.around;
+    y: -self.around;
+    width: parent.width + 2 * self.around;
+    height: parent.height + 2 * self.around;
+    border-radius: root.radius + self.around;
+  }
+}
+
+// The keyboard in a list or grid: one Tab stop, the arrow keys move from row to row. Put it in front of the rows,
+// give it the bounds of row `current`, and draw a FocusRing with the same bounds after the rows.
+export component UiListFocus inherits FocusScope {
+  in property <int> count: 0;
+  in property <int> start: -1; // the active row: Tab goes to it and the ring follows it; -1: the last one used
+  in property <int> columns: 1;
+  in property <bool> side-keys: false; // Left and Right move too; false: they go on to the window
+  in property <bool> space: true; // Space does the same as Enter
+  in-out property <int> current: 0;
+  in property <length> row-x: 0px;
+  in property <length> row-y;
+  in property <length> row-w;
+  in property <length> row-h;
+  // The visible part of the list, and a callback that scrolls its top to a place.
+  in property <length> view-y;
+  in property <length> view-h;
+  callback scroll-to(length);
+  callback activated(int);
+
+  // Always in the visible part: Tab skips what is scrolled away.
+  x: 0px;
+  y: root.view-y;
+  width: 1px;
+  height: 1px;
+  focus-on-click: false;
+  focus-on-tab-navigation: root.count > 0;
+
+  function show() {
+    if (root.row-y < root.view-y) {
+      root.scroll-to(max(0px, root.row-y));
+    } else if (root.row-y + root.row-h > root.view-y + root.view-h) {
+      root.scroll-to(max(0px, root.row-y + root.row-h - root.view-h));
+    }
+  }
+
+  // Go to `row` when there is one.
+  function go(row: int) {
+    if (row >= 0 && row < root.count) {
+      root.current = row;
+      root.show();
+    }
+  }
+
+  changed count => { root.current = clamp(root.current, 0, max(0, root.count - 1)); }
+  changed start => {
+    if (root.has-focus) {
+      root.go(root.start); // else Enter would go back to an old row
+    }
+  }
+
+  focus-gained(reason) => {
+    if (reason == FocusReason.tab-navigation) {
+      root.go(root.start >= 0 && root.start < root.count ? root.start : clamp(root.current, 0, root.count - 1));
+    }
+  }
+
+  key-pressed(event) => {
+    if (!event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+      if (event.text == Key.Return || (root.space && event.text == " ")) {
+        if (!event.repeat && root.current < root.count) {
+          root.activated(root.current);
+          root.focus(); // opening a row gives the keyboard to the window, as after a click
+        }
+        return accept;
+      }
+      if (event.text == Key.UpArrow) {
+        root.go(root.current - root.columns);
+        return accept;
+      }
+      if (event.text == Key.DownArrow) {
+        root.go(root.current + root.columns);
+        return accept;
+      }
+      if (event.text == Key.Home) {
+        root.go(0);
+        return accept;
+      }
+      if (event.text == Key.End) {
+        root.go(root.count - 1);
+        return accept;
+      }
+      if (root.side-keys && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+        root.go(root.current + (event.text == Key.RightArrow ? 1 : -1));
+        return accept;
+      }
+    }
+    KeyOrigin.control = true;
+    return reject;
   }
 }

@@ -4,7 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { ServiceItemData } from "../models.slint";
-import { UiBadge, UiButton, UiDivider, UiIconButton, UiSelect } from "../primitives/mod.slint";
+import { FocusRing, UiBadge, UiButton, UiDivider, UiIconButton, UiListFocus, UiSelect } from "../primitives/mod.slint";
 
 // What the Service panel shows and reports; `ui::bind::service` connects it to the state.
 export global ServiceBridge {
@@ -116,6 +116,21 @@ export component ServicePanel inherits Rectangle {
       private property <int> first: max(0, floor((-self.content-y - 8px) / 48px));
       private property <int> on-screen: ceil(self.visible-height / 48px) + 1;
 
+        // Space stays the shortcut for the next slide, as in React.
+        keys := UiListFocus {
+          count: root.items.length;
+          start: ServiceBridge.active-item-index;
+          space: false;
+          row-x: 8px;
+          row-y: 8px + self.current * 48px;
+          row-w: plan.visible-width - 16px;
+          row-h: 44px;
+          view-y: -plan.content-y;
+          view-h: plan.visible-height;
+          scroll-to(y) => { plan.content-y = -y; }
+          activated(idx) => { ServiceBridge.item-double-clicked(idx); }
+        }
+
         for slot in max(0, min(plan.on-screen, root.items.length - plan.first)): Rectangle {
           private property <int> idx: plan.first + slot;
           private property <ServiceItemData> item: root.items[idx];
@@ -209,7 +224,10 @@ export component ServicePanel inherits Rectangle {
 
           row-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => { ServiceBridge.item-clicked(idx); }
+            clicked => {
+              keys.current = idx;
+              ServiceBridge.item-clicked(idx);
+            }
             double-clicked => { ServiceBridge.item-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
@@ -217,6 +235,14 @@ export component ServicePanel inherits Rectangle {
               }
             }
           }
+        }
+
+        if keys.has-focus && keys.count > 0: FocusRing {
+          x: keys.row-x;
+          y: keys.row-y;
+          width: keys.row-w;
+          height: keys.row-h;
+          border-radius: Tokens.radius-md;
         }
     }
 

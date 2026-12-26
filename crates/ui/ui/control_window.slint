@@ -18,8 +18,10 @@ import {
 import {
   InputMenu,
   KeyOrigin,
+  MenuKeys,
   UiContextMenuItem,
   UiContextMenuSurface,
+  UiFocus,
   UiMenuGroupData,
   UiMenuMark,
   UiModal,
@@ -55,6 +57,7 @@ export { DeckExtra, PresBridge } from "./panels/bin_presentations.slint";
 export { SearchFocus, SideRow, SongsBridge } from "./panels/bin_songs.slint";
 
 export {
+  MenuKeys,
   Tokens,
   ArrangementChipData,
   BibleVerseData,
@@ -85,6 +88,19 @@ component Splitter inherits Rectangle {
   private property <length> start-at;
 
   background: touch.has-hover || touch.pressed ? Tokens.accent-default : Tokens.border-subtle;
+
+  // The arrow keys move the line 16 px, as in React.
+  UiFocus {
+    radius: 0px;
+    steps: true;
+    step-x: !root.horizontal;
+    step-y: root.horizontal;
+    stepped(direction) => {
+      root.started();
+      root.dragged(root.size, direction * 16px);
+      root.finished();
+    }
+  }
 
   touch := TouchArea {
     private property <length> at: root.horizontal
@@ -779,6 +795,7 @@ export component ControlWindow inherits Window {
       window-width: root.width;
       window-height: root.height;
       items: root.context-menu-items;
+      init => { self.start(false); }
       item-clicked(id) => {
         root.context-menu-open = false;
         context-popup.close();

@@ -4,7 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { SongRowData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiTextInput } from "../primitives/mod.slint";
+import { FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTextInput } from "../primitives/mod.slint";
 
 // One row of a library sidebar.
 export struct SideRow { label: string, count: string, warn: bool, selected: bool }
@@ -243,6 +243,22 @@ export component BinSongsTab inherits HorizontalLayout {
           private property <int> first-row: max(0, floor(-self.content-y / root.row-h));
           private property <int> rows-on-screen: ceil(self.height / root.row-h) + 1;
 
+          function open(idx: int) {
+            root.song-selected(idx);
+            SongsBridge.row-clicked(idx);
+          }
+
+          keys := UiListFocus {
+            count: root.songs.length;
+            row-y: self.current * root.row-h;
+            row-w: list.width;
+            row-h: root.row-h;
+            view-y: -list.content-y;
+            view-h: list.height;
+            scroll-to(y) => { list.content-y = -y; }
+            activated(idx) => { list.open(idx); }
+          }
+
           for slot in max(0, min(list.rows-on-screen, root.songs.length - list.first-row)): Rectangle {
             private property <int> idx: list.first-row + slot;
             private property <SongRowData> song: root.songs[idx];
@@ -258,8 +274,8 @@ export component BinSongsTab inherits HorizontalLayout {
             r-touch := TouchArea {
               mouse-cursor: pointer;
               clicked => {
-                root.song-selected(idx);
-                SongsBridge.row-clicked(idx);
+                keys.current = idx;
+                list.open(idx);
               }
               double-clicked => { SongsBridge.row-double-clicked(idx); }
               pointer-event(event) => {
@@ -342,6 +358,7 @@ export component BinSongsTab inherits HorizontalLayout {
                   text: "+ Service";
                   variant: "ghost";
                   size: "sm";
+                  tab-stop: idx == keys.current;
                   clicked => { SongsBridge.add-clicked(idx); }
                 }
               }
@@ -353,6 +370,14 @@ export component BinSongsTab inherits HorizontalLayout {
               height: 1px;
               background: Tokens.border-subtle;
             }
+          }
+
+          if keys.has-focus && keys.count > 0: FocusRing {
+            x: keys.row-x;
+            y: keys.row-y;
+            width: keys.row-w;
+            height: keys.row-h;
+            border-radius: 0px;
           }
         }
 

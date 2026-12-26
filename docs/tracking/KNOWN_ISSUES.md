@@ -24,7 +24,10 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 ### I2. The keyboard does not reach menus and lists
 
 - **Fixed** 2026-12-25: Tab now reaches buttons, toggles, checkboxes, chips, number fields, sliders, tabs, selects, the menu bar, the preview tiles and dialogs, with a focus ring. Enter and Space press, arrow keys change values and tabs, a dialog keeps the focus, and Escape closes it.
-- **Still missing**: arrow keys inside an open menu or select list; Tab to the rows of lists (songs, slides, service plan, decks, media, verses), the splitters and the minimize, maximize and close buttons.
+- **Fixed** 2026-12-26 (step 3), checked by the user: arrow keys in menus, submenus and select lists; Tab to the
+  songs, slides, service plan, decks, media and Bible lists, the splitters and the window buttons.
+- **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards
+  and the timer rows; typing a letter to jump to a menu row.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
 
 ### I13. A low window hides part of the preview column

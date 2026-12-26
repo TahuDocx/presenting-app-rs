@@ -5,7 +5,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { ArrangementChipData, SlideCardData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiTabs, UiVScroll } from "../primitives/mod.slint";
+import { FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiListFocus, UiTabs, UiVScroll } from "../primitives/mod.slint";
 
 // One card of List mode: consecutive slides of one section.
 export struct SlideGroupData {
@@ -20,6 +20,7 @@ export struct SlideGroupData {
 export struct SlideRowData {
   summary: string,
   lines-label: string,
+  group: int, // index of its card in List mode
 }
 
 // What the Slides panel shows besides its row lists; `ui::bind::slides` connects it to the state.
@@ -184,7 +185,7 @@ export component SlidesPanel inherits Rectangle {
       background: Tokens.bg-canvas;
       clip: true;
 
-      if root.view-mode == 0: UiVScroll {
+      if root.view-mode == 0: grid := UiVScroll {
         width: parent.width;
         height: parent.height;
         content-h: self.grid-content-h;
@@ -215,6 +216,23 @@ export component SlidesPanel inherits Rectangle {
         // scrolling gives them other slides.
         private property <int> first: max(0, floor((self.scroll-y - live-extra - pad) / (card-h + gap))) * cols;
         private property <int> on-screen: (ceil(self.height / (card-h + gap)) + 2) * cols;
+
+        // Left, Right and Space stay the shortcuts for presenting, so Up and Down go through all slides one by
+        // one, from the end of a row to the next row (user, 2026-12-26).
+        keys := UiListFocus {
+          private property <int> card-row: floor(self.current / grid.cols);
+          count: root.slides.length;
+          start: root.active-slide-index;
+          space: false;
+          row-x: grid.pad + mod(self.current, grid.cols) * (grid.card-w + grid.gap);
+          row-y: grid.pad + self.card-row * (grid.card-h + grid.gap) + (self.card-row > grid.live-row ? grid.live-extra : 0px);
+          row-w: grid.card-w;
+          row-h: grid.card-h;
+          view-y: grid.scroll-y;
+          view-h: grid.height;
+          scroll-to(y) => { grid.scroll-to(y); }
+          activated(idx) => { root.slide-clicked(idx); }
+        }
 
         for slot in max(0, min(on-screen, root.slides.length - first)): card := Rectangle {
           private property <int> idx: first + slot;
@@ -347,7 +365,10 @@ export component SlidesPanel inherits Rectangle {
 
           card-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => { root.slide-clicked(idx); }
+            clicked => {
+              keys.current = idx;
+              root.slide-clicked(idx);
+            }
             double-clicked => { SlidesBridge.slide-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
@@ -356,10 +377,19 @@ export component SlidesPanel inherits Rectangle {
             }
           }
         }
+
+        // Outside the card, so it cannot be taken for the LIVE border.
+        if keys.has-focus && keys.count > 0: FocusRing {
+          x: keys.row-x - 4px;
+          y: keys.row-y - 4px;
+          width: keys.row-w + 8px;
+          height: keys.row-h + 8px;
+          border-radius: Tokens.radius-md + 4px;
+        }
       }
 
       // List Mode: Section-Grouped cards matching Electron SlidesGrid.tsx list view (.studio-slide-group*, .studio-slide-row*)
-      if root.view-mode == 1: UiVScroll {
+      if root.view-mode == 1: rows-view := UiVScroll {
         width: parent.width;
         height: parent.height;
 
@@ -370,6 +400,20 @@ export component SlidesPanel inherits Rectangle {
         private property <int> row-count: group-count == 0 ? 0
           : SlidesBridge.groups[group-count - 1].first + SlidesBridge.groups[group-count - 1].count;
         content-h: 24px + group-count * 40px + max(0, group-count - 1) * 10px + row-count * 42px;
+
+          row-keys := UiListFocus {
+            count: SlidesBridge.rows.length;
+            start: root.active-slide-index;
+            space: false;
+            row-x: 21px;
+            row-y: 47px + SlidesBridge.rows[self.current].group * 50px + self.current * 42px;
+            row-w: rows-view.inner-width - 42px;
+            row-h: 38px;
+            view-y: rows-view.scroll-y;
+            view-h: rows-view.height;
+            scroll-to(y) => { rows-view.scroll-to(y); }
+            activated(idx) => { root.slide-clicked(idx); }
+          }
 
           for group[grp-idx] in SlidesBridge.groups: Rectangle {
             // Only the rows (and headers) on screen exist. `top`, `bottom`: the view in this card.
@@ -544,7 +588,10 @@ export component SlidesPanel inherits Rectangle {
 
                   list-touch := TouchArea {
                     mouse-cursor: pointer;
-                    clicked => { root.slide-clicked(idx); }
+                    clicked => {
+                      row-keys.current = idx;
+                      root.slide-clicked(idx);
+                    }
                     double-clicked => { SlidesBridge.slide-double-clicked(idx); }
                     pointer-event(event) => {
                       if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
@@ -554,6 +601,14 @@ export component SlidesPanel inherits Rectangle {
                   }
                 }
               }
+          }
+
+          if row-keys.has-focus && row-keys.count > 0: FocusRing {
+            x: row-keys.row-x;
+            y: row-keys.row-y;
+            width: row-keys.row-w;
+            height: row-keys.row-h;
+            border-radius: Tokens.radius-sm;
           }
       }
     }

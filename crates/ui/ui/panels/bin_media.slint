@@ -4,7 +4,9 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { MediaCardData } from "../models.slint";
-import { UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiIconButton, UiSlider, UiTextInput } from "../primitives/mod.slint";
+import {
+  FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiIconButton, UiListFocus, UiSlider, UiTextInput,
+} from "../primitives/mod.slint";
 import { SideRow } from "./bin_songs.slint";
 
 // Card texts that `MediaCardData` has no field for: type badge and transcode percent ("" = no job).
@@ -245,7 +247,7 @@ export component BinMediaTab inherits HorizontalLayout {
       UiDivider {}
 
       // Fluid grid: React repeat(auto-fill, minmax(156px, 1fr)), gap 8, padding 8 + 2
-      ScrollView {
+      grid := ScrollView {
         vertical-stretch: 1;
 
         private property <length> pad: 10px;
@@ -267,6 +269,20 @@ export component BinMediaTab inherits HorizontalLayout {
         // Only the cards on screen exist; scrolling gives them other items.
         private property <int> first: max(0, floor((-self.content-y - pad) / (card-h + gap))) * cols;
         private property <int> on-screen: (ceil(self.visible-height / (card-h + gap)) + 1) * cols;
+
+        keys := UiListFocus {
+          count: root.media-items.length;
+          columns: grid.cols;
+          side-keys: true;
+          row-x: grid.pad + mod(self.current, grid.cols) * (grid.card-w + grid.gap);
+          row-y: grid.pad + floor(self.current / grid.cols) * (grid.card-h + grid.gap);
+          row-w: grid.card-w;
+          row-h: grid.card-h;
+          view-y: -grid.content-y;
+          view-h: grid.visible-height;
+          scroll-to(y) => { grid.content-y = -y; }
+          activated(idx) => { MediaBridge.card-double-clicked(idx); } // React: Enter shows it
+        }
 
         for slot in max(0, min(on-screen, root.media-items.length - first)): Rectangle {
           private property <int> idx: first + slot;
@@ -372,6 +388,7 @@ export component BinMediaTab inherits HorizontalLayout {
           m-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => {
+              keys.current = idx;
               root.media-clicked(idx);
               MediaBridge.card-clicked(idx);
             }
@@ -382,6 +399,15 @@ export component BinMediaTab inherits HorizontalLayout {
               }
             }
           }
+        }
+
+        // Outside the card, so it cannot be taken for the LIVE border.
+        if keys.has-focus && keys.count > 0: FocusRing {
+          x: keys.row-x - 4px;
+          y: keys.row-y - 4px;
+          width: keys.row-w + 8px;
+          height: keys.row-h + 8px;
+          border-radius: Tokens.radius-md + 4px;
         }
       }
     }

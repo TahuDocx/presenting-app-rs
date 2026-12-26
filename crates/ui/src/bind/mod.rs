@@ -26,6 +26,7 @@ mod keys;
 mod layout;
 mod media;
 mod media_preview;
+mod menu_keys;
 mod notices;
 mod overlays;
 mod presentations;
@@ -358,6 +359,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   wire_row_menus(window, studio);
   collections::wire(window, studio);
   keys::wire(window, studio);
+  menu_keys::wire(window);
   layout::wire(window, studio);
   notices::wire(window, studio);
   overlays::wire(window, studio);

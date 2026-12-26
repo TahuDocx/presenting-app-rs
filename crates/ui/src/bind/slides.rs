@@ -112,8 +112,12 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   if let Some(model) = sync_rows(&window.get_slides(), cards.collect()) {
     window.set_slides(model);
   }
+  let (mut group, mut section) = (-1, None);
   let rows = flat.iter().map(|at| {
     let lines = at.slide.lines.len();
+    if section.replace(&at.section_id) != Some(&at.section_id) {
+      group += 1; // the same groups as below
+    }
     let summary = if lines == 0 {
       "(Empty slide)".to_string()
     } else {
@@ -122,6 +126,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     SlideRowData {
       summary: summary.into(),
       lines_label: counted(lines, "line").into(),
+      group,
     }
   });
   if let Some(model) = sync_rows(&bridge.get_rows(), rows.collect()) {

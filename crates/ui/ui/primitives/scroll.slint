@@ -13,6 +13,19 @@ export component UiVScroll inherits Rectangle {
   out property <length> inner-width: list.width;
   out property <length> scroll-y: -list.content-y; // for lists that build only what is on screen
 
+  // Scroll as little as needed to show the part from `top`, `size` high.
+  public function reveal(top: length, size: length) {
+    if (top < root.scroll-y) {
+      list.content-y = min(0px, -top);
+    } else if (top + size > root.scroll-y + root.height) {
+      list.content-y = min(0px, root.height - top - size);
+    }
+  }
+
+  public function scroll-to(y: length) {
+    list.content-y = -y;
+  }
+
   clip: true;
 
   list := Flickable {

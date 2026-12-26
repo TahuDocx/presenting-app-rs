@@ -3,7 +3,9 @@
 
 import { Tokens } from "../tokens.slint";
 import { BibleVerseData } from "../models.slint";
-import { UiButton, UiChip, UiEmptyState, UiSelect, UiTextInput, UiToggle } from "../primitives/mod.slint";
+import {
+  FocusRing, UiButton, UiChip, UiEmptyState, UiListFocus, UiSelect, UiTextInput, UiToggle,
+} from "../primitives/mod.slint";
 
 // What the tab shows and reports (card 130 fills it); the defaults are the demo content.
 export global BibleBridge {
@@ -106,6 +108,7 @@ component PickColumn inherits Rectangle {
   in property <int> sel-first: -1; // first selected row, -1 for none
   in property <int> sel-count: 1; // rows in the selected run
   out property <length> inner-width: list.width;
+  callback chosen(int); // Enter or Space on a row
 
   clip: true;
   private property <length> content-h: root.count * 28px + 6px;
@@ -126,6 +129,19 @@ component PickColumn inherits Rectangle {
     height: parent.height;
     content-height: root.content-h;
 
+    keys := UiListFocus {
+      count: root.count;
+      start: root.sel-first;
+      row-x: 4px;
+      row-y: 4px + self.current * 28px;
+      row-w: list.width - 8px;
+      row-h: 26px;
+      view-y: -list.content-y;
+      view-h: list.height;
+      scroll-to(y) => { list.content-y = -y; }
+      activated(idx) => { root.chosen(idx); }
+    }
+
     // Selected run: one bordered block from the first to the last selected row (rows are 26 px in 28 px slots).
     if root.sel-first >= 0: Rectangle {
       x: 4px;
@@ -139,6 +155,14 @@ component PickColumn inherits Rectangle {
     }
 
     @children
+
+    if keys.has-focus && keys.count > 0: FocusRing {
+      x: keys.row-x;
+      y: keys.row-y;
+      width: keys.row-w;
+      height: keys.row-h;
+      border-radius: Tokens.radius-sm;
+    }
   }
 
   // Scrollbar: 6 px thumb, transparent track (React ::-webkit-scrollbar 6 px, thumb border-strong).
@@ -333,6 +357,7 @@ export component BinBibleTab inherits Rectangle {
             count: BibleBridge.books.length;
             center-index: BibleBridge.book-index;
             sel-first: BibleBridge.book-index;
+            chosen(idx) => { BibleBridge.book-clicked(idx); }
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;
@@ -357,6 +382,7 @@ export component BinBibleTab inherits Rectangle {
             count: BibleBridge.chapter-count;
             center-index: BibleBridge.chapter-index;
             sel-first: BibleBridge.chapter-index;
+            chosen(idx) => { BibleBridge.chapter-clicked(idx); }
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;
@@ -383,6 +409,7 @@ export component BinBibleTab inherits Rectangle {
             center-index: BibleBridge.verse-first;
             sel-first: BibleBridge.verse-first;
             sel-count: BibleBridge.verse-count;
+            chosen(idx) => { BibleBridge.verse-double-clicked(idx); } // React: Enter presents
             VerticalLayout {
               width: parent.inner-width;
               padding-top: 4px;

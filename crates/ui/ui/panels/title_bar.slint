@@ -269,6 +269,8 @@ export component TitleBarPanel inherits Rectangle {
           width: 38px;
           height: 36px;
           background: min-touch.has-hover ? Tokens.bg-hover : transparent;
+          accessible-role: button;
+          accessible-label: "Minimize";
           Image {
             source: @image-url("../../../../resources/icons/tabler/minus.svg");
             width: 14px;
@@ -276,6 +278,11 @@ export component TitleBarPanel inherits Rectangle {
             x: 12px;
             y: 11px;
             colorize: Tokens.text-secondary;
+          }
+          UiFocus {
+            radius: 0px;
+            inside: true;
+            activated => { root.minimize-clicked(); }
           }
           min-touch := TouchArea {
             clicked => { root.minimize-clicked(); }
@@ -286,6 +293,8 @@ export component TitleBarPanel inherits Rectangle {
           width: 38px;
           height: 36px;
           background: max-touch.has-hover ? Tokens.bg-hover : transparent;
+          accessible-role: button;
+          accessible-label: "Maximize";
           Image {
             source: @image-url("../../../../resources/icons/tabler/square.svg");
             width: 12px;
@@ -293,6 +302,11 @@ export component TitleBarPanel inherits Rectangle {
             x: 13px;
             y: 12px;
             colorize: Tokens.text-secondary;
+          }
+          UiFocus {
+            radius: 0px;
+            inside: true;
+            activated => { root.maximize-clicked(); }
           }
           max-touch := TouchArea {
             clicked => { root.maximize-clicked(); }
@@ -303,6 +317,8 @@ export component TitleBarPanel inherits Rectangle {
           width: 38px;
           height: 36px;
           background: close-touch.has-hover ? Tokens.danger-hover : transparent;
+          accessible-role: button;
+          accessible-label: "Close";
           Image {
             source: @image-url("../../../../resources/icons/tabler/x.svg");
             width: 14px;
@@ -310,6 +326,11 @@ export component TitleBarPanel inherits Rectangle {
             x: 12px;
             y: 11px;
             colorize: close-touch.has-hover ? #FFFFFF : Tokens.text-secondary;
+          }
+          UiFocus {
+            radius: 0px;
+            inside: true;
+            activated => { root.close-clicked(); }
           }
           close-touch := TouchArea {
             clicked => { root.close-clicked(); }

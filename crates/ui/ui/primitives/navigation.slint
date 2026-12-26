@@ -108,13 +108,9 @@ export component UiSelect inherits Rectangle {
 
   UiFocus {
     steps: true;
+    step-x: false;
     activated => { dropdown.show(); }
-    stepped(direction) => {
-      if (root.selected-index + direction >= 0 && root.selected-index + direction < root.options.length) {
-        root.selected-index += direction;
-        root.changed(root.selected-index);
-      }
-    }
+    stepped => { dropdown.show(); } // Up and Down open the list, as in React
   }
 
   HorizontalLayout {
@@ -153,7 +149,42 @@ export component UiSelect inherits Rectangle {
     y: root.height + 4px;
     width: max(root.width, 160px);
 
-    Rectangle {
+    list-box := Rectangle {
+      // Highlighted option, by the pointer or the arrow keys.
+      private property <int> current: root.selected-index;
+
+      function choose(idx: int) {
+        if (idx >= 0 && idx < root.options.length) {
+          root.selected-index = idx;
+          root.changed(idx);
+          dropdown.close();
+        }
+      }
+
+      init => { list-keys.focus(); }
+
+      list-keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+          if (event.text == Key.Escape) {
+            return reject; // Slint closes the popup
+          }
+          if (event.text == Key.DownArrow) {
+            list-box.current = min(list-box.current + 1, root.options.length - 1);
+          } else if (event.text == Key.UpArrow) {
+            list-box.current = max(list-box.current - 1, 0);
+          } else if (event.text == Key.Home || event.text == Key.PageUp) {
+            list-box.current = 0;
+          } else if (event.text == Key.End || event.text == Key.PageDown) {
+            list-box.current = root.options.length - 1;
+          } else if ((event.text == Key.Return || event.text == " ") && !event.repeat) {
+            list-box.choose(list-box.current);
+          }
+          return accept;
+        }
+      }
+
       width: parent.width;
       height: list-col.preferred-height + 8px;
       background: Tokens.bg-elevated;
@@ -168,7 +199,7 @@ export component UiSelect inherits Rectangle {
         for opt[idx] in root.options: Rectangle {
           height: 26px;
           border-radius: Tokens.radius-sm;
-          background: opt-touch.has-hover ? Tokens.bg-active : (idx == root.selected-index ? Tokens.select-bg : transparent);
+          background: idx == list-box.current ? Tokens.bg-active : (idx == root.selected-index ? Tokens.select-bg : transparent);
 
           HorizontalLayout {
             padding-left: 8px;
@@ -196,11 +227,12 @@ export component UiSelect inherits Rectangle {
 
           opt-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => {
-              root.selected-index = idx;
-              root.changed(idx);
-              dropdown.close();
+            changed has-hover => {
+              if (self.has-hover) {
+                list-box.current = idx;
+              }
             }
+            clicked => { list-box.choose(idx); }
           }
         }
       }
@@ -217,7 +249,26 @@ export struct UiMenuGroupData {
 
 component MenubarTrigger inherits Rectangle {
   in property <UiMenuGroupData> group;
+  in property <bool> is-stop; // the menu Tab stops at
+  in property <bool> opens; // an arrow key went from an open menu to this one
   callback item-selected(string);
+  callback moved(direction: int, was-open: bool); // Left or Right to the menu beside it
+
+  private property <bool> by-keys: false;
+
+  function open-by-keys() {
+    root.by-keys = true;
+    menu-popup.show();
+  }
+
+  changed is-stop => {
+    if (root.is-stop) {
+      focus.focus();
+      if (root.opens) {
+        root.open-by-keys();
+      }
+    }
+  }
 
   height: 26px; // React trigger pill (y 5-30 in the 36 px bar)
   // React: 8 px padding + 1 px border each side around Chromium's text width. Slint measures the
@@ -231,9 +282,20 @@ component MenubarTrigger inherits Rectangle {
   border-radius: Tokens.radius-sm;
   background: (menu-popup.is-open || trig.has-hover) ? Tokens.bg-hover : transparent;
 
-  UiFocus {
+  focus := UiFocus {
     radius: Tokens.radius-sm;
-    activated => { menu-popup.show(); }
+    focus-on-tab-navigation: root.is-stop;
+    steps: true;
+    step-y: false;
+    activated => { root.open-by-keys(); }
+    stepped(direction) => { root.moved(direction, false); }
+    other-key(key) => {
+      if (key == Key.DownArrow) {
+        root.open-by-keys();
+        return true;
+      }
+      return false;
+    }
   }
 
   lbl := Text {
@@ -250,7 +312,10 @@ component MenubarTrigger inherits Rectangle {
 
   trig := TouchArea {
     mouse-cursor: pointer;
-    clicked => { menu-popup.show(); }
+    clicked => {
+      root.by-keys = false;
+      menu-popup.show();
+    }
   }
 
   menu-popup := PopupWindow {
@@ -273,9 +338,14 @@ component MenubarTrigger inherits Rectangle {
       y: 0px;
       width-adjust: -1px; // Slint measures this menu 1 px wider than React's 239 px
       items: root.group.items;
+      init => { self.start(root.by-keys); }
       item-clicked(id) => {
         root.item-selected(id);
         menu-popup.close();
+      }
+      side-key(direction) => {
+        menu-popup.close();
+        root.moved(direction, true);
       }
     }
   }
@@ -285,13 +355,23 @@ export component UiMenubar inherits HorizontalLayout {
   in property <[UiMenuGroupData]> menus: [];
   callback item-selected(string);
 
+  // One Tab stop; Left and Right go round, as in React.
+  private property <int> stop: 0;
+  private property <bool> opens: false;
+
   spacing: 2px;
   padding-left: 1px; // React .ui-menubar padding 2 px; -1 because Slint text ink sits 1 px right
   padding-right: 2px;
   alignment: start;
 
-  for group in root.menus: MenubarTrigger {
+  for group[idx] in root.menus: MenubarTrigger {
     group: group;
+    is-stop: idx == root.stop;
+    opens: root.opens;
+    moved(direction, was-open) => {
+      root.opens = was-open;
+      root.stop = mod(idx + direction, root.menus.length);
+    }
     item-selected(id) => { root.item-selected(id); }
   }
 }
