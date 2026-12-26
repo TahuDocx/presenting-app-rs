@@ -2,6 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
 
 import { ScrollView } from "std-widgets.slint";
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { SongRowData } from "../models.slint";
 import { FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTextInput } from "../primitives/mod.slint";
@@ -233,6 +234,7 @@ export component BinSongsTab inherits HorizontalLayout {
           width: parent.width - 15px;
           height: parent.height;
           content-height: root.songs.length * root.row-h;
+          interactive: false; // the mouse drags songs, not the list
           // A filter can shorten the list while it is scrolled down.
           changed content-height => {
             self.content-y = clamp(self.content-y, min(0px, self.height - self.content-height), 0px);
@@ -266,21 +268,27 @@ export component BinSongsTab inherits HorizontalLayout {
             y: idx * root.row-h;
             width: list.width;
             height: root.row-h;
+            opacity: song-drag.dragging ? 0.5 : 1;
             background: song.is-selected
               ? Tokens.select-bg
               : (r-touch.has-hover ? Tokens.bg-hover : transparent);
 
             // Before the cells, so "+ Service" is on top of it and gets its own clicks.
-            r-touch := TouchArea {
-              mouse-cursor: pointer;
-              clicked => {
-                keys.current = idx;
-                list.open(idx);
-              }
-              double-clicked => { SongsBridge.row-double-clicked(idx); }
-              pointer-event(event) => {
-                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                  root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            song-drag := DragArea {
+              data: DragBridge.payload("song", song.slug);
+              allow-copy: true;
+
+              r-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                  keys.current = idx;
+                  list.open(idx);
+                }
+                double-clicked => { SongsBridge.row-double-clicked(idx); }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
                 }
               }
             }

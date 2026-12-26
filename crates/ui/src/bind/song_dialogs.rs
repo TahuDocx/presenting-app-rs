@@ -14,13 +14,14 @@ use presenting_core::lyrics::{ParseLyricsOptions, ParsedLyrics, parse_lyrics_tex
 use presenting_core::tags::append_unique_tags;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use super::Studio;
+use super::{Studio, media};
 use crate::state::control::{ControlState, NewSongDraft};
 use crate::state::toasts::ToastTone;
 use crate::{ControlWindow, NewSong, SongProperties};
 
 /// Place of the Songs tab in the bottom bin.
 const SONGS_TAB: i32 = 0;
+const MEDIA_TAB: i32 = 2;
 
 /// The tag field and tag list of a dialog.
 trait TagFields {
@@ -293,18 +294,29 @@ fn is_txt(path: &Path) -> bool {
 impl Studio {
   /// Files from the system were dropped on the window. On the Songs tab the first `.txt` file opens
   /// the New Song dialog with its lyrics; an open one gets the lyrics, and the title when it has none.
-  /// `read` gives the bytes of a file.
+  /// The Media tab imports all of them. `read` gives the bytes of a file.
   ///
   /// # Side Effects
-  /// Reads one file; opens or fills the dialog, or shows a toast.
+  /// Reads one file and opens or fills the dialog, or imports the files; shows a toast on a failure.
   pub fn files_dropped(&self, paths: &[PathBuf], read: impl Fn(&Path) -> io::Result<Vec<u8>>) {
     let Some(window) = self.window.upgrade() else {
       return;
     };
-    let is_songs =
-      window.get_active_bottom_tab() == SONGS_TAB && !window.get_bottom_bin_collapsed();
+    let tab = Some(window.get_active_bottom_tab()).filter(|_| !window.get_bottom_bin_collapsed());
     let is_open = window.global::<NewSong>().get_open();
-    if !is_open && (!is_songs || window.get_dialog_open()) {
+    if !is_open && window.get_dialog_open() {
+      return;
+    }
+    if !is_open && tab == Some(MEDIA_TAB) {
+      let paths = paths.iter().map(|path| path.to_string_lossy().into_owned());
+      let paths: Vec<String> = paths.collect();
+      self.dispatch(move |state, be| {
+        let target = media::import_target(state);
+        state.import_media_paths(be, &paths, target.as_deref());
+      });
+      return;
+    }
+    if !is_open && tab != Some(SONGS_TAB) {
       return;
     }
     let Some(path) = paths.iter().find(|path| is_txt(path)).or(paths.first()) else {

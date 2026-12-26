@@ -2,6 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
 
 import { ScrollView } from "std-widgets.slint";
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { DeckCardData } from "../models.slint";
 import {
@@ -285,6 +286,7 @@ export component BinPresentationsTab inherits HorizontalLayout {
           y: pad + floor(idx / cols) * (card-h + gap);
           width: card-w;
           height: card-h;
+          opacity: card-drag.dragging ? 0.5 : 1;
           border-radius: Tokens.radius-md;
           border-width: deck.is-live ? 2px : 1px;
           border-color: deck.is-live
@@ -293,17 +295,22 @@ export component BinPresentationsTab inherits HorizontalLayout {
           background: Tokens.bg-surface;
           clip: true;
 
-          card-touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-              keys.current = idx;
-              root.deck-selected(idx);
-              PresBridge.deck-clicked(idx);
-            }
-            double-clicked => { PresBridge.deck-double-clicked(idx); }
-            pointer-event(event) => {
-              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+          card-drag := DragArea {
+            data: DragBridge.payload("deck", deck.slug);
+            allow-copy: true;
+
+            card-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => {
+                keys.current = idx;
+                root.deck-selected(idx);
+                PresBridge.deck-clicked(idx);
+              }
+              double-clicked => { PresBridge.deck-double-clicked(idx); }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
               }
             }
           }
@@ -491,18 +498,24 @@ export component BinPresentationsTab inherits HorizontalLayout {
               y: idx * 32px;
               width: rows-view.visible-width;
               height: 32px;
+              opacity: row-drag.dragging ? 0.5 : 1;
               background: idx == PresBridge.selected ? Tokens.select-bg : (dl-t.has-hover ? Tokens.bg-hover : transparent);
-              dl-t := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                  row-keys.current = idx;
-                  root.deck-selected(idx);
-                  PresBridge.deck-clicked(idx);
-                }
-                double-clicked => { PresBridge.deck-double-clicked(idx); }
-                pointer-event(event) => {
-                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                    root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              row-drag := DragArea {
+                data: DragBridge.payload("deck", deck.slug);
+                allow-copy: true;
+
+                dl-t := TouchArea {
+                  mouse-cursor: pointer;
+                  clicked => {
+                    row-keys.current = idx;
+                    root.deck-selected(idx);
+                    PresBridge.deck-clicked(idx);
+                  }
+                  double-clicked => { PresBridge.deck-double-clicked(idx); }
+                  pointer-event(event) => {
+                    if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                      root.row-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
                   }
                 }
               }

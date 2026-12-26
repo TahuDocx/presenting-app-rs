@@ -233,6 +233,20 @@ fn row(index: i32) -> usize {
   usize::try_from(index).unwrap_or(usize::MAX)
 }
 
+/// Put verse row `index` in the service plan, or the whole selection when the row is part of it.
+pub(super) fn add_row_to_service(
+  state: &mut ControlState,
+  be: &dyn Backend,
+  index: i32,
+  insert: Option<usize>,
+) {
+  VIEW.with_borrow(|view| {
+    let translation = Some(view.translation.as_str()).filter(|id| !id.is_empty());
+    let verses = view.targets(index);
+    state.queue_bible_to_service(be, &verses, &view.abbreviation(), translation, insert);
+  });
+}
+
 /// Connect the tab's callbacks.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   VIEW.take(); // a new window starts with an empty tab

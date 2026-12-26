@@ -1488,3 +1488,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: step 9 is built in four parts, so the user can check each one.
 - **Positives / What Went Well**: the pictures showed a cut title and a cursor in the wrong place that no test saw.
 - **Next Steps**: user checks M5-2 and the note part of M5-3, then commit; step 9b (drag and drop) follows.
+
+## 2026-12-26 (Drag and drop)
+- **Category**: Feature
+- **Feature / Function**: `core::drag`, `ui::bind::drag`, `drag.slint` (`DragBridge`), `service_panel.slint`, `slides_panel.slint`
+- **Problem / Request**: User: step 9b of the fix plan (I16), with presentations included.
+- **Goal**: Library items can be dragged into the Service Plan and plan rows can be dragged to a new place, as in React.
+- **Details**:
+  - Songs, presentations, Bible verses (the selected range, or one other verse) and media cards go into the plan; a blue line
+    shows the place. The header and the free space mean the end. Without a plan the drop creates "Sunday Service".
+  - A row dropped on its own place changes nothing and adds no undo step. The plan scrolls while an item is held near its edge.
+  - A picture or video dropped on a slide of a saved song becomes its background; blank slides refuse it.
+  - Media files from Windows dropped on the Media tab are imported into the open playlist.
+  - The mouse no longer scrolls the song and verse lists by dragging; the wheel and the scroll bar do.
+  - Checked in the real window: song, media and verse into the plan, a row moved, a slide background, a dropped file.
+    1197 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: arrangement sections (step 16); a file that is not media is imported as media, as in React; uncommitted.
+- **Why the Gap**: the arrangement editor is part of step 16; the rest waits for the user's check.
+- **Positives / What Went Well**: Slint's own drag areas work with ordinary mouse events, so the tests do real drags.
+- **Next Steps**: user checks M5-3 (dragging), M5-1 (drop) and M9.1-2, then commit; step 9c (sound) follows.

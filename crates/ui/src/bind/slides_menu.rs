@@ -5,7 +5,7 @@
 use presenting_core::content::DeckItemKind;
 use presenting_core::group_colors::{FlatDeckSlide, build_flat_deck_slides};
 use presenting_core::lyrics::slide_background_key;
-use presenting_core::media::MediaKind;
+use presenting_core::media::{MediaItem, MediaKind};
 use presenting_core::ports::Backend;
 use presenting_core::types::{BackgroundFit, BackgroundKind, BackgroundSpec, resolve_media_loop};
 
@@ -42,11 +42,39 @@ fn is_song_deck(state: &ControlState) -> bool {
   state.active_song.is_some() && song_kind
 }
 
+/// React `canAttachSongBg`: only a slide of a saved song has a background of its own.
+fn has_own_background(state: &ControlState, at: &FlatDeckSlide) -> bool {
+  is_song_deck(state) && !at.section_id.starts_with("sec-blank-")
+}
+
+/// An image or video that is still on disk.
+fn is_visual(media: &MediaItem) -> bool {
+  matches!(media.record.kind, MediaKind::Image | MediaKind::Video) && !media.missing_on_disk
+}
+
+/// Can `media` become the background of slide `index`?
+pub(super) fn takes_background(state: &ControlState, index: i32, media: &MediaItem) -> bool {
+  is_visual(media) && slide_at(state, index).is_some_and(|at| has_own_background(state, &at))
+}
+
+/// Put media `media_id` behind slide `index` of the open song.
+///
+/// # Side Effects
+/// Saves the song; reports a failed save.
+pub(super) fn assign_background(
+  state: &mut ControlState,
+  be: &dyn Backend,
+  index: i32,
+  media_id: &str,
+) {
+  if let Some(at) = slide_at(state, index) {
+    set_background(state, be, &at, media_id);
+  }
+}
+
 /// Images and videos that are still on disk, as background choices.
 fn background_rows(state: &ControlState) -> Vec<UiSubmenuItem> {
-  let visual = state.media_items.iter().filter(|media| {
-    matches!(media.record.kind, MediaKind::Image | MediaKind::Video) && !media.missing_on_disk
-  });
+  let visual = state.media_items.iter().filter(|media| is_visual(media));
   let rows: Vec<_> = visual
     .map(|media| submenu_item(format!("{SET_BG}{}", media.record.id), &media.record.name))
     .collect();
@@ -106,7 +134,7 @@ fn items(state: &ControlState, index: i32) -> Vec<UiContextMenuItem> {
     ),
   ];
   let song_deck = is_song_deck(state);
-  if song_deck && !at.section_id.starts_with("sec-blank-") {
+  if has_own_background(state, &at) {
     entries.push(with_submenu(
       menu_item("slide-set-bg", "Set Slide Background", icon!("photo")),
       background_rows(state),

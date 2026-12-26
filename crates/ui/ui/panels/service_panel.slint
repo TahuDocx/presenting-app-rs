@@ -2,6 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens; UI-only state)
 
 import { ScrollView } from "std-widgets.slint";
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { ServiceItemData } from "../models.slint";
 import { FocusRing, UiBadge, UiButton, UiDivider, UiEmptyState, UiIconButton, UiListFocus, UiSelect } from "../primitives/mod.slint";
@@ -30,6 +31,36 @@ export global ServiceBridge {
 export component ServicePanel inherits Rectangle {
   in property <[ServiceItemData]> items: [];
   callback item-context-menu(int, length, length);
+
+  // What is held over the panel, where, and what a drop would do (see `DragBridge.service-gap`).
+  private property <data-transfer> held;
+  private property <length> held-y;
+  private property <int> held-row: -1; // row of the plan that is moved
+  private property <int> gap: -2;
+  // Rows scroll while something is held near the top or bottom of the list.
+  private property <length> scroll-step: !drop.has-drag || root.held-y < body.y || root.held-y > body.y + body.height ? 0px
+    : root.held-y < body.y + 28px ? 6px
+    : root.held-y > body.y + body.height - 28px ? -6px
+    : 0px;
+
+  // Place in the rows (44 px + 4 px gap each) of a point of the panel.
+  pure function in-rows(y: length) -> length {
+    return max(0px, y - body.y - plan.content-y - 8px);
+  }
+  // Row under a point of the panel; -1, the end of the plan, for the header, the footer and free space.
+  pure function row-at(y: length) -> int {
+    if (y < body.y || y > body.y + body.height || root.in-rows(y) >= root.items.length * 48px) {
+      return -1;
+    }
+    return floor(root.in-rows(y) / 48px);
+  }
+  pure function is-lower-half(y: length) -> bool {
+    return mod(root.in-rows(y), 48px) >= 22px;
+  }
+  function aim() {
+    root.held-row = DragBridge.service-row(root.held);
+    root.gap = DragBridge.service-gap(root.held, root.row-at(root.held-y), root.is-lower-half(root.held-y));
+  }
 
   background: Tokens.bg-base;
 
@@ -169,6 +200,7 @@ export component ServicePanel inherits Rectangle {
           y: 8px + idx * 48px;
           width: plan.visible-width - 16px;
           height: 44px;
+          opacity: drop.has-drag && idx == root.held-row ? 0.5 : 1;
           border-radius: Tokens.radius-md;
           border-width: 1px;
           background: is-live-row
@@ -261,19 +293,33 @@ export component ServicePanel inherits Rectangle {
             }
           }
 
-          row-touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-              keys.current = idx;
-              ServiceBridge.item-clicked(idx);
-            }
-            double-clicked => { ServiceBridge.item-double-clicked(idx); }
-            pointer-event(event) => {
-              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+          DragArea {
+            data: DragBridge.payload("service", item.id);
+            allow-move: true;
+
+            row-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => {
+                keys.current = idx;
+                ServiceBridge.item-clicked(idx);
+              }
+              double-clicked => { ServiceBridge.item-double-clicked(idx); }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
               }
             }
           }
+        }
+
+        // Where the held item lands: in the middle of the 4 px gap.
+        if drop.has-drag && root.gap >= 0: Rectangle {
+          x: 8px;
+          y: 5px + root.gap * 48px;
+          width: plan.visible-width - 16px;
+          height: 2px;
+          background: Tokens.info-fg;
         }
 
         if keys.has-focus && keys.count > 0: FocusRing {
@@ -321,6 +367,35 @@ export component ServicePanel inherits Rectangle {
           pad-x: 7px;
         }
       }
+    }
+  }
+
+  if drop.has-drag: Rectangle {
+    border-width: 2px;
+    border-color: Tokens.info-fg;
+  }
+
+  // Over the whole panel; it takes only drags, clicks go through to what is below.
+  drop := DropArea {
+    can-drop(event) => {
+      root.held = event.data;
+      root.held-y = event.position.y;
+      root.aim();
+      return root.gap == -2 ? DragAction.none : event.proposed-action;
+    }
+    dropped(event) => {
+      root.held-y = event.position.y;
+      DragBridge.dropped-on-service(event.data, root.row-at(root.held-y), root.is-lower-half(root.held-y));
+      return event.proposed-action;
+    }
+  }
+
+  Timer {
+    interval: 16ms;
+    running: root.scroll-step != 0px;
+    triggered => {
+      plan.content-y = clamp(plan.content-y + root.scroll-step, min(0px, plan.visible-height - plan.content-height), 0px);
+      root.aim();
     }
   }
 }

@@ -6,6 +6,7 @@ pub mod bible;
 pub mod blank_drafts;
 pub mod content;
 pub mod displays;
+pub mod drag;
 pub mod error;
 pub mod fonts;
 pub mod geometry;

@@ -24,21 +24,11 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 - **Seen** 2026-12-25 at 516 px high (a quarter of a 1920 x 1080 screen): the lower part of the preview column is hidden until the bottom bin is made smaller.
 - The cut Edit toolbar at 960 px wide no longer applies: the window is at least 1280 px wide (user, 2026-12-25).
 
-### I16. Drag and drop does not work anywhere
+### I16. Arrangement sections cannot be dragged
 
 - **Seen** 2026-12-26 (user).
-- **Steps**: drag a song row to the Service Plan, or any other drag in the list below.
-- **Expected**, as in the React app:
-  - songs, presentations, Bible verses and media cards go into the Service Plan;
-  - Service Plan rows and arrangement sections change order;
-  - a media card dropped on a slide becomes its background;
-  - files from Windows are imported: `.txt` lyrics in Songs, media files in Media.
-- **Fixed** 2026-12-26 (step 6), checked by the user: a `.txt` file dropped on the window while the Songs tab is open.
-- **Actual** for the rest: nothing happens.
-- **Cause** (from code): the window has no drag and drop code for its own items. The code that changes
-  the service order exists (`reorder_service_item`), but no drag calls it.
-- **Until fixed**: use `+ Service`, and Move Up / Move Down in the right-click menu.
-- **Blocks**: M9.1-2, M5-1 (the drop parts). M5-3 can use Move Up / Move Down.
+- **Expected**, as in the React app: a section dragged in Inspector > Arrangement changes the order.
+- **Actual**: nothing happens. Planned for step 16 of the fix plan. Every other drag was checked by the user on 2026-12-26.
 
 ### I17. Dialogs are missing: their buttons and menu items do nothing
 

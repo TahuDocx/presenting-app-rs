@@ -1,0 +1,16 @@
+// ui/drag.slint -- What drags inside the window carry and where they can be dropped.
+// Layer: ui  Rank: 4 (global only; `ui::bind::drag` answers every callback)
+
+export global DragBridge {
+  // What a drag carries: `kind` song, deck, media, verse or service, and that item's slug, id or row.
+  pure callback payload(kind: string, key: string) -> data-transfer;
+  // Gap of the Service Plan the drop goes to (0 is above the first row); `row` -1 is the free space.
+  // -1: the item stays where it is, -2: the plan does not take it.
+  callback service-gap(data: data-transfer, row: int, after: bool) -> int;
+  // Row of the plan that is being dragged, -1 for anything else.
+  callback service-row(data: data-transfer) -> int;
+  callback dropped-on-service(data: data-transfer, row: int, after: bool);
+  // Can this become the background of slide `index`?
+  callback slide-accepts(data: data-transfer, index: int) -> bool;
+  callback dropped-on-slide(data: data-transfer, index: int);
+}

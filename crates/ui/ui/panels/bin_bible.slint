@@ -1,6 +1,7 @@
 // ui/panels/bin_bible.slint -- Bottom Bin Bible tab (1:1 Electron BibleTab.tsx + studio.css .studio-bible-*).
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
 
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { BibleVerseData } from "../models.slint";
 import {
@@ -55,6 +56,7 @@ component PickRow inherits Rectangle {
   in property <string> text: "";
   in property <bool> mono: false;
   in property <bool> selected: false;
+  in property <data-transfer> carries; // what a drag of this row takes along; without it the row stays put
   callback clicked(bool); // Shift held
   callback double-clicked();
   callback right-clicked(length, length);
@@ -84,16 +86,21 @@ component PickRow inherits Rectangle {
     overflow: elide;
   }
 
-  touch := TouchArea {
+  DragArea {
     height: 26px;
-    mouse-cursor: pointer;
-    clicked => { root.clicked(root.shift); }
-    double-clicked => { root.double-clicked(); }
-    pointer-event(event) => {
-      if (event.kind == PointerEventKind.down) {
-        root.shift = event.modifiers.shift;
-        if (event.button == PointerEventButton.right) {
-          root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+    data: root.carries;
+    allow-copy: true;
+
+    touch := TouchArea {
+      mouse-cursor: pointer;
+      clicked => { root.clicked(root.shift); }
+      double-clicked => { root.double-clicked(); }
+      pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+          root.shift = event.modifiers.shift;
+          if (event.button == PointerEventButton.right) {
+            root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+          }
         }
       }
     }
@@ -128,6 +135,7 @@ component PickColumn inherits Rectangle {
     width: parent.width - (root.overflow ? 6px : 0px);
     height: parent.height;
     content-height: root.content-h;
+    interactive: false; // the mouse drags verses, not the list
 
     keys := UiListFocus {
       count: root.count;
@@ -419,6 +427,7 @@ export component BinBibleTab inherits Rectangle {
                 text: "v. " + v.verse-num;
                 mono: true;
                 selected: v.is-selected;
+                carries: DragBridge.payload("verse", idx);
                 clicked(shift) => { BibleBridge.verse-clicked(idx, shift); }
                 double-clicked => { BibleBridge.verse-double-clicked(idx); }
                 right-clicked(x, y) => { root.verse-context-menu(idx, x, y); }

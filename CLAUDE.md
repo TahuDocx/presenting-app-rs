@@ -43,7 +43,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 
 ## Lessons
 
-- 2026-12-15: When parallel agents share a crate, brief them to format with `rustfmt --edition 2024 <owned files>`, never `cargo fmt -p <crate>`, and to put `#[allow(clippy::unwrap_used, clippy::expect_used)]` on `mod tests`. Why: `cargo fmt -p` would rewrite a sibling agent's file; workspace lints fire in tests under `--all-targets`.
+- 2026-12-15: When parallel agents share a crate, brief them to format with `rustfmt --edition 2024 <owned files>`, never `cargo fmt -p <crate>`, and to put `#[allow(clippy::unwrap_used, clippy::expect_used)]` on `mod tests`. Why: `cargo fmt -p` would rewrite a sibling agent's file; workspace lints fire in tests under `--all-targets`. Repeated 2026-12-26 (main session): `cargo fmt -p` reformatted two test files outside the step; the rule holds without parallel agents too.
 - 2026-12-17: In a parity round, also compare the text ink (sum of pixel distance from background) of
   identical text in both apps, and keep every bundled font's family name equal to its folder
   (`crates/ui/tests/bundled_fonts.rs`). Why: 500/600 Inter files were named "Inter Medium/SemiBold",

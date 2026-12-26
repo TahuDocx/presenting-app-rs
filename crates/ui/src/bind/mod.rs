@@ -20,6 +20,7 @@ use crate::state::control::ControlState;
 
 mod bible;
 mod collections;
+mod drag;
 mod effects;
 mod inspector;
 mod keys;
@@ -360,6 +361,7 @@ fn wire_row_menus(window: &ControlWindow, studio: &Rc<Studio>) {
 fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   wire_row_menus(window, studio);
   collections::wire(window, studio);
+  drag::wire(window, studio);
   keys::wire(window, studio);
   menu_keys::wire(window);
   layout::wire(window, studio);

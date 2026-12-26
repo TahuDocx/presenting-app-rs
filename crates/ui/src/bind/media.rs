@@ -74,7 +74,7 @@ pub(super) fn start_transcode(media_id: &str) {
 }
 
 /// Where an import goes: the open collection, unless it is one of the two fixed lists.
-fn import_target(state: &ControlState) -> Option<String> {
+pub(super) fn import_target(state: &ControlState) -> Option<String> {
   let active = &state.media_active_collection;
   (active != ALL && active != OUTSIDE).then(|| active.clone())
 }

@@ -2,6 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
 
 import { ScrollView } from "std-widgets.slint";
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { MediaCardData } from "../models.slint";
 import {
@@ -293,6 +294,7 @@ export component BinMediaTab inherits HorizontalLayout {
           y: pad + floor(idx / cols) * (card-h + gap);
           width: card-w;
           height: card-h;
+          opacity: m-drag.dragging ? 0.5 : 1;
           border-radius: Tokens.radius-md;
           border-width: item.is-live ? 2px : 1px;
           border-color: item.is-live
@@ -385,17 +387,22 @@ export component BinMediaTab inherits HorizontalLayout {
             }
           }
 
-          m-touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-              keys.current = idx;
-              root.media-clicked(idx);
-              MediaBridge.card-clicked(idx);
-            }
-            double-clicked => { MediaBridge.card-double-clicked(idx); }
-            pointer-event(event) => {
-              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+          m-drag := DragArea {
+            data: DragBridge.payload("media", item.id);
+            allow-copy: true;
+
+            m-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => {
+                keys.current = idx;
+                root.media-clicked(idx);
+                MediaBridge.card-clicked(idx);
+              }
+              double-clicked => { MediaBridge.card-double-clicked(idx); }
+              pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                  root.item-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
               }
             }
           }

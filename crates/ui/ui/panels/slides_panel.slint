@@ -3,6 +3,7 @@
 // Invariant: Grid uses 01/02 indices + 4px section top strip + photo bg badge; List groups slides in Section Group cards.
 
 import { ScrollView } from "std-widgets.slint";
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { ArrangementChipData, SlideCardData } from "../models.slint";
 import {
@@ -52,6 +53,23 @@ export global SlidesBridge {
   callback quick-slide-clicked();
   callback quick-edit-clicked();
   callback edit-slide-clicked();
+}
+
+// Over a slide card or row: a dropped picture or video becomes that slide's background.
+component BackgroundDrop inherits Rectangle {
+  in property <int> slide;
+  border-width: drop.has-drag ? 2px : 0px;
+  border-color: Tokens.info-fg;
+
+  drop := DropArea {
+    can-drop(event) => {
+      return DragBridge.slide-accepts(event.data, root.slide) ? event.proposed-action : DragAction.none;
+    }
+    dropped(event) => {
+      DragBridge.dropped-on-slide(event.data, root.slide);
+      return event.proposed-action;
+    }
+  }
 }
 
 export component SlidesPanel inherits Rectangle {
@@ -389,6 +407,11 @@ export component SlidesPanel inherits Rectangle {
               }
             }
           }
+
+          BackgroundDrop {
+            slide: idx;
+            border-radius: Tokens.radius-md;
+          }
         }
 
         // Outside the card, so it cannot be taken for the LIVE border.
@@ -611,6 +634,11 @@ export component SlidesPanel inherits Rectangle {
                         root.slide-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                       }
                     }
+                  }
+
+                  BackgroundDrop {
+                    slide: idx;
+                    border-radius: Tokens.radius-sm;
                   }
                 }
               }
