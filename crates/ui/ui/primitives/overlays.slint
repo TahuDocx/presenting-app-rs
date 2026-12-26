@@ -454,6 +454,7 @@ export component UiModal inherits Rectangle {
   in property <string> cancel-label: "Cancel";
   in property <bool> danger: false;
   in property <bool> confirm-disabled: false;
+  in property <length> dialog-width: 460px;
   in property <bool> has-confirm: true; // false: only the cancel button, for a dialog that just shows something
   callback confirmed();
   callback cancelled();
@@ -475,8 +476,8 @@ export component UiModal inherits Rectangle {
   }
 
   dialog := Rectangle {
-    width: min(460px, parent.width - 48px);
-    height: body-col.preferred-height;
+    width: min(root.dialog-width, parent.width - 48px);
+    height: min(body-col.preferred-height, parent.height - 48px); // then the middle part scrolls
     x: (parent.width - self.width) / 2;
     y: (parent.height - self.height) / 2;
     background: Tokens.bg-base;
@@ -554,7 +555,33 @@ export component UiModal inherits Rectangle {
         wrap: word-wrap;
       }
 
-      @children
+      Rectangle {
+        // Without children there is no second gap in front of the buttons.
+        private property <length> content-h: content.preferred-height > 0px ? content.preferred-height : -12px;
+        vertical-stretch: 1;
+        min-height: 0px;
+        preferred-height: self.content-h;
+
+        // 6 px wider at both sides: focus rings are drawn around the fields.
+        UiVScroll {
+          x: -6px;
+          y: -6px;
+          width: parent.width + 12px;
+          height: parent.height + 12px;
+          content-h: content.preferred-height + 12px;
+          drags: false;
+
+          content := VerticalLayout {
+            x: 6px;
+            y: 6px;
+            // Not the scroll area's inner width: the bar would change the height that decides about the bar.
+            width: min(root.dialog-width, root.width - 48px) - 2 * Tokens.space-16;
+            height: self.preferred-height;
+            spacing: Tokens.space-12;
+            @children
+          }
+        }
+      }
 
       HorizontalLayout {
         padding-top: Tokens.space-4;

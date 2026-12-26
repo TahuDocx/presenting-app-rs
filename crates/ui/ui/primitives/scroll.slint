@@ -7,6 +7,7 @@ import { Tokens } from "../tokens.slint";
 
 export component UiVScroll inherits Rectangle {
   in property <length> content-h: 0px; // total height of the children
+  in property <bool> drags: true; // false: only the wheel and the bar scroll, so the mouse can select text
   in property <bool> classic: false; // 15 px native-width gutter instead of the 6 px styled bar
   private property <length> bar-w: root.classic ? 15px : 6px;
   out property <bool> overflow: root.content-h > root.height;
@@ -34,6 +35,7 @@ export component UiVScroll inherits Rectangle {
     width: parent.width - (root.overflow ? root.bar-w : 0px);
     height: parent.height;
     content-height: root.content-h;
+    interactive: root.drags;
     // The content can get shorter while it is scrolled down.
     changed content-height => {
       self.content-y = clamp(self.content-y, min(0px, self.height - self.content-height), 0px);

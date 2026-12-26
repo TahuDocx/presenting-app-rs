@@ -1436,3 +1436,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the preview and the slide cards are new since the first check.
 - **Positives / What Went Well**: a start right after a forced end was traced to the old process still closing.
 - **Next Steps**: user checks M2-1 to M2-4, then commit; step 6 (M3, New Song and import) follows.
+
+## 2026-12-26 (New Song dialog, dropped lyrics files)
+- **Category**: Feature
+- **Feature / Function**: `song_dialogs.slint`, `ui::bind::song_dialogs`, `Studio::files_dropped`, `UiModal`, `UiTextarea`, `watch_window_events`
+- **Problem / Request**: User: step 6 of the fix plan (New Song of I17, `.txt` files of I16).
+- **Goal**: Songs can be created, pasted and dropped, as in React's `NewSongModal`.
+- **Details**:
+  - Title, lines per slide, lyrics, author, key, CCLI, copyright and tags; section and slide count while typing; values
+    found in the lyrics show as hints ("Auto: John Newton").
+  - The user found that a file dropped on the open dialog was ignored; it now fills the lyrics, and the title when it is empty.
+  - A failed save keeps the dialog with its text. Escape and Cancel close it; no shortcut runs behind it.
+  - A `.txt` file dropped while the Songs tab is open fills the dialog; its name becomes the title. Other files give a warning.
+  - Dialogs can be wider and scroll in a low window. Lyrics fields scroll with the cursor.
+  - `run_tests.py` moves the program file aside when the app is open, so the user can keep it open during a build.
+  - Checked in the real window: a song with tags was created and is on disk. 1174 tests passed, 0 failed; clippy clean.
+  - A probe hands a file to the window's own drop target, as Explorer does: both drops work (`tools/drop_probe.rs`, branch `wire`).
+- **Gaps Still Existing**: uncommitted.
+- **Why the Gap**: the dialog text promises the drop, but the code refused every drop while a dialog was open.
+- **Positives / What Went Well**: the dialog parts are ready for the dialogs of steps 7, 16, 17 and 19.
+- **Next Steps**: user checks M3-1, then commit; step 7 (Song Properties) follows.

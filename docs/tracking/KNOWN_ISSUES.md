@@ -33,11 +33,12 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
   - Service Plan rows and arrangement sections change order;
   - a media card dropped on a slide becomes its background;
   - files from Windows are imported: `.txt` lyrics in Songs, media files in Media.
-- **Actual**: nothing happens.
-- **Cause** (from code): the window has no drag and drop code, for its own items or for files. The code that changes
+- **Fixed** 2026-12-26 (step 6), checked by the user: a `.txt` file dropped on the window while the Songs tab is open.
+- **Actual** for the rest: nothing happens.
+- **Cause** (from code): the window has no drag and drop code for its own items. The code that changes
   the service order exists (`reorder_service_item`), but no drag calls it.
 - **Until fixed**: use `+ Service`, and Move Up / Move Down in the right-click menu.
-- **Blocks**: M9.1-2, M3-1, M5-1 (the drop parts). M5-3 can use Move Up / Move Down.
+- **Blocks**: M9.1-2, M5-1 (the drop parts). M5-3 can use Move Up / Move Down.
 
 ### I17. Dialogs are missing: their buttons and menu items do nothing
 
@@ -50,7 +51,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
-| New Song (also imports lyrics) | `+ New Song`, File > New Song, `Ctrl+N` | M9.1-2, M3-1, M3.1-1 |
 | Song Properties | right-click a song, Inspector > Metadata | M3.1-1, M6.1-1 (adding tags) |
 | Keyboard Shortcuts | Edit > Keyboard Shortcuts… | M6-3 |
 | Service note | `+ Note` (does nothing), Edit Note… (always grey) | M5-2, M5-3 |
@@ -62,8 +62,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 | Wireless Remote | title bar, Window menu | |
 
 The first item of a new library creates the plan "Sunday Service"; that is the only way to get a plan now.
-
-M3-1 also names File > Import Song…. The React app does not have this item either: the text of the test is old.
 
 ### I18. Backgrounds, video and fades are not drawn
 

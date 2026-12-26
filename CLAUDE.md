@@ -139,6 +139,9 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   (`capture_output=True`), and kills the whole process tree at the time limit; give a background run a
   time to look at it. Why: a suspended `reg.exe` left by a test kept the pipe open, so the 240 s limit
   in `run_tests.py` never ended and a 5 min run stood still for 1 h 40 min until the user asked.
+- 2026-12-26: Every action that a text in the UI promises ("or drop a .txt file") gets a test on exactly that screen, and a
+  system event (drop, display, sleep) is tried through the real window before hand-over. Why: drops on the open New
+  Song dialog were refused in code, and I told the user that a real drop could not be tested; a probe could.
 - 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers
   to the drawn rows. Why: the first stage spike blended BGRA layers into an RGBA frame, full size: 52 fps
   instead of 96.

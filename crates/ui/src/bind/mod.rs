@@ -37,6 +37,7 @@ mod service_menu;
 mod slide_pictures;
 mod slides;
 mod slides_menu;
+mod song_dialogs;
 mod songs;
 mod templates;
 mod timers;
@@ -369,6 +370,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   preview::wire(window, studio);
   inspector::wire(window, studio);
   songs::wire(window, studio);
+  song_dialogs::wire(window, studio);
   presentations::wire(window, studio);
   media::wire(window, studio);
   bible::wire(window, studio);
@@ -389,6 +391,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   preview::refresh(window, state);
   inspector::refresh(window, state);
   songs::refresh(window, state);
+  song_dialogs::refresh(window, state);
   presentations::refresh(window, state);
   media::refresh(window, state);
   bible::refresh(window, state);

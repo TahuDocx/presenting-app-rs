@@ -218,6 +218,15 @@ export component UiTextarea inherits VerticalLayout {
       color: Tokens.text-muted;
     }
 
+    // Long text scrolls with the wheel and with the cursor; the mouse selects text.
+    scroll := Flickable {
+      interactive: false;
+      content-width: self.width;
+      content-height: max(self.height, area.preferred-height + 2 * root.pad-y);
+      changed content-height => {
+        self.content-y = clamp(self.content-y, min(0px, self.height - self.content-height), 0px);
+      }
+
     // Under the text, as in UiTextInput
     TouchArea {
       pointer-event(event) => {
@@ -232,8 +241,16 @@ export component UiTextarea inherits VerticalLayout {
     area := MenuTextInput {
       x: root.pad-x;
       y: root.pad-y;
-      width: parent.width - 2 * root.pad-x;
-      height: parent.height - 2 * root.pad-y;
+      width: scroll.width - 2 * root.pad-x;
+      height: scroll.content-height - 2 * root.pad-y;
+      cursor-position-changed(at) => {
+        // The line of the cursor, with the padding around it.
+        if (at.y + scroll.content-y < 0px) {
+          scroll.content-y = -at.y;
+        } else if (at.y + 1.5 * root.text-px + 2 * root.pad-y + scroll.content-y > scroll.height) {
+          scroll.content-y = max(scroll.height - scroll.content-height, scroll.height - at.y - 1.5 * root.text-px - 2 * root.pad-y);
+        }
+      }
       single-line: false;
       wrap: word-wrap;
       text <=> root.text;
@@ -243,6 +260,7 @@ export component UiTextarea inherits VerticalLayout {
       selection-background-color: Tokens.accent-subtle;
       selection-foreground-color: Tokens.text-primary;
       edited => { root.edited(self.text); }
+    }
     }
   }
 }

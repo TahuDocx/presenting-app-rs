@@ -8,8 +8,11 @@ pub mod single_instance;
 pub mod startup;
 mod wiring;
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use presenting_core::{AppError, AppErrorCode, AppResult};
 use presenting_ui::{ControlHandle, ControlWindow};
@@ -94,7 +97,7 @@ pub fn build_control(ctx: &StartupContext) -> AppResult<ControlHandle> {
       });
     }
   });
-  keep_smallest_width(window);
+  watch_window_events(&handle);
 
   Ok(handle)
 }
@@ -120,36 +123,66 @@ fn left_edge_on_screen(left: i32, width: u32, screen_left: i32, screen_width: u3
     .max(screen_left)
 }
 
+/// Keep the window's smallest width, and hand dropped files to the state.
+///
+/// # Side Effects
+/// Registers the window's only winit event callback.
+fn watch_window_events(handle: &ControlHandle) {
+  let weak = handle.window().as_weak();
+  let studio = Rc::downgrade(handle.studio());
+  // One drop of several files comes as one event per file, all in the same turn of the event loop.
+  let dropped = Rc::new(RefCell::new(Vec::new()));
+  let window = handle.window().window();
+  window.on_winit_window_event(move |window, event| {
+    match event {
+      WindowEvent::Resized(size) => {
+        if let Some(control) = weak.upgrade() {
+          keep_smallest_width(window, *size, control.get_smallest_width());
+        }
+      }
+      WindowEvent::DroppedFile(path) => {
+        let is_first = dropped.borrow().is_empty();
+        dropped.borrow_mut().push(path.clone());
+        if is_first {
+          let (dropped, studio) = (Rc::clone(&dropped), Weak::clone(&studio));
+          slint::Timer::single_shot(Duration::ZERO, move || {
+            let paths: Vec<PathBuf> = dropped.take();
+            if let Some(studio) = studio.upgrade() {
+              studio.files_dropped(&paths, |path| std::fs::read(path));
+            }
+          });
+        }
+      }
+      _ => {}
+    }
+    EventResult::Propagate
+  });
+}
+
 /// Widen the window as soon as Windows snaps it narrower than its minimum width.
 ///
 /// Windows' snap ignores the minimum, and Slint applies it only at a later layout change, so the window
 /// would grow when the user clicks something else. A maximized window keeps the size of its screen.
 ///
 /// # Side Effects
-/// Registers the window's only winit event callback, which resizes the window and keeps it on its screen.
-fn keep_smallest_width(window: &ControlWindow) {
-  let weak = window.as_weak();
-  window.window().on_winit_window_event(move |window, event| {
-    if let (WindowEvent::Resized(size), Some(control)) = (event, weak.upgrade()) {
-      let grown = widened_size(*size, control.get_smallest_width(), window.scale_factor());
-      if let Some(grown) = grown {
-        window.with_winit_window(|winit_window| {
-          if winit_window.is_maximized() {
-            return;
-          }
-          let _ = winit_window.request_inner_size(grown);
-          let position = winit_window.outer_position();
-          if let (Ok(at), Some(screen)) = (position, winit_window.current_monitor()) {
-            let (screen_left, screen_width) = (screen.position().x, screen.size().width);
-            let left = left_edge_on_screen(at.x, grown.width, screen_left, screen_width);
-            if left != at.x {
-              winit_window.set_outer_position(PhysicalPosition::new(left, at.y));
-            }
-          }
-        });
+/// Resizes the window and keeps it on its screen.
+fn keep_smallest_width(window: &slint::Window, size: PhysicalSize<u32>, smallest: f32) {
+  let Some(grown) = widened_size(size, smallest, window.scale_factor()) else {
+    return;
+  };
+  window.with_winit_window(|winit_window| {
+    if winit_window.is_maximized() {
+      return;
+    }
+    let _ = winit_window.request_inner_size(grown);
+    let position = winit_window.outer_position();
+    if let (Ok(at), Some(screen)) = (position, winit_window.current_monitor()) {
+      let (screen_left, screen_width) = (screen.position().x, screen.size().width);
+      let left = left_edge_on_screen(at.x, grown.width, screen_left, screen_width);
+      if left != at.x {
+        winit_window.set_outer_position(PhysicalPosition::new(left, at.y));
       }
     }
-    EventResult::Propagate
   });
 }
 

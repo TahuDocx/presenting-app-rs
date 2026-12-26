@@ -1,0 +1,249 @@
+// ui/panels/song_dialogs.slint -- New Song dialog (React NewSongModal.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::song_dialogs` connects it to the state)
+// Invariant: the fields live here while the dialog is open; Rust fills them when it opens.
+
+import { Tokens } from "../tokens.slint";
+import {
+  UiBadge, UiDivider, UiFocus, UiIconButton, UiModal, UiNumberInput, UiTextInput, UiTextarea,
+} from "../primitives/mod.slint";
+
+export global NewSong {
+  in property <bool> open: false;
+  in-out property <string> title: "";
+  in-out property <int> max-lines: 2;
+  in-out property <string> lyrics: "";
+  in-out property <string> author: "";
+  in-out property <string> key: "";
+  in-out property <string> ccli: "";
+  in-out property <string> copyright: "";
+  in-out property <string> tag-draft: "";
+  in property <[string]> tags: [];
+  // What the lyrics give, worked out in Rust.
+  in property <string> summary: "";
+  in property <bool> has-slides: false;
+  in property <string> title-hint: "";
+  in property <string> author-hint: "";
+  in property <string> key-hint: "";
+  in property <string> ccli-hint: "";
+  in property <string> copyright-hint: "";
+  in property <bool> can-create: false;
+
+  callback edited(); // title, lyrics or lines per slide
+  callback tag-edited(); // a comma adds the tag
+  callback add-tag();
+  callback remove-tag(int);
+  callback confirmed();
+  callback cancelled();
+}
+
+// React .ui-input: 32 px high, 13 px text, 10 px at the sides.
+component Field inherits UiTextInput {
+  compact: false;
+  text-px: 13px;
+  pad-x: 10px;
+  horizontal-stretch: 1;
+}
+
+// A tag with a button that removes it (React Badge with .studio-tag-remove).
+export component TagPill inherits Rectangle {
+  in property <string> text: "";
+  callback removed();
+
+  width: row.preferred-width;
+  height: 22px;
+  border-radius: Tokens.radius-sm;
+  border-width: 1px;
+  border-color: Tokens.border-default;
+  background: Tokens.bg-elevated;
+
+  row := HorizontalLayout {
+    padding-left: 6px;
+    padding-right: 3px;
+    spacing: 4px;
+
+    Text {
+      text: root.text;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-11;
+      font-weight: 600;
+      color: Tokens.text-secondary;
+      vertical-alignment: center;
+    }
+
+    Rectangle {
+      width: 16px;
+      Rectangle {
+        height: 16px;
+        border-radius: Tokens.radius-sm;
+        background: touch.has-hover ? Tokens.bg-active : transparent;
+        accessible-role: button;
+        accessible-label: "Remove tag " + root.text;
+        Image {
+          source: @image-url("../../../../resources/icons/tabler/x.svg");
+          width: 11px;
+          height: 11px;
+          colorize: Tokens.text-secondary;
+        }
+        UiFocus {
+          radius: Tokens.radius-sm;
+          inside: true;
+          activated => { root.removed(); }
+        }
+        touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { root.removed(); }
+        }
+      }
+    }
+  }
+}
+
+component NewSongForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => { title-field.focus(); }
+
+  UiModal {
+    open: true;
+    dialog-width: 580px;
+    title: "New Song";
+    description: "Enter or paste lyrics (or drop a .txt file) and fill in optional song details.";
+    confirm-label: "Create Song";
+    confirm-disabled: !NewSong.can-create;
+    confirmed => { NewSong.confirmed(); }
+    cancelled => { NewSong.cancelled(); }
+
+    HorizontalLayout {
+      spacing: 12px;
+      title-field := Field {
+        label: "Title";
+        placeholder: NewSong.title-hint;
+        text <=> NewSong.title;
+        edited => { NewSong.edited(); }
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+      VerticalLayout {
+        spacing: 4px;
+        Text {
+          text: "Max lines per slide";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-12;
+          color: Tokens.text-secondary;
+        }
+        UiNumberInput {
+          field-height: 32px;
+          min: 1;
+          max: 12;
+          value <=> NewSong.max-lines;
+          changed => { NewSong.edited(); }
+        }
+      }
+    }
+
+    UiTextarea {
+      label: "Lyrics";
+      box-height: 127px; // React: 6 rows of 18.2 px, 8 px padding, 1 px border
+      text-px: 13px;
+      pad-x: 10px;
+      pad-y: 8px;
+      placeholder: "Title: Amazing Grace\nAuthor: John Newton\nKey: G\n\n[Verse 1]\n[G]Amazing grace...";
+      text <=> NewSong.lyrics;
+      edited => { NewSong.edited(); }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+
+    HorizontalLayout {
+      spacing: 8px;
+      UiBadge {
+        text: NewSong.summary;
+        tone: NewSong.has-slides ? "accent" : "neutral";
+      }
+      Text {
+        horizontal-stretch: 1;
+        text: "Inline [Chords] & @note/@dwell directives strip cleanly from audience output.";
+        font-family: Tokens.font-ui;
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+      }
+    }
+
+    UiDivider {}
+
+    HorizontalLayout {
+      spacing: 10px;
+      Field {
+        label: "Author";
+        placeholder: NewSong.author-hint;
+        text <=> NewSong.author;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+      Field {
+        width: 112px;
+        label: "Key";
+        placeholder: NewSong.key-hint;
+        text <=> NewSong.key;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+    }
+
+    HorizontalLayout {
+      spacing: 10px;
+      Field {
+        width: 140px;
+        label: "CCLI";
+        placeholder: NewSong.ccli-hint;
+        text <=> NewSong.ccli;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+      Field {
+        label: "Copyright";
+        placeholder: NewSong.copyright-hint;
+        text <=> NewSong.copyright;
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+    }
+
+    HorizontalLayout {
+      spacing: 8px;
+      Field {
+        label: "Add tag";
+        placeholder: "Type a tag and press Enter";
+        text <=> NewSong.tag-draft;
+        edited => { NewSong.tag-edited(); }
+        accepted => { NewSong.add-tag(); }
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+      VerticalLayout {
+        alignment: end;
+        UiIconButton {
+          size: "sm";
+          label: "Add Tag";
+          icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+          icon-size: 14px;
+          disabled: NewSong.tag-draft == "";
+          clicked => { NewSong.add-tag(); }
+        }
+      }
+    }
+
+    if NewSong.tags.length > 0: FlexboxLayout {
+      spacing: 6px;
+      for tag[idx] in NewSong.tags: TagPill {
+        text: tag;
+        removed => { NewSong.remove-tag(idx); }
+      }
+    }
+  }
+}
+
+export component SongDialogs inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  if NewSong.open: NewSongForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+}

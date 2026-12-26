@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (text for an empty Slides panel) — whole workspace: **1164 passed, 0 failed** over 170 test programs; clippy clean.
+Last run: 2026-12-26 (New Song dialog) — whole workspace: **1174 passed, 0 failed** over 171 test programs; clippy clean.
+
+Previous run: 2026-12-26 (text for an empty Slides panel) — whole workspace: **1164 passed, 0 failed** over 170 test programs; clippy clean.
 
 Previous run: 2026-12-26 (keyboard in menus and lists) — whole workspace: **1163 passed, 0 failed** over 170 test programs; clippy clean.
 
@@ -103,7 +105,7 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M2-4** Switching `Grid ⇄ List` toggles card vs list layout cleanly, arrangement jump pills in `SlidesPanel` jump to sections, and switched Inspector tabs (`Groups | Metadata | Overlays`) edit section types, display deck metadata + `End of Deck` policy, and clear active overlays.
 
 ### M3 — Songs Library + Lyrics Parser `[manual]`
-- [ ] **M3-1** Clicking `+` in `Libraries` (or `File ▸ Import Song…`) or dropping an OS `.txt` lyrics file opens `Import Song`, prompts `Max lines per slide`, strips inline `[Chord]` markers from slides/output, and saves `songs/<slug>/lyrics.txt` + `song.json`.
+- [ ] **M3-1** Clicking `+ New Song` in the Songs tab (or `File ▸ New Song`, `Ctrl/Cmd+N`) or dropping an OS `.txt` lyrics file on the open Songs tab opens `New Song`, prompts `Max lines per slide`, strips inline `[Chord]` markers from slides/output, and saves `songs/<slug>/lyrics.txt` + `song.json`.
 - [x] **M3-2** Clicking a song row loads its slides cleanly into `SlidesPanel` (`Double-click` presents slide 1 live), and changing a section type in `InspectorPanel ▸ Groups` (or slide `Section Type ▸`) persists the section color across app restart.
 - [x] **M3-3** Right-clicking a song row opens the dark `ContextMenu` (`Present`, `Duplicate`, `Reveal in File Manager`, `Delete…`) with confirmation dialog guard (`confirmOnDelete`), and a corrupt `song.json` is skipped & flagged without blocking startup.
 
