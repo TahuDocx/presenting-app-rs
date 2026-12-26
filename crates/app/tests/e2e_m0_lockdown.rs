@@ -13,8 +13,9 @@ use std::time::{Duration, Instant};
 use presenting_app::startup::{StartupContext, start};
 use presenting_app::{E2E_ENV, E2E_STATUS_FILE_NAME, USER_DATA_ENV, build_control};
 use presenting_ui::ControlHandle;
+use presenting_ui::state::control::default_demo_deck;
 use slint::platform::{Key, PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, SharedString};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(15);
 const EXIT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -211,11 +212,16 @@ fn right_click(handle: &ControlHandle, x: f32, y: f32) {
   });
 }
 
-/// Right-click in the body opens the app-drawn menu; the native menu is suppressed by the app.
+/// Right-click on a slide opens the app-drawn menu; the native menu is suppressed by the app.
 fn scenario_right_click_suppresses_native_context_menu(ctx: &StartupContext) {
   let handle = headless_control(ctx);
+  let size = LogicalSize::new(1440.0, 900.0);
+  handle.window().window().set_size(size);
+  handle
+    .studio()
+    .dispatch(|state, _| state.active_deck = Some(default_demo_deck()));
   assert!(!handle.is_context_menu_open());
-  right_click(&handle, 200.0, 200.0);
+  right_click(&handle, 330.0, 190.0);
   assert!(handle.is_context_menu_open());
 }
 

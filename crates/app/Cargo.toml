@@ -16,7 +16,10 @@ path = "src/main.rs"
 [dependencies]
 presenting-core.workspace = true
 presenting-infra.workspace = true
+presenting-remote-server.workspace = true
+presenting-services.workspace = true
 presenting-ui.workspace = true
+rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 slint.workspace = true

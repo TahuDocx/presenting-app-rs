@@ -1,0 +1,248 @@
+//! app::backend::session -- App info, window calls, backups, crash recovery, start and shutdown.
+//! Layer: app  Rank: 4 (services::{backup, recovery}, infra::lock)
+//! Invariant: only a confirmed close clears the recovery file and writes the closing backup.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, PoisonError};
+use std::time::Duration;
+
+use presenting_core::displays::{DisplayInfo, WindowCloseAction};
+use presenting_core::error::{AppError, AppErrorCode, AppResult};
+use presenting_core::library_types::{BackupArchiveInfo, CreateBackupOptions, RestoreBackupResult};
+use presenting_core::lock::LOCK_HEARTBEAT_INTERVAL_MS;
+use presenting_core::ports::app::AppPort;
+use presenting_core::ports::backup::BackupPort;
+use presenting_core::recovery::RecoverySessionSnapshot;
+use presenting_core::settings::MachineSettings;
+use presenting_core::workspace::AppInfo;
+use presenting_infra::config::load_library_settings;
+use presenting_infra::lock::{current_host, refresh_library_lock, release_library_lock};
+use presenting_services::backup::{self, BackupClock};
+use presenting_services::recovery;
+use serde_json::json;
+
+use super::{AppBackend, BackendEvent, FileFilter, now_ms, own_pid};
+
+const ZIP_FILTERS: [FileFilter<'static>; 1] = [("ZIP Archives", &["zip"])];
+
+impl AppBackend {
+  /// Start the background work: search index, folder watcher, lock heartbeat, and the phone remote
+  /// when it is enabled. Call once, after the UI can receive events.
+  ///
+  /// # Side Effects
+  /// Starts threads and may open the remote port.
+  pub fn start(&self) {
+    self.sync_index_in_background();
+    self.watch_library();
+    let machine = self.core.state().machine.clone();
+    if machine.remote.enabled {
+      self.sync_remote(&machine);
+    }
+
+    let (stop, stopped) = mpsc::channel::<()>();
+    let core = Arc::clone(&self.core);
+    let interval = Duration::from_millis(LOCK_HEARTBEAT_INTERVAL_MS.unsigned_abs());
+    std::thread::spawn(move || {
+      let host = current_host();
+      while stopped.recv_timeout(interval) == Err(RecvTimeoutError::Timeout) {
+        let (lock_path, read_only) = {
+          let state = core.state();
+          (state.paths.library_lock.clone(), state.lock.read_only)
+        };
+        if !read_only {
+          let _ = refresh_library_lock(&lock_path, own_pid(), &host, now_ms());
+        }
+      }
+    });
+    *self
+      .heartbeat
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner) = Some(stop);
+  }
+
+  /// Stop everything `start` began, then clear recovery, back up and release the lock as the close
+  /// guard allows (React `cleanupOnExit`). A second call does nothing.
+  ///
+  /// # Side Effects
+  /// Closes the remote port; may write a backup; removes `library.lock` when this process owns it.
+  pub fn shutdown(&self) {
+    let heartbeat = self
+      .heartbeat
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .take();
+    if heartbeat.is_none() {
+      return;
+    }
+    self
+      .watcher
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .take();
+    self.remote().stop();
+
+    let (paths, guard, read_only, keep_n) = {
+      let state = self.core.state();
+      (
+        state.paths.clone(),
+        state.close_guard,
+        state.lock.read_only,
+        i64::from(state.library.backup_keep_n),
+      )
+    };
+    if guard.should_clear_recovery_on_exit() {
+      recovery::clear_recovery_session(&paths);
+    }
+    if read_only {
+      return;
+    }
+    if guard.should_run_auto_backup_on_exit()
+      && let Err(err) = backup::create_auto_close_backup(&paths, keep_n, BackupClock::utc(now_ms()))
+    {
+      tracing::warn!(message = %err.message, detail = ?err.detail, "Closing backup failed");
+    }
+    release_library_lock(&paths.library_lock, own_pid(), &current_host());
+  }
+
+  /// Save one monitor choice; an empty id clears it.
+  fn set_monitor(&self, key: &str, display_id: Option<&str>) -> AppResult<MachineSettings> {
+    self.patch_machine(&json!({ key: display_id.filter(|id| !id.is_empty()) }))
+  }
+}
+
+impl AppPort for AppBackend {
+  fn get_app_info(&self) -> AppResult<AppInfo> {
+    let paths = self.paths();
+    let platform = match std::env::consts::OS {
+      "windows" => "win32",
+      "macos" => "darwin",
+      other => other,
+    };
+    Ok(AppInfo {
+      name: env!("CARGO_PKG_NAME").to_string(),
+      version: env!("CARGO_PKG_VERSION").to_string(),
+      platform: platform.to_string(),
+      app_data_dir: paths.app_data_dir.display().to_string(),
+      library_dir: paths.library_dir.display().to_string(),
+    })
+  }
+
+  fn log_error(&self, message: &str, detail: Option<&str>) -> AppResult<()> {
+    tracing::error!(detail, "{message}");
+    Ok(())
+  }
+
+  fn force_test_error(&self) -> AppResult<()> {
+    Err(
+      AppError::new(AppErrorCode::Internal, "Intentional IPC error test").with_detail(
+        "Triggered via Studio menu/shortcut to verify non-blocking error toast and logging.",
+      ),
+    )
+  }
+
+  fn minimize_window(&self) -> AppResult<()> {
+    self.shell.minimize();
+    Ok(())
+  }
+
+  fn maximize_window(&self) -> AppResult<()> {
+    self.shell.toggle_maximized();
+    Ok(())
+  }
+
+  fn close_window(&self) -> AppResult<()> {
+    let action = self.core.state().close_guard.handle_window_close(true);
+    match action {
+      WindowCloseAction::Prompt => self.core.emit(BackendEvent::CloseRequested),
+      WindowCloseAction::Allow => self.shell.quit(),
+    }
+    Ok(())
+  }
+
+  fn confirm_window_close(&self) -> AppResult<()> {
+    self.core.state().close_guard.confirm_expected_close();
+    self.shell.quit();
+    Ok(())
+  }
+
+  fn list_displays(&self) -> AppResult<Vec<DisplayInfo>> {
+    self.shell.list_displays()
+  }
+
+  fn set_output_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
+    self.set_monitor("outputMonitor", display_id)
+  }
+
+  fn set_stage_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
+    self.set_monitor("stageMonitor", display_id)
+  }
+
+  fn set_confidence_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
+    self.set_monitor("confidenceMonitor", display_id)
+  }
+}
+
+impl BackupPort for AppBackend {
+  fn list_backups(&self) -> AppResult<Vec<BackupArchiveInfo>> {
+    backup::list_library_backups(&self.paths())
+  }
+
+  fn create_backup(&self, options: Option<&CreateBackupOptions>) -> AppResult<BackupArchiveInfo> {
+    let keep_n = i64::from(self.core.state().library.backup_keep_n);
+    let options = options.cloned().unwrap_or_default();
+    // shortcut: file names use UTC, not local time; switch when a time zone crate is approved.
+    backup::create_library_backup(&self.paths(), &options, keep_n, BackupClock::utc(now_ms()))
+  }
+
+  fn pick_backup_save_path(&self) -> AppResult<Option<String>> {
+    let start = self.paths().backups_dir.join("presenting-app-backup.zip");
+    let picked = self
+      .shell
+      .pick_save_path("Save Library Backup", &start, &ZIP_FILTERS);
+    Ok(picked.map(|path| path.display().to_string()))
+  }
+
+  fn pick_backup_restore_file(&self) -> AppResult<Option<String>> {
+    let start: PathBuf = self.paths().backups_dir;
+    let picked = self.shell.pick_files(
+      "Select Library Backup Archive",
+      Some(&start),
+      &ZIP_FILTERS,
+      false,
+    );
+    Ok(picked.first().map(|path| path.display().to_string()))
+  }
+
+  fn restore_backup(&self, zip_path: &str) -> AppResult<RestoreBackupResult> {
+    let paths = self.writable_paths()?;
+    let restored = backup::restore_library_backup(&paths, Path::new(zip_path))?;
+    let library = load_library_settings(&paths, false)?;
+    self.core.state().library = library;
+    Ok(restored)
+  }
+
+  fn get_recovery_session(&self) -> AppResult<Option<RecoverySessionSnapshot>> {
+    Ok(self.core.state().recovery.clone())
+  }
+
+  fn save_recovery_session(&self, snapshot: &RecoverySessionSnapshot) -> AppResult<()> {
+    let (paths, ignore) = {
+      let state = self.core.state();
+      (
+        state.paths.clone(),
+        state.close_guard.should_ignore_recovery_save(),
+      )
+    };
+    if ignore {
+      return Ok(());
+    }
+    recovery::write_recovery_session(&paths, snapshot, now_ms())
+  }
+
+  fn clear_recovery_session(&self) -> AppResult<()> {
+    self.core.state().recovery = None;
+    recovery::clear_recovery_session(&self.paths());
+    Ok(())
+  }
+}

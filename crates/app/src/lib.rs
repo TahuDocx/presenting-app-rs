@@ -3,17 +3,20 @@
 //! Invariant: no `unwrap` or `expect` outside tests; the E2E status file is written only when
 //!   `PRESENTING_APP_E2E=1`.
 
+pub mod backend;
 pub mod single_instance;
 pub mod startup;
+mod wiring;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use presenting_core::timer_names::with_timer_name;
 use presenting_core::{AppError, AppErrorCode, AppResult};
-use presenting_infra::config::{load_library_settings, save_library_settings};
 use presenting_ui::{ControlHandle, ControlWindow};
 use slint::ComponentHandle;
+use slint::winit_030::winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use slint::winit_030::winit::event::WindowEvent;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 
 use crate::startup::StartupContext;
 
@@ -72,70 +75,82 @@ pub fn write_e2e_status(
 /// The focus listener starts before the window is built, so it reads the window through this slot.
 pub type FocusSlot = Arc<Mutex<Option<slint::Weak<ControlWindow>>>>;
 
-/// Build the Control window for a started app and wire its titlebar buttons and window drag.
+/// Build the Control window for a started app on the real backend, and wire the window drag.
 ///
 /// # Errors
-/// Returns `Internal` when the Slint window cannot be created.
+/// Returns the backend's error when the library cannot be opened, or `Internal` without a window.
 ///
 /// # Side Effects
-/// Creates a Slint component; nothing is shown until `ControlHandle::run`.
+/// Takes the library lock until the handle is dropped; nothing is shown until `ControlHandle::run`.
 pub fn build_control(ctx: &StartupContext) -> AppResult<ControlHandle> {
-  let app_data_dir = ctx.app_data_dir.display().to_string();
-  let handle = ControlHandle::new(&ctx.session_token, &app_data_dir, cfg!(target_os = "macos"))?;
-  if let Ok(settings) = load_library_settings(&ctx.paths, true) {
-    handle.set_timer_names(&settings.timer_names);
-  }
+  let handle = wiring::connect(&ctx.app_data_dir, &ctx.session_token)?;
   let window = handle.window();
-
-  let paths = ctx.paths.clone();
-  let weak = window.as_weak();
-  window.on_timer_renamed(move |timer_id, new_name| {
-    if let Ok(mut settings) = load_library_settings(&paths, false) {
-      settings.timer_names =
-        with_timer_name(&settings.timer_names, timer_id.as_str(), new_name.as_str());
-      let _ = save_library_settings(&paths, &settings);
-      if let Some(window) = weak.upgrade() {
-        window.set_timers(presenting_ui::mock_data::build_demo_timers_with_names(
-          &settings.timer_names,
-        ));
-      }
-    }
-  });
 
   let weak = window.as_weak();
   window.on_titlebar_drag_start(move || {
     if let Some(window) = weak.upgrade() {
-      use slint::winit_030::WinitWindowAccessor;
       window.window().with_winit_window(|winit_window| {
         let _ = winit_window.drag_window();
       });
     }
   });
-
-  let weak = window.as_weak();
-  window.on_minimize_clicked(move || {
-    if let Some(window) = weak.upgrade() {
-      window.window().set_minimized(true);
-    }
-  });
-
-  let weak = window.as_weak();
-  window.on_maximize_clicked(move || {
-    if let Some(window) = weak.upgrade() {
-      let maximized = window.window().is_maximized();
-      window.window().set_maximized(!maximized);
-    }
-  });
-
-  let weak = window.as_weak();
-  window.on_close_clicked(move || {
-    if let Some(window) = weak.upgrade() {
-      let _ = window.window().hide();
-    }
-    let _ = slint::quit_event_loop();
-  });
+  keep_smallest_width(window);
 
   Ok(handle)
+}
+
+/// The size a window narrower than `smallest_width` (logical px) must grow to; `None` when it is wide enough.
+///
+/// A window without an area is minimized, and stays as it is.
+fn widened_size(
+  size: PhysicalSize<u32>,
+  smallest_width: f32,
+  scale_factor: f32,
+) -> Option<PhysicalSize<u32>> {
+  let smallest = LogicalSize::new(smallest_width, 0.0).to_physical::<u32>(f64::from(scale_factor));
+  let too_narrow = size.width > 0 && size.width < smallest.width;
+  too_narrow.then(|| PhysicalSize::new(smallest.width, size.height))
+}
+
+/// Left edge that keeps a window of this width inside the screen; the screen's own left edge when it is too wide.
+fn left_edge_on_screen(left: i32, width: u32, screen_left: i32, screen_width: u32) -> i32 {
+  let screen_right = screen_left.saturating_add_unsigned(screen_width);
+  left
+    .min(screen_right.saturating_sub_unsigned(width))
+    .max(screen_left)
+}
+
+/// Widen the window as soon as Windows snaps it narrower than its minimum width.
+///
+/// Windows' snap ignores the minimum, and Slint applies it only at a later layout change, so the window
+/// would grow when the user clicks something else. A maximized window keeps the size of its screen.
+///
+/// # Side Effects
+/// Registers the window's only winit event callback, which resizes the window and keeps it on its screen.
+fn keep_smallest_width(window: &ControlWindow) {
+  let weak = window.as_weak();
+  window.window().on_winit_window_event(move |window, event| {
+    if let (WindowEvent::Resized(size), Some(control)) = (event, weak.upgrade()) {
+      let grown = widened_size(*size, control.get_smallest_width(), window.scale_factor());
+      if let Some(grown) = grown {
+        window.with_winit_window(|winit_window| {
+          if winit_window.is_maximized() {
+            return;
+          }
+          let _ = winit_window.request_inner_size(grown);
+          let position = winit_window.outer_position();
+          if let (Ok(at), Some(screen)) = (position, winit_window.current_monitor()) {
+            let (screen_left, screen_width) = (screen.position().x, screen.size().width);
+            let left = left_edge_on_screen(at.x, grown.width, screen_left, screen_width);
+            if left != at.x {
+              winit_window.set_outer_position(PhysicalPosition::new(left, at.y));
+            }
+          }
+        });
+      }
+    }
+    EventResult::Propagate
+  });
 }
 
 /// Stores the Control window's weak handle in `slot`, so focus requests can reach it.
@@ -167,11 +182,37 @@ pub fn focus_callback(slot: FocusSlot) -> impl Fn(u64) + Send + 'static {
         let _ = window.window().show();
         // `show()` does not raise an already-visible window. winit's `focus_window()` does, and
         // on Windows it works around the foreground lock that blocks background processes.
-        use slint::winit_030::WinitWindowAccessor;
         window
           .window()
           .with_winit_window(|winit_window| winit_window.focus_window());
       }
     });
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_snapped_window_grows_to_the_smallest_width() {
+    let grown = |width, height, scale| {
+      let size = widened_size(PhysicalSize::new(width, height), 1280.0, scale);
+      size.map(|size| (size.width, size.height))
+    };
+    assert_eq!(grown(960, 1032, 1.0), Some((1280, 1032)));
+    assert_eq!(grown(1280, 1032, 1.0), None);
+    assert_eq!(grown(1920, 1032, 1.0), None);
+    assert_eq!(grown(1280, 700, 1.25), Some((1600, 700)));
+    assert_eq!(grown(0, 0, 1.0), None);
+  }
+
+  #[test]
+  fn a_grown_window_stays_on_its_screen() {
+    assert_eq!(left_edge_on_screen(960, 1280, 0, 1920), 640);
+    assert_eq!(left_edge_on_screen(0, 1280, 0, 1920), 0);
+    assert_eq!(left_edge_on_screen(-960, 1280, -1920, 1920), -1280);
+    assert_eq!(left_edge_on_screen(2880, 1280, 1920, 1920), 2560);
+    assert_eq!(left_edge_on_screen(512, 1280, 0, 1024), 0);
   }
 }
