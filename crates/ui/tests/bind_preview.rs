@@ -1,15 +1,53 @@
-//! Live Preview on `ControlState`: live text, layers, screens and the transport.
+//! Live Preview on `ControlState`: the stage frame, layers, screens and the transport.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
+use presenting_core::stage_host::{StageFrame, StageRenderHost};
+use presenting_core::types::OutputState;
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlWindow, PreviewBridge};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, LogicalSize};
 use support::FakeBackend;
+
+/// First line and width of every frame that was drawn.
+type Frames = Rc<RefCell<Vec<(String, u32)>>>;
+
+/// A renderer that only notes what it was asked to draw.
+struct FakeStage {
+  frames: Frames,
+  state: Option<OutputState>,
+  is_stale: bool,
+}
+
+impl StageRenderHost for FakeStage {
+  fn set_state(&mut self, state: &OutputState) {
+    self.is_stale |= self.state.as_ref() != Some(state);
+    self.state = Some(state.clone());
+  }
+
+  fn needs_frame(&self, _now_ms: i64) -> bool {
+    self.is_stale
+  }
+
+  fn render(&mut self, _now_ms: i64, width: u32) -> StageFrame {
+    self.is_stale = false;
+    let lines = self.state.as_ref().map(|state| state.content.lines.clone());
+    let first = lines.unwrap_or_default().first().cloned();
+    let entry = (first.unwrap_or_default(), width);
+    self.frames.borrow_mut().push(entry);
+    StageFrame::black(width)
+  }
+
+  fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> StageFrame {
+    StageFrame::black(width)
+  }
+}
 
 /// The window on the built-in demo deck (6 slides), nothing presented yet.
 fn open() -> (ControlWindow, Rc<Studio>) {
@@ -21,15 +59,40 @@ fn open() -> (ControlWindow, Rc<Studio>) {
 }
 
 #[test]
+fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
+  let (window, studio) = open();
+  window.window().set_size(LogicalSize::new(1440.0, 900.0));
+  let settle = || i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+  settle();
+  let frames = Frames::default();
+  studio.set_stage(Box::new(FakeStage {
+    frames: Rc::clone(&frames),
+    state: None,
+    is_stale: false,
+  }));
+  assert_eq!(frames.take(), [(String::new(), 254)]);
+
+  window.invoke_step_slide(1);
+  let line = "Amazing grace how sweet the sound".to_string();
+  assert_eq!(frames.take(), [(line.clone(), 254)]);
+  let shown = window.global::<PreviewBridge>().get_frame().size();
+  assert_eq!((shown.width, shown.height), (254, 143));
+
+  studio.dispatch(|_, _| {});
+  assert_eq!(frames.take(), [], "nothing changed");
+
+  // Panel 440 px wide: 84 px are padding, gap and rail, 2 px the border.
+  window.set_right_col_width(440.0);
+  settle();
+  assert_eq!(frames.take(), [(line, 354)]);
+}
+
+#[test]
 fn preview_transport_steps_the_live_slide() {
   let (window, _studio) = open();
   assert!(window.global::<PreviewBridge>().get_has_slides());
   window.invoke_step_slide(1);
   assert_eq!(window.get_active_slide_index(), 0);
-  assert_eq!(
-    window.get_live_line_1(),
-    "Amazing grace how sweet the sound"
-  );
   assert!(window.get_layer_content());
   window.invoke_next_group_clicked();
   assert_eq!(window.get_active_slide_index(), 2);

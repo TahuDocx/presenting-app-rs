@@ -1338,3 +1338,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: a clipboard test would have replaced what the user had copied.
 - **Positives / What Went Well**: writing the test for Cut showed that the mouse could not select text at all.
 - **Next Steps**: user checks I25, I12 and M0-4, then commit; step 2a (stage renderer, text) follows.
+
+## 2026-12-26 (stage renderer: slide text in the live preview)
+- **Category**: Feature, Bug Fix
+- **Feature / Function**: `presenting-stage` (`css`, `layers`, `text`, `elements`, `renderer`); `Studio::set_stage`; `PreviewStage` in `preview_panel.slint`
+- **Problem / Request**: User: step 2a of the fix plan. I14 (preview not 16:9) and I15 (no verse reference).
+- **Goal**: The live preview shows the slide text as React's output does, always 16:9.
+- **Details**:
+  - Text is laid out with parley and drawn with Skia: template font, auto-shrink, shadow, outline, verse number, reference.
+  - Real React was run in Chromium for 7 slides; its text boxes are the test fixture. Text within 1 px, ink within 2.3 %.
+  - `StageRenderHost::render` takes the width, so the preview is drawn as wide as it is shown and stays sharp.
+  - The preview stops growing at React's limit, so the Inspector keeps its place.
+  - Checked in the real window: verse with reference, Superscript off and on, widest panel. 1104 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: pictures, shapes, fades, logo picture, slide cards (steps 2b and 2c); uncommitted.
+- **Why the Gap**: the renderer is built in three parts, so the user can check each one.
+- **Positives / What Went Well**: exact values from Chromium made the first comparison pass; one runner now checks everything in one command.
+- **Next Steps**: user checks I14 and I26, then commit; step 2b (pictures and fades) follows.

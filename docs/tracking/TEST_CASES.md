@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (text field menu) — all crates of the workspace, four groups at once: **1082 passed, 0 failed**; clippy clean.
+Last run: 2026-12-26 (stage renderer, text) — whole workspace: **1104 passed, 0 failed** over 163 test programs; clippy clean.
+
+Previous run: 2026-12-26 (text field menu) — all crates of the workspace, four groups at once: **1082 passed, 0 failed**; clippy clean.
 
 Previous run: 2026-12-25 (minimum width 1280 px) — `cargo test --workspace`: **1078 passed, 0 failed** over 159 test binaries; clippy clean.
 
@@ -53,6 +55,8 @@ Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (
 | B2 | `presenting-ui` headless window (8) | [crates/ui/tests/control_window.rs](../../crates/ui/tests/control_window.rs) | Real Slint key/pointer events: `F5`/`Ctrl+F`/`Ctrl+F5` labels, `Ctrl+R`/`Ctrl+Shift+R` no-op, right-click opens dark menu, outside click closes it; Studio Shell mock models, Dark/Light flip, slide selection + Next/Next Group preview sync, gallery & BottomBin toggles |
 | B3 | `presenting-ui` resize unit (4) | [crates/ui/tests/resize.rs](../../crates/ui/tests/resize.rs) | `clamp_f32` NaN/inverted bounds, left/right column width clamping preserving 320px center floor, bottom bin height clamping preserving 220px top workspace |
 | B4 | `presenting-ui` text field menu (4) | [crates/ui/tests/input_menu.rs](../../crates/ui/tests/input_menu.rs) | Undo, Redo, Cut, Copy, Paste, Paste as Plain Text and Select All change only the clicked field; the search follows; the mouse selects text and a right-click keeps the selection |
+| B5 | `presenting-ui` preview frame (1) and 16:9 (1) | [crates/ui/tests/bind_preview.rs](../../crates/ui/tests/bind_preview.rs), [window_layout.rs](../../crates/ui/tests/window_layout.rs) | A new frame only when the output or the width changes; the stage is 16:9 at panel widths 340 to 860 px and leaves room for the Inspector |
+| S1 | `presenting-stage` (20) | [crates/stage/tests](../../crates/stage/tests), [src](../../crates/stage/src) | CSS colours, shadows, outlines (4); visible layers (10); text (6): sizes, line breaks and positions equal React's `OutputView` in Chromium for 7 slides, reference and verse number, shadow, outline, odd input. `surface` unit tests (3) are counted extra |
 | C1 | `presenting-app` unit (8) | [crates/app/src](../../crates/app/src) | single-instance lock acquire/fail, port file round-trip, E2E env gate, status file write |
 | E1 | `launches_and_writes_startup_log` | [crates/app/tests/e2e_m0_lockdown.rs](../../crates/app/tests/e2e_m0_lockdown.rs) | Spawns real binary with `PRESENTING_APP_USER_DATA`; status `appDataDir` = tempdir; log contains `Application started` (mirrors `m0-lockdown.spec.ts:71`) |
 | E2 | `second_instance_exits_quickly_while_first_stays_open` | same | Second launch exits `0` < 5 s, first still running, `focusRequests ≥ 1`, session token unchanged (`:97`) |

@@ -23,9 +23,18 @@ pub struct StageFrame {
 impl StageFrame {
   /// Returns an opaque black 16:9 frame `width` pixels wide (at least 1x1).
   pub fn black(width: u32) -> Self {
+    Self::filled(width, [0, 0, 0, 255])
+  }
+
+  /// Returns a fully transparent 16:9 frame `width` pixels wide (at least 1x1).
+  pub fn transparent(width: u32) -> Self {
+    Self::filled(width, [0; 4])
+  }
+
+  fn filled(width: u32, pixel: [u8; 4]) -> Self {
     let width = width.max(1);
     let height = ((width * STAGE_HEIGHT + STAGE_WIDTH / 2) / STAGE_WIDTH).max(1);
-    let rgba = [0, 0, 0, 255].repeat((width * height) as usize);
+    let rgba = pixel.repeat((width * height) as usize);
     Self {
       width,
       height,
@@ -41,8 +50,8 @@ pub trait StageRenderHost {
   fn set_state(&mut self, state: &OutputState);
   /// Returns true when `render(now_ms)` would differ from the last rendered frame.
   fn needs_frame(&self, now_ms: i64) -> bool;
-  /// Returns the full-size frame at `now_ms`.
-  fn render(&mut self, now_ms: i64) -> StageFrame;
+  /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.
+  fn render(&mut self, now_ms: i64, width: u32) -> StageFrame;
   /// Returns `state` as a still picture `width` pixels wide: no fades, videos as poster frames.
   fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> StageFrame;
 }

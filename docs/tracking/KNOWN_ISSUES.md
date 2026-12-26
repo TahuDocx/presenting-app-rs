@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I12 and I25 were checked by the user on 2026-12-26.
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I12, I14, I25 and I26 were checked by the user on 2026-12-26.
 
 ## Fixed, waits for your check
 
@@ -32,28 +32,17 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 - **Seen** 2026-12-25 at 516 px high (a quarter of a 1920 x 1080 screen): the lower part of the preview column is hidden until the bottom bin is made smaller.
 - The cut Edit toolbar at 960 px wide no longer applies: the window is at least 1280 px wide (user, 2026-12-25).
 
-### I14. The live preview is not 16:9 when the right panel is wide
+### I15. Slide cards do not show the verse number and the reference
 
-- **Seen** 2026-12-26 (user, screenshot).
-- **Steps**: drag the splitter of the right panel to make the panel wider.
-- **Expected**: the preview keeps 16:9 at every panel width.
-- **Actual**: the preview gets wider but not higher (about 436 x 190 px in the screenshot, 2.3:1).
-- **Cause** (from code): [preview_panel.slint](../../crates/ui/ui/panels/preview_panel.slint) line 213 limits the
-  height to 124-190 px, but the width has no limit. The ratio is wrong when the panel is wider than about 422 px.
+- **Seen** 2026-12-26: the live preview shows both since that day; the slide cards show only the plain text.
+- **Expected**: a slide card shows the slide as the output does (part of I18). Blocks a part of M4-2.
 
-### I15. A presented Bible verse does not show its reference
+### I27. The live preview of a Bible verse looks a bit different (deferred)
 
-- **Seen** 2026-12-26 (user).
-- **Steps**: open the Bible tab, choose a verse, click Present.
-- **Expected**: the reference is below the verse, for example "John 3:16 (KJV)", as in the React app (half the verse
-  text size, 85 % opacity).
-- **Actual**: only the verse text is shown.
-- **Cause** (from code): the slide data has the reference, but the live preview does not draw it.
-  [preview.rs](../../crates/ui/src/bind/preview.rs) line 97 reads only the text lines, and
-  [preview_panel.slint](../../crates/ui/ui/panels/preview_panel.slint) has no field for the reference.
-- **Also missing** (from code): the small verse number that React draws before each verse. So the `Superscript` switch
-  changes nothing in the live preview or on the slide cards (M4-2).
-- **Related**: the planned stage renderer includes both ([PLAN-stage.md](../wire/PLAN-stage.md)).
+- **Seen** 2026-12-26 (user, after the preview was drawn by the stage renderer). Deferred by the user.
+- **Not known yet**: what differs (font, size, position or colour), and compared with what. Ask before fixing.
+- The same slide state gave the same text as React's `OutputView` within 1 px, so check first which template the two apps
+  choose for a verse.
 
 ### I16. Drag and drop does not work anywhere
 
@@ -103,7 +92,7 @@ M3-1 also names File > Import Song…. The React app does not have this item eit
   Media preview plays and scrubs the clip.
 - **Actual** (from code): the live preview shows a fixed dark gradient for every background and changes without a fade.
   The Media preview shows a colour instead of the picture; its Play button and slider do not control a video.
-- **Cause**: the stage renderer is not built ([PLAN-stage.md](../wire/PLAN-stage.md)), and there is no video decoder yet
+- **Cause**: the stage renderer draws only text so far ([PLAN-stage.md](../wire/PLAN-stage.md)), and there is no video decoder yet
   ([PLAN-wire.md](../wire/PLAN-wire.md)).
 - **Also not drawn** (from code): the picture and the template style on slide cards, pictures on media cards, the logo
   picture (a "LOGO SCREEN" text shows instead), lower-third messages, alerts and props.

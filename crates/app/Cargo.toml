@@ -18,6 +18,7 @@ presenting-core.workspace = true
 presenting-infra.workspace = true
 presenting-remote-server.workspace = true
 presenting-services.workspace = true
+presenting-stage.workspace = true
 presenting-ui.workspace = true
 rfd.workspace = true
 serde.workspace = true

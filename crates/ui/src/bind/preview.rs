@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
+use presenting_core::stage_host::StageRenderHost;
 use presenting_core::timers::format_timer_clock;
-use presenting_core::types::{AudioStatus, ShowState};
-use slint::ComponentHandle;
+use presenting_core::types::{AudioStatus, OutputState, ShowState};
+use slint::{ComponentHandle, Image, SharedPixelBuffer};
 
 use super::Studio;
 use crate::state::control::ControlState;
@@ -39,6 +40,8 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   window.on_next_group_clicked(move || next_group(TransportDirection::NextGroup));
 
   let bridge = window.global::<PreviewBridge>();
+  let st = Rc::clone(studio);
+  bridge.on_stage_resized(move || st.draw_stage());
   let st = Rc::clone(studio);
   bridge.on_clear_toggled(move || {
     st.dispatch(|state, be| state.output.toggle_clear_hold(be));
@@ -90,13 +93,41 @@ pub(super) fn is_clear_active(state: &ControlState) -> bool {
     .unwrap_or(output.show_state == ShowState::Clear)
 }
 
+/// The renderer behind the preview picture and the width it drew last.
+pub(super) struct PreviewStage {
+  host: Box<dyn StageRenderHost>,
+  width: u32,
+}
+
+impl PreviewStage {
+  pub(super) fn new(host: Box<dyn StageRenderHost>) -> Self {
+    Self { host, width: 0 }
+  }
+
+  /// Draw `output` as wide as the panel shows it, unless the last picture is still right.
+  pub(super) fn draw(&mut self, window: &ControlWindow, output: &OutputState, now_ms: i64) {
+    let bridge = window.global::<PreviewBridge>();
+    let width = bridge.get_stage_width() * window.window().scale_factor();
+    let width = width.round() as u32;
+    if width == 0 {
+      return; // the panel is not on screen
+    }
+    self.host.set_state(output);
+    if width == self.width && !self.host.needs_frame(now_ms) {
+      return;
+    }
+    self.width = width;
+    let frame = self.host.render(now_ms, width);
+    let pixels = SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height);
+    bridge.set_frame(Image::from_rgba8_premultiplied(pixels));
+  }
+}
+
 /// Copy the state to the panel's properties.
 pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   let bridge = window.global::<PreviewBridge>();
   let output = &state.output.output_state;
   let lines = &output.content.lines;
-  window.set_live_line_1(lines.first().map_or("", String::as_str).into());
-  window.set_live_line_2(lines.get(1..).unwrap_or_default().join("\n").into());
   window.set_output_locked(state.output_locked);
 
   let cleared = &output.cleared;

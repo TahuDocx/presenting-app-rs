@@ -114,6 +114,50 @@ fn right_column_keeps_its_controls_when_dragged_narrow() {
   assert!(edges.iter().all(|edge| *edge <= WIDTH - 9.0), "{edges:?}");
 }
 
+/// Position and size of the last element of this type.
+fn place(window: &ControlWindow, type_name: &str) -> [f32; 4] {
+  let found = ElementHandle::find_by_element_type_name(window, type_name).last();
+  let element = found.expect(type_name);
+  let (at, size) = (element.absolute_position(), element.size());
+  [at.x, at.y, size.width, size.height]
+}
+
+#[test]
+fn the_live_preview_is_16_by_9_at_every_panel_width() {
+  let handle = open();
+  let window = handle.window();
+  for (width, stage) in [
+    (340.0, 256.0),
+    (440.0, 356.0),
+    (520.0, 436.0),
+    (690.0, 606.0),
+  ] {
+    window.set_right_col_width(width);
+    let [_, _, w, h] = place(window, "PreviewStage");
+    assert!((w - stage).abs() < 0.6, "panel {width}: stage {w} wide");
+    assert!((h - w * 9.0 / 16.0).abs() < 0.6, "panel {width}: {w} x {h}");
+  }
+  // React: not higher than the column less 260 px, so the Inspector stays; then the preview is centred.
+  // Column: 900 - 36 title bar - 256 bin - 28 bin tabs - 4 splitter, whatever the exact parts are.
+  window.set_right_col_width(860.0);
+  let [x, y, w, h] = place(window, "PreviewStage");
+  assert!((h - w * 9.0 / 16.0).abs() < 0.6, "{w} x {h}");
+  let [_, column_y, _, _] = place(window, "PreviewPanel");
+  let [panel_x, tabs_y, panel_w, tabs_h] = place(window, "InspectorPanel");
+  let column = tabs_y + tabs_h - column_y;
+  assert!(
+    (h - (column - 260.0)).abs() < 0.6,
+    "{h} in a column of {column}"
+  );
+  assert!(tabs_h > 60.0, "the Inspector keeps {tabs_h}");
+  let right = panel_x + panel_w - (x + w + 64.0);
+  assert!(
+    (x - panel_x - right).abs() < 1.0,
+    "centred: {x} and {right}"
+  );
+  assert!(y > 0.0);
+}
+
 /// Largest right and bottom edge of the elements of this type.
 fn far_corner(window: &ControlWindow, type_name: &str) -> (f32, f32) {
   let found = ElementHandle::find_by_element_type_name(window, type_name);

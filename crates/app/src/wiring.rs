@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use presenting_core::AppResult;
 use presenting_core::content::DeckItem;
+use presenting_stage::renderer::StageRenderer;
 use presenting_ui::bind::{SharedBackend, Studio};
 use presenting_ui::state::control::default_demo_deck;
 use presenting_ui::{ControlHandle, ControlWindow};
@@ -68,6 +69,7 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
   handle
     .studio()
     .dispatch(move |state, _| state.active_deck = deck);
+  handle.studio().set_stage(Box::new(StageRenderer::new()));
 
   let studio = Rc::clone(handle.studio());
   let session = EndSession(Arc::clone(&backend));

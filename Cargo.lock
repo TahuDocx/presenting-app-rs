@@ -3951,6 +3951,7 @@ dependencies = [
  "presenting-infra",
  "presenting-remote-server",
  "presenting-services",
+ "presenting-stage",
  "presenting-ui",
  "rfd",
  "serde",
@@ -4025,6 +4026,7 @@ version = "0.1.0"
 dependencies = [
  "parley",
  "presenting-core",
+ "serde_json",
  "skia-safe",
  "tracing",
 ]

@@ -15,5 +15,8 @@ tracing.workspace = true
 [target.'cfg(target_family = "windows")'.dependencies]
 skia-safe = { workspace = true, features = ["d3d"] }
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

@@ -11,6 +11,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use presenting_core::ports::Backend;
+use presenting_core::stage_host::StageRenderHost;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::ControlWindow;
@@ -56,6 +57,7 @@ pub struct Studio {
   jobs: RefCell<Vec<Job>>,
   clock: Cell<fn() -> i64>,
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
+  stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
 }
 
 /// Unix milliseconds now.
@@ -82,6 +84,7 @@ impl Studio {
       jobs: RefCell::new(Vec::new()),
       clock: Cell::new(system_now_ms),
       effects: RefCell::new(None),
+      stage: RefCell::new(None),
     });
     wire(window, &studio);
     refresh(window, &studio.state());
@@ -107,6 +110,28 @@ impl Studio {
     }
     if let Some(window) = self.window.upgrade() {
       refresh(&window, &state);
+    }
+    drop(state);
+    self.draw_stage();
+  }
+
+  /// Show the live preview with `host` from now on; without one its text stays empty.
+  ///
+  /// # Side Effects
+  /// Draws the first picture.
+  pub fn set_stage(&self, host: Box<dyn StageRenderHost>) {
+    self.stage.replace(Some(preview::PreviewStage::new(host)));
+    self.draw_stage();
+  }
+
+  /// Bring the preview picture up to date. While an action runs, `dispatch` does it afterwards.
+  fn draw_stage(&self) {
+    let (Ok(state), Ok(mut stage)) = (self.state.try_borrow(), self.stage.try_borrow_mut()) else {
+      return;
+    };
+    if let (Some(window), Some(stage)) = (self.window.upgrade(), stage.as_mut()) {
+      let now_ms = (self.clock.get())();
+      stage.draw(&window, &state.output.output_state, now_ms);
     }
   }
 

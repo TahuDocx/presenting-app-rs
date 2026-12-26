@@ -111,6 +111,9 @@ export global PreviewBridge {
   in property <string> show-state: "program"; // program | black | logo
   in property <string> countdown-text: "04:30"; // empty: no countdown pill
   in property <bool> has-slides: true; // React disables the transport without slides
+  in property <image> frame; // the stage as the renderer draws it, `stage-width` wide
+  in-out property <length> stage-width: 0px; // inside the border; Rust draws a new frame when it changes
+  callback stage-resized();
   callback clear-toggled();
   callback screen-toggled(string); // "black" or "logo"
   callback layer-clicked(string); // content, bg, message, overlay or audio
@@ -118,9 +121,13 @@ export global PreviewBridge {
   callback lock-toggled();
 }
 
+// The 16:9 box of the live stage
+component PreviewStage inherits Rectangle {
+  @children
+}
+
 export component PreviewPanel inherits Rectangle {
-  in property <string> live-line-1: "Amazing grace, how sweet the sound";
-  in property <string> live-line-2: "That saved a wretch like me";
+  in property <length> column-height: 10000px; // height of the right column, shared with the Inspector
   in property <bool> output-open: true;
   in-out property <bool> output-locked: false;
 
@@ -145,8 +152,14 @@ export component PreviewPanel inherits Rectangle {
     + (root.layer-overlay ? 1 : 0)
     + (root.layer-audio ? 1 : 0);
 
-  // Stage width: panel width minus 10 px padding twice, 8 px gap and the 56 px state rail (React grid).
-  private property <length> stage-w: root.width - 84px;
+  // React .studio-preview-grid: the panel less 10 px padding twice, but only so wide that a 16:9 stage leaves
+  // 260 px of the column for the other rows and the Inspector. Never narrower than the transport row.
+  private property <length> grid-w: min(
+    root.width - 20px,
+    max(284px, transport.min-width, (root.column-height - 260px) * 16 / 9 + 64px)
+  );
+  // Without the 8 px gap and the 56 px state rail
+  private property <length> stage-w: root.grid-w - 64px;
 
   private property <bool> is-stage-live:
     PreviewBridge.show-state == "program"
@@ -204,18 +217,20 @@ export component PreviewPanel inherits Rectangle {
 
     // Preview body
     VerticalLayout {
-      padding: 10px;
+      padding-top: 10px;
+      padding-bottom: 10px;
+      padding-left: (root.width - root.grid-w) / 2;
+      padding-right: (root.width - root.grid-w) / 2;
       spacing: 8px;
 
       // Row 1: 16:9 Live OutputStage + 3-tile Clear/Black/Logo rail
       HorizontalLayout {
         spacing: 8px;
-        height: clamp(root.stage-w * 9 / 16, 124px, 190px);
+        height: root.stage-w * 9 / 16;
 
         // The live glow (React box-shadow 0 0 0 1px) grows the frame 1 px outwards, so the frame sits in a wrapper.
-        Rectangle {
-          horizontal-stretch: 1;
-          min-width: 160px;
+        PreviewStage {
+          width: root.stage-w;
 
         stage-box := Rectangle {
           x: root.is-stage-live ? -1px : 0px;
@@ -232,30 +247,24 @@ export component PreviewPanel inherits Rectangle {
               : Tokens.display-bg);
           clip: true;
 
-          // Program / Clear text content
-          if PreviewBridge.show-state == "program" && !PreviewBridge.clear-active && root.layer-content: VerticalLayout {
-            padding-left: root.stage-w * 0.08;
-            padding-right: root.stage-w * 0.08;
-            alignment: center;
-            spacing: 1.5px; // React line pitch 13 px at this scale
+          // The slide as the Audience Output shows it, inside the border. Transparent where nothing is drawn yet.
+          Image {
+            x: stage-box.border-width;
+            y: stage-box.border-width;
+            width: parent.width - 2 * stage-box.border-width;
+            height: parent.height - 2 * stage-box.border-width;
+            source: PreviewBridge.frame;
+            image-fit: contain;
 
-            Text {
-              text: root.live-line-1;
-              font-family: Tokens.font-ui;
-              font-size: root.stage-w * 64 / 1920; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage
-              font-weight: 600;
-              color: Tokens.display-text;
-              horizontal-alignment: center;
-              wrap: word-wrap;
-            }
-            if root.live-line-2 != "": Text {
-              text: root.live-line-2;
-              font-family: Tokens.font-ui;
-              font-size: root.stage-w * 64 / 1920; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage
-              font-weight: 600;
-              color: Tokens.display-text;
-              horizontal-alignment: center;
-              wrap: word-wrap;
+            private property <length> shown-width: self.width;
+            init => { self.report(); }
+            changed shown-width => { self.report(); }
+
+            function report() {
+              if (PreviewBridge.stage-width != self.shown-width) {
+                PreviewBridge.stage-width = self.shown-width;
+                PreviewBridge.stage-resized();
+              }
             }
           }
 

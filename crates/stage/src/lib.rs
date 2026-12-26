@@ -2,4 +2,9 @@
 //! Layer: stage  Rank: 2 (depends on core only; never ui, services or app)
 //! Invariant: Preview == Output; audience windows, preview and thumbnails all render via this crate.
 
+pub mod css;
+pub mod elements;
+pub mod layers;
+pub mod renderer;
 pub mod surface;
+pub mod text;

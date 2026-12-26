@@ -190,8 +190,6 @@ export component ControlWindow inherits Window {
   out property <bool> keys-in-window: key-scope.has-focus || KeyOrigin.control;
 
   // Live preview mirror (updated locally when clicking mock slides)
-  in-out property <string> live-line-1: "Amazing grace, how sweet the sound";
-  in-out property <string> live-line-2: "That saved a wretch like me";
   in-out property <bool> output-locked: false;
   in-out property <bool> layer-content: true;
   in-out property <bool> layer-bg: true;
@@ -595,11 +593,15 @@ export component ControlWindow inherits Window {
               background: Tokens.bg-base;
 
               VerticalLayout {
+                // Its own place and size: the preview's height depends on the column, never the other way round.
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
                 spacing: 0px;
 
                 preview-pane := PreviewPanel {
-                  live-line-1: root.live-line-1;
-                  live-line-2: root.live-line-2;
+                  column-height: right-col.height;
                   output-open: root.output-open;
                   output-locked <=> root.output-locked;
                   layer-content <=> root.layer-content;
