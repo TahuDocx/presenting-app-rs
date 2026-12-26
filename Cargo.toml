@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/infra", "crates/services", "crates/ui", "crates/app"]
+members = ["crates/core", "crates/infra", "crates/services", "crates/remote-server", "crates/stage", "crates/ui", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,8 @@ license = "GPL-3.0-only"
 presenting-core = { path = "crates/core" }
 presenting-infra = { path = "crates/infra" }
 presenting-services = { path = "crates/services" }
+presenting-remote-server = { path = "crates/remote-server" }
+presenting-stage = { path = "crates/stage" }
 presenting-ui = { path = "crates/ui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,11 +28,30 @@ unicode-normalization = "0.1"
 regex = "1"
 notify = "9" # wire card 043: library folder watcher (approved crate, PLAN-wire.md)
 zip = { version = "9", default-features = false, features = ["deflate"] } # wire cards 044-045
-rand = "0.10" # wire cards 064, 073: playlist / media short ids
+rand = "0.10" # wire cards 064, 073, 136, 137: playlist / media short ids, remote PIN and tokens
+# wire cards 136-142, 209-211: LAN remote server
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+qrcode = { version = "0.15", default-features = false }
+if-addrs = "0.16"
+tokio-tungstenite = "0.30" # dev-only: phone side of the remote server tests
 slint ={ version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "unstable-wgpu-30", "unstable-winit-030", "accessibility"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
+# stage renderer (PLAN-stage.md): the exact versions Slint 1.19.1 uses, update them together with it
+skia-safe = { version = "=0.157.0", features = ["gl"] }
+parley = { version = "=0.12.0", features = ["complex-scripts"] }
+rfd = "0.18" # wire card 219: native file and folder dialogs
 ttf-parser = "0.25" # dev-only: checks bundled font family names (already in the tree via Slint)
+
+# `cargo run`: no debug info (symbol files took ~25 GB; set it back to true to use a debugger), and
+# optimized dependencies, because layout and text shaping happen in Slint's crates (opening a tab:
+# ~40-80 ms without, ~12-25 ms with; bench: `presenting-app` example `big_lists`, 2026-12-24).
+[profile.dev]
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 2
 
 [workspace.lints.rust]
 # deny, not forbid: Slint-generated code carries `allow(unsafe_code)`, which forbid rejects (E0453).
