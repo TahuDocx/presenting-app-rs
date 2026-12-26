@@ -1322,3 +1322,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: a real snap would have taken over the user's keyboard; 1280 px is wider than half the screen.
 - **Positives / What Went Well**: the size check showed the close button off the screen at the right half before the user met it.
 - **Next Steps**: user snaps the window left and right, goes on with the manual run, then commit.
+
+## 2026-12-26 (audit of the manual tests, fix plan, text field menu)
+- **Category**: Bug Fix, Documentation
+- **Feature / Function**: `InputMenu` and `MenuTextInput` in `primitives/inputs.slint`; `docs/tracking/KNOWN_ISSUES.md`
+- **Problem / Request**: User: log what is missing, compare every manual test with the React code, plan the fixes in React's milestone order, start step 1.
+- **Goal**: Step 1 (M0): the right-click menu of the text fields works.
+- **Details**:
+  - Audit: 30 cases, I14 to I24 added, five ticked cases unticked. Plan: `docs/wire/PLAN-fix-issues.md` (branch `wire`).
+  - `docs/wire` is no longer in `main`; it is kept on the branch `wire`.
+  - The clicked field runs the menu row itself. The mouse area lies under the text now, so the mouse selects text.
+  - The Media search and the name dialogs open the menu too.
+  - Checked in the real window with posted messages. 1082 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: Cut, Copy and Paste with the real clipboard; the timer name editor has no menu; uncommitted.
+- **Why the Gap**: a clipboard test would have replaced what the user had copied.
+- **Positives / What Went Well**: writing the test for Cut showed that the mouse could not select text at all.
+- **Next Steps**: user checks I25, I12 and M0-4, then commit; step 2a (stage renderer, text) follows.

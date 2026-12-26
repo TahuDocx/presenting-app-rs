@@ -226,6 +226,7 @@ export component BottomBinPanel inherits Rectangle {
         media-items: root.media-items;
         media-clicked(idx) => { root.media-clicked(idx); }
         item-context-menu(idx, x, y) => { root.media-context-menu(idx, x, y); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
       }
 
       if root.active-tab == 3: BinBibleTab {

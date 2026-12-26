@@ -5,6 +5,61 @@
 import { Tokens } from "../tokens.slint";
 import { UiFocus } from "./focus.slint";
 
+// The window draws the right-click menu; the field that asked for it runs the chosen row.
+export global InputMenu {
+  in-out property <int> last-id: 0; // ids given to fields so far
+  in-out property <int> owner: 0; // id of the field the open menu belongs to
+  in-out property <string> action: "";
+  in-out property <int> runs: 0; // goes up by 1 per chosen row; fields watch it
+
+  // Gives a field its id at its first right-click and makes it the owner of the menu.
+  public function claim(id: int) -> int {
+    if (id == 0) {
+      self.last-id += 1;
+      self.owner = self.last-id;
+    } else {
+      self.owner = id;
+    }
+    return self.owner;
+  }
+
+  // Runs the menu row `action` on the owner.
+  public function run(action: string) {
+    self.action = action;
+    self.runs += 1;
+  }
+}
+
+// A single or multi-line TextInput that runs the rows of the right-click menu on itself.
+component MenuTextInput inherits TextInput {
+  private property <int> menu-id: 0;
+  private property <int> menu-runs: InputMenu.runs;
+
+  // Call before the window opens the menu.
+  public function claim-menu() {
+    root.menu-id = InputMenu.claim(root.menu-id);
+  }
+
+  changed menu-runs => {
+    if (root.menu-id != 0 && root.menu-id == InputMenu.owner) {
+      root.focus();
+      if (InputMenu.action == "undo") {
+        root.undo();
+      } else if (InputMenu.action == "redo") {
+        root.redo();
+      } else if (InputMenu.action == "cut") {
+        root.cut();
+      } else if (InputMenu.action == "copy") {
+        root.copy();
+      } else if (InputMenu.action == "paste" || InputMenu.action == "paste-plain") {
+        root.paste(); // the fields hold plain text only
+      } else if (InputMenu.action == "select-all") {
+        root.select-all();
+      }
+    }
+  }
+}
+
 // 12. TextInput -- studio-dense input + optional label/helper/error + right-click context menu hook
 export component UiTextInput inherits VerticalLayout {
   in property <string> label: "";
@@ -54,6 +109,17 @@ export component UiTextInput inherits VerticalLayout {
       border-color: Tokens.ring-focus;
     }
 
+    // Right-click opens the app-drawn menu. Under the text, so the mouse can select text and place the cursor.
+    TouchArea {
+      pointer-event(event) => {
+        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+          input.claim-menu();
+          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+      }
+      clicked => { input.focus(); }
+    }
+
     HorizontalLayout {
       padding-left: root.pad-x;
       padding-right: root.pad-x;
@@ -81,7 +147,7 @@ export component UiTextInput inherits VerticalLayout {
           vertical-alignment: center;
         }
 
-        input := TextInput {
+        input := MenuTextInput {
           width: parent.width;
           height: parent.height;
           text <=> root.text;
@@ -95,16 +161,6 @@ export component UiTextInput inherits VerticalLayout {
           accepted => { root.accepted(self.text); }
         }
       }
-    }
-
-    // Intercept right-click to open the app-drawn dark input context menu.
-    TouchArea {
-      pointer-event(event) => {
-        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-        }
-      }
-      clicked => { input.focus(); }
     }
   }
 
@@ -162,7 +218,18 @@ export component UiTextarea inherits VerticalLayout {
       color: Tokens.text-muted;
     }
 
-    area := TextInput {
+    // Under the text, as in UiTextInput
+    TouchArea {
+      pointer-event(event) => {
+        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+          area.claim-menu();
+          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+        }
+      }
+      clicked => { area.focus(); }
+    }
+
+    area := MenuTextInput {
       x: root.pad-x;
       y: root.pad-y;
       width: parent.width - 2 * root.pad-x;
@@ -176,15 +243,6 @@ export component UiTextarea inherits VerticalLayout {
       selection-background-color: Tokens.accent-subtle;
       selection-foreground-color: Tokens.text-primary;
       edited => { root.edited(self.text); }
-    }
-
-    TouchArea {
-      pointer-event(event) => {
-        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-          root.context-menu-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-        }
-      }
-      clicked => { area.focus(); }
     }
   }
 }

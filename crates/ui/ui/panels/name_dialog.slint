@@ -18,6 +18,8 @@ export global NameDialog {
 }
 
 component NameDialogForm inherits FocusScope {
+  callback input-context-menu(length, length);
+
   private property <bool> has-name: NameDialog.text != ""; // Rust also refuses a name of spaces only
 
   function confirm() {
@@ -49,13 +51,17 @@ component NameDialogForm inherits FocusScope {
       placeholder: NameDialog.placeholder;
       text <=> NameDialog.text;
       accepted => { root.confirm(); }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
     }
   }
 }
 
 export component NameDialogView inherits Rectangle {
+  callback input-context-menu(length, length);
+
   if NameDialog.open: NameDialogForm {
     width: root.width;
     height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
   }
 }

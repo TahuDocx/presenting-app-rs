@@ -76,6 +76,7 @@ export component BinMediaTab inherits HorizontalLayout {
 
   callback media-clicked(int);
   callback item-context-menu(int, length, length);
+  callback input-context-menu(length, length);
 
   spacing: 0px;
 
@@ -198,6 +199,7 @@ export component BinMediaTab inherits HorizontalLayout {
               placeholder: "Search media...";
               text <=> MediaBridge.query;
               edited(value) => { MediaBridge.search-edited(value); }
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
               has-leading-icon: true;
               leading-icon: @image-url("../../../../resources/icons/tabler/search.svg");
             }

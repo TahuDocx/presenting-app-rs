@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)).
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I12 and I25 were checked by the user on 2026-12-26.
 
 ## Fixed, waits for your check
 
@@ -13,12 +13,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 
 - **Fixed** 2026-12-25: the pointer is measured from the window. Tested with several moves in one drag, not with a real mouse.
 - **Check**: drag all three splitters; the line stays under the pointer. Part of M1-2.
-
-### I12. The window cannot be resized by its edges
-
-- **Fixed** 2026-12-25: the outer 6 px of the window resize it, except when it is maximized. Not tested with a real mouse.
-- **Minimum**: 1280 x 500. A window snapped to half the screen becomes 1280 px wide at once and stays on the screen.
-- **Check**: snap the window left and right (Win + arrow); drag an edge and a corner, then click the close button and use a scroll bar at the right edge.
 
 ### I5. Gallery: the sample Slide Card had no menu
 
@@ -144,12 +138,11 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 - **Actual**: the Slides panel stays a slide grid. The state changes, but nothing plays.
 - **Cause**: React's `VideoPlayerPanel` and `VideoPlaybackHost` have no Rust version.
 
-### I22. Two right-click menus do nothing
+### I22. The right-click menu of timer rows does nothing
 
-- **Text fields** (search, Bible reference, timers): Undo, Redo, Cut, Copy, Paste, Paste as Plain Text and Select All
-  close the menu without an action. The keyboard shortcuts are handled by the text field itself.
-- **Timer rows**: Start/Pause, Reset, Rename… and the Show/Hide items do nothing.
-- **Cause**: the list `ROW_MENUS` in [mod.rs](../../crates/ui/src/bind/mod.rs) has no entry for these two menus.
+- **Actual**: Start/Pause, Reset, Rename… and the Show/Hide items close the menu without an action.
+- **Cause**: the list `ROW_MENUS` in [mod.rs](../../crates/ui/src/bind/mod.rs) has no entry for this menu.
+- The menu of the text fields was part of this entry; it is fixed and was checked by the user on 2026-12-26.
 
 ### I23. Edit mode and Stage mode show sample content
 

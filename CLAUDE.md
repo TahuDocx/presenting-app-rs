@@ -156,7 +156,8 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   per drag, and a refresh after each click. Why: toasts were drawn below the window, splitters flickered and
   View > Toggle Theme went back at the next click, with 1053 tests green.
 - 2026-12-24: Once `target` is pruned to the outputs of one build profile, every cargo command must use the same
-  profile env (`CARGO_PROFILE_DEV_DEBUG=0`); state "Bash, with this exact prefix" in briefs. Why: card 214's haiku ran
+  profile env (`CARGO_PROFILE_DEV_DEBUG=0`); state "Bash, with this exact prefix" in briefs. After a `--workspace --no-run`
+  build, run the built programs, not `cargo test -p` (12-26: it rebuilt all, 7 min and 9 GB). Why: card 214's haiku ran
   `start` from PowerShell without the prefix; cargo wanted the old debug `taffy` rlib that pruning had deleted
   ("required to be available in rlib format") and the gate failed.
 - 2026-12-21: Every executor brief and runbook must state the test fake's non-obvious semantics (`FakeBackend` repeats a method's last reply until a later one is queued). Why: card 094 haiku queued `ok`, called, then queued `fail`; the second call got `ok`, green failed 4/4 and the card blocked (rule now in WIRE-RUNBOOK step 3).

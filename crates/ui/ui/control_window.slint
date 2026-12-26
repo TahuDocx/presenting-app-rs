@@ -16,6 +16,7 @@ import {
   TimerRowData,
 } from "./models.slint";
 import {
+  InputMenu,
   KeyOrigin,
   UiContextMenuItem,
   UiContextMenuSurface,
@@ -747,6 +748,7 @@ export component ControlWindow inherits Window {
   NameDialogView {
     width: root.width;
     height: root.height;
+    input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
   }
 
   // App-drawn dark ContextMenu popup
@@ -776,9 +778,13 @@ export component ControlWindow inherits Window {
       window-height: root.height;
       items: root.context-menu-items;
       item-clicked(id) => {
-        root.menu-action(id);
         root.context-menu-open = false;
         context-popup.close();
+        if (root.context-menu-kind == "input") {
+          InputMenu.run(id);
+        } else {
+          root.menu-action(id);
+        }
       }
     }
   }
