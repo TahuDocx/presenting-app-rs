@@ -26,8 +26,8 @@ Code graphs: `graphify update .` in both repos; look up symbols with `python doc
 
 Match React and Rust 1:1 one panel at a time (title bar first), in this order, every panel:
 
-1. **Gate check**: React repo `../presenting-app` is on `style/design-match` (never merge it into
-   `main` until every panel matches) and built; baseline shots in `docs/compare/2026-12-17/` come
+1. **Gate check**: React repo `../presenting-app` is on `main` (user, 2026-12-25; it contains all of
+   `style/design-match`) and built; baseline shots in `docs/compare/2026-12-17/` come
    from the current code of both apps; `cargo test -p presenting-ui` is green. Any fail: stop.
 2. **Target**: name the panel, which app changes, which is the target (from `MARKS.md`).
 3. **Gap**: list each difference with measured pixels (position, size, colour, icon, text). Write
@@ -85,6 +85,8 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   all card tests yet differed from React; card Port notes had left those guards out.
   Repeated 2026-12-19: card 032's Rust shape dropped `matchedSlugs` from `PresentationFilterInput`
   (FTS filter + rank sort); lead added it TDD. Card writers: copy every field of the React input type.
+  Repeated 2026-12-23: card 165 ("every trim in lyrics.rs") left `format_deck_copyright`'s 3 trims
+  out of its port notes; grep the whole target file for the pattern a sweep card replaces.
 - 2026-12-19: In a wire card, never put a placeholder inside a quoted string (`"16 J16"`); write the Rust
   form (`format!("16 {J16}")`) or the full value. Why: card 033 haiku asserted the literal `"16 J16"`,
   green failed 3/5, card blocked; lead fixed 4 test lines.
@@ -93,3 +95,70 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   card 036 `check` reformatted `ui/src/mock_data.rs` via `ui/src/lib.rs`; `done` failed, haiku restored.
 - 2026-12-20: In Python scripts that rewrite repo text files, write with `open(p, "w", encoding="utf-8", newline="")` (or bytes); `Path.write_text` on Windows turns every `\n` into `\r\n`. Why: a QUEUE.md row update turned all 173 LF lines into CRLF; caught by counting `\r\n` after the write.
 - 2026-12-18: In graph/test tooling, detect test files by path parts (`tests/`, `.test.`, `.spec.`, `_test.`), never by the substring "test". Why: `ctx.py` listed `TemplatesTab.tsx` as a test ("templa-tes-tab").
+- 2026-12-20: Pass `-uall` to `git status --porcelain` when diffing untracked paths (`wire.py`). Why: git collapses a brand-new untracked dir (`crates/services/tests/`) into one dir line, so `done` rejected card 052 even though only its allowed test file was created.
+- 2026-12-22: When cargo fails with "crate `x` required to be available in rlib format" or an ICE, grep the full output for `os error 1455` (paging file too small) and `os error 112` / `LNK1180` (disk full), and run `df -h .`, before blaming the code; build with `CARGO_BUILD_JOBS=4` (12 cores, 15 GB RAM: 12 parallel ui test links run out of commit memory). Why: card 185's `start` gate failed on rlib errors; `-j 4` fixed memory, but one workspace clippy + test rebuild filled `target` to 34 GB (146 test PDBs up to 467 MB) and C: hit 0 bytes free. Repeated 2026-12-23: a changed `Cargo.lock` renames every test program, so the full test run needs ~15 GB beside the old files; with less than 20 GB free, run `cargo test --workspace` in groups of ~10 `--test` names with `CARGO_INCREMENTAL=0` and delete that run's own PDBs between groups. Repeated 2026-12-24 (wire run, ~1 GB lost per ui card): build with `CARGO_INCREMENTAL=0` and after each card delete all `target/debug/**/*.pdb` (tests run without them, cargo does not rebuild) plus superseded exe/rlib copies; changing a build env var renames every output once.
+- 2026-12-22: Replay a series of wire cards in queue order in a scratch copy (red, then green, per card)
+  before queuing them, then read the generated card files. Why: card 227's test pressed Escape, which
+  only works after card 135; card 226's file listed 1 of its 5 `mod.rs` edits though the replay passed.
+  Repeated 2026-12-23: card 226's replay ran without dep card 120 (`initialize_studio`), so its test expected
+  1 `broadcastOutput` after `start()`; with 120 in place it is 7. Replay every transitive dep, not only the batch.
+- 2026-12-23: For every editable field, test what it shows after the edit is rejected (read-only library,
+  nothing selected). Why: card 134 passed its tests, but a rejected Stage text stayed on screen as if saved.
+- 2026-12-23: When several cards each delete lines from one shared function, make its empty state compile
+  clean in the card that creates it (local `use`, `#[allow(unused_imports, unused_variables)]`). Why: the
+  last panel card left `show_mock_panels` empty and clippy failed; a text-only order check cannot see it.
+- 2026-12-22: A Slint `Timer::single_shot` closure holds only `Weak` handles to anything that owns threads
+  or a server; run each new test program with a time limit. Why: an unfired timer freed the backend during
+  thread exit and the test hung 8 minutes on Windows.
+- 2026-12-22: Before trusting a scratch test run, check it ran more than 0 tests and builds the scratch copy,
+  not a `path =` dependency on the repo. Why: the first trim replay reported "ok" with 0 tests.
+- 2026-12-22: Test servers bind `127.0.0.1` only (`RemoteServerConfig.listen_on: LOCALHOST`), never
+  `0.0.0.0`. Why: my scratch remote-server tests listened on all interfaces, so Windows Firewall
+  prompted the user for each new test exe.
+- 2026-12-22: In a background build command, end with the build's own exit code
+  (`cargo build ...; code=$?; tail log; exit $code`), never with a `grep` or `tail`. Why: the stage
+  spike failed to compile (E0277) but the task reported exit code 0.
+- 2026-12-23: In a node scenario for a wire card, reset every React store (settings and toasts too) before each
+  case. Why: card 120's failure case kept `reopenLastOnStartup: false` from the case before it, so the card
+  expected no `readPlaylist`; from a fresh state both React and Rust open the first playlist.
+  Repeated 2026-12-23: card 118's stale-list case lost its `savePlaylist` to the autosave throttle left by the case
+  before (module-level timestamp, not store state), and its Bible fixture lacked `ParsedBibleReference` fields Rust
+  requires. Reset module-level timers too, and build fixtures from the Rust type's required fields.
+- 2026-12-23: Before typing an expected value into a card test, find that exact input in the probe output; if it
+  is missing, add it to the probe and run it. Get React line ranges with `grep -n`, never by counting in
+  `sed` output. Why: card 302's opacity at 180 ms was typed as 0.8234 (Chromium: 0.7851), and 8 ranges in
+  cards 301-304 were 1-7 lines off; both caught by checks before the cards were queued.
+- 2026-12-23: Give every `until ...; do sleep` loop a time limit and an exit for failure (`exited with code`,
+  `EDIT FAIL`); before saying nothing is running, trace each leftover shell to its command. Why: a card
+  writer's loop waited 21 h for a 4th `took` line from a run that had failed after 3, and I called it idle.
+- 2026-12-23: No bare `cat` and no `python -` in a Bash call: both read stdin. Why: a stray `cat > /dev/null`
+  hung a command until its 120 s limit. Repeated 2026-12-25: `python - </dev/null` opened no exit either and
+  hung for 120 s; give quick read-only commands a 20 s timeout too.
+- 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers
+  to the drawn rows. Why: the first stage spike blended BGRA layers into an RGBA frame, full size: 52 fps
+  instead of 96.
+- 2026-12-23: With parallel lanes, every executor brief says "edit files only after `start` printed
+  `start: ok`" and "run stages in the foreground", and on a `done` fail naming a file outside its card
+  the executor stops instead of `restore`. Why: card 197's agent wrote its test file before its `start`
+  registered, so `done 209` saw an unowned file and 209 restored green work; 209's agent had also put
+  `green` in the background and stopped mid-card.
+- 2026-12-24: In `.slint`, never write `for row in root.<list>` for a list that can grow (songs, media, decks,
+  slides, plan): build only the rows on screen (`first` from the scroll position, `idx = first + slot`), and add
+  the list to `crates/ui/tests/visible_rows.rs`. Why: 666 songs blocked the window 1.8 s, 1000 slides in List
+  view 6 s; card tests used 1-6 rows, so nothing caught it. Bench: `presenting-app` example `big_lists`.
+  Test by counting model reads: `ElementHandle` searches skip clipped rows, so counting elements passes wrongly.
+- 2026-12-25: Check anything that needs the OS window (displays, dialogs) with `startup::start`, `build_control`
+  and the event loop, as `main` does, never only with fakes or a hand-built `NativeShell`. Why: the app read the
+  displays before its window existed, so every start showed an error toast and the list was empty; 1025 tests passed.
+- 2026-12-25: In `.slint`: (1) give a layout that is not inside a layout its own `height: self.preferred-height`;
+  (2) measure a drag from the window (`absolute-position + mouse`), never from the element that moves; (3) a click
+  that changes saved state calls Rust, it never only flips a property. Test position (not only the model), two moves
+  per drag, and a refresh after each click. Why: toasts were drawn below the window, splitters flickered and
+  View > Toggle Theme went back at the next click, with 1053 tests green.
+- 2026-12-24: Once `target` is pruned to the outputs of one build profile, every cargo command must use the same
+  profile env (`CARGO_PROFILE_DEV_DEBUG=0`); state "Bash, with this exact prefix" in briefs. Why: card 214's haiku ran
+  `start` from PowerShell without the prefix; cargo wanted the old debug `taffy` rlib that pruning had deleted
+  ("required to be available in rlib format") and the gate failed.
+- 2026-12-21: Every executor brief and runbook must state the test fake's non-obvious semantics (`FakeBackend` repeats a method's last reply until a later one is queued). Why: card 094 haiku queued `ok`, called, then queued `fail`; the second call got `ok`, green failed 4/4 and the card blocked (rule now in WIRE-RUNBOOK step 3).
+  Repeated 2026-12-23: card 110's save test queued 3 `saveTemplate` replies one by one on one fake;
+  the 2nd save got the 1st reply. Card writers: one fresh fake per repeated call, written in the card.

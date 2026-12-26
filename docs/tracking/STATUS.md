@@ -7,8 +7,9 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Authoritative spec: [PLAN.md](../specs/PLAN.md)
 - Design reference: implemented [`../presenting-app`](../../../presenting-app) React app, see [DESIGN.md §1](../specs/DESIGN.md#1-source-of-truth-the-presenting-app-react-app)
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
+- Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Implement Round 19 (View menu) + Manual UI verification (`M0.2-1`..`M0.2-3` + Studio Shell) → M0.1 stage renderer
+## Next: Implement Round 19 (View menu) + Manual UI verification (Studio Shell) → M0.1 stage renderer
 
 - `M0-1`..`M0-4` all signed off 2026-12-15.
 - Staged UI-first frontend (`M0.2` tokens/fonts/icons/22 primitives/gallery + 1-to-1 Electron Show-Mode Layout v2, Edit Mode Slide & Template, and Stage Mode views with pure-UI mock data) automated gates + real `1440×900` Skia screenshot verified 2026-12-15 ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)). Zero backend logic wired yet.

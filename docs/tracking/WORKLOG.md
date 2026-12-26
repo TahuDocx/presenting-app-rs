@@ -1009,3 +1009,316 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Sandbox isolates network and COM VS discovery.
 - **Positives / What Went Well**: All 13 cards passed first run with zero rework, zero blocked cards, and zero tier bumps. `rustfmt --edition 2024 --check` on all 15 touched `.rs` files exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace --quiet` exit 0, 348 passed (`[8, 0, 3, 224, 23, 6, 7, 6, 5, 4, 5, 5, 3, 0, 29, 1, 9, 10, 0, 0, 0, 0, 0]`, 0 failed).
 - **Next Steps**: Continue wiring remaining core cards (`153`, `154`, `162`, `075`, `078`, `158`), then `157`, then services (`052`–`074`, `076`, `077`, `159`–`161`).
+
+## 2026-12-20 (Batch 1 committed; Batch 2 cards 153-154, 162, 075, 078, 157-161, 052-055 by Helium; wire.py fixes)
+- **Category**: Commit / Tooling / Feature (core, infra, services logic port) / Review
+- **Feature / Function**: Commits `18e432d` (code/manifests) and `93548db` (docs/cards/tooling); `wire.py` `is_gate_green` + `-uall`; `core::remote_model` countdowns (153), `core::recovery` (154), `core::library_types` (162), `core::bible` parser (075), `core::search` pure (078) & record fields (158); `infra::fonts` discovery (157); `services::section_types` (052), `services::shortcuts` (053), `services::recovery` (054), `services::settings` (055), `services::search` rebuild (159), sync (160), query (161)
+- **Problem / Request**: User: commit, and continue next batch.
+- **Goal**: Commit Batch 1 (no push), unblock empty `presenting-services` and untracked-dir check in `wire.py`, complete 14 cards finishing all remaining core/infra cards plus first 7 services cards, pass workspace gates.
+- **Details**: Landed two Conventional Commits on `main` (`18e432d`, `93548db`; `crates/core/src/timers.rs.tmp.txt` left untracked; never pushed). TDD fix in `docs/wire/tools/{wire,test_wire}.py`: added `is_gate_green` (used only in `_start_claimed`) so empty crates pass pre-edit gate (`42` tool tests OK). During `052`, `git status --porcelain` collapsed new `crates/services/tests/` dir so `done` rejected it; fixed both calls in `wire.py` to pass `-uall`, recorded lesson in `CLAUDE.md` (96 lines), reset `052` to `todo`, and re-ran cleanly. All 14 cards ran sequentially on `Gemini Helium (Medium)` via `wire-executor`, passed `steps.txt` order `red ok` -> `green ok` -> `check ok` -> `done ok`, and were reviewed line-by-line against card specs and React source (`remote-model.ts`, `reliability.ts`, `types.ts`, `bible.ts`, `library-query.ts`, `search.ts`, `fonts.ts`, `section-types.ts`, `shortcuts.ts`, `recovery.ts`, `settings.ts`). Touched files: `crates/core/src/{remote_model,recovery,library_types,bible,search,lib}.rs`, `crates/infra/src/{fonts,lib}.rs`, `crates/services/src/{lib,section_types,shortcuts,recovery,settings,search}.rs`, `crates/services/tests/{section_types,shortcuts,recovery,settings,search_rebuild,search_sync,search_query}.rs`, `docs/wire/tools/{wire,test_wire}.py`, `docs/wire/QUEUE.md` (14 rows `done`, 0 CRLF), `CLAUDE.md`.
+- **Gaps Still Existing**: Remaining `todo` cards: services `056`–`074`, `076`, `077`. Batch 2 is uncommitted awaiting user confirmation. Sandboxed `cargo test --workspace` hit `rlib` mismatch after prior unsandboxed build; running unsandboxed succeeded cleanly without cleaning.
+- **Why the Gap**: Mixing sandboxed and unsandboxed cargo envs triggers `rlib` format mismatch in `presenting-ui`/`presenting-app`.
+- **Positives / What Went Well**: 14/14 cards green and verified; card `158` `\[LiteralAtSign]` matched card `008` on first try; `infra::fonts` live Windows `reg query` works inside sandbox. `rustfmt --edition 2024 --check` on 21 touched `.rs` files exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace --quiet` exit 0, **415 passed, 0 failed** (`+67`: core `248`, infra `26`, services `40` + existing suites).
+- **Next Steps**: User confirms commit of Batch 2, then continue services cards (`056`–`060` songs storage, `061`–`063` presentations, `064`–`065` playlists, `066`–`069` templates/layouts, `070`–`071` backup, `072`–`074` media, `076`–`077` Bible).
+
+## 2026-12-20 (Batch 3a cards 056-067 by Helium: services storage, presentations, playlists, templates; paused before 068)
+- **Category**: Feature (services logic port) / Review
+- **Feature / Function**: `services::storage` (056–060), `services::presentations` (061–063), `services::playlists` (064–065), `services::templates` (066–067 + `templates_builtin.json`)
+- **Problem / Request**: User: finish all existing todo first; later: stop after this (paused right after `067`).
+- **Goal**: Complete and review services cards `056`–`067` sequentially with stub-first TDD, verify `presenting-services`, and stop cleanly before `068`.
+- **Details**: All 12 cards ran one at a time on `Gemini Helium (Medium)` via `wire-executor`, passed `steps.txt` order `red ok` -> `green ok` -> `check ok` -> `done ok`, and were reviewed line-by-line against card specs and React source (`storage.ts`, `presentations.ts`, `playlists.ts`, `templates.ts`). Card `066`: verified `crates/services/src/templates_builtin.json` is byte-for-byte identical to `docs/wire/cards/066-builtin-templates.json` (`4346` bytes). Minor red-stage retries self-fixed by executors (`056` missing `.unwrap()` on `resolve_data_paths`, `061`/`063` two `red ok` runs). Touched files: `crates/services/src/{lib,storage,presentations,playlists,templates}.rs`, `crates/services/src/templates_builtin.json`, `crates/services/tests/{storage_read,storage_create,storage_save,storage_patch,storage_mark,pres_read,pres_write,pres_convert,playlists_read,playlists_write}.rs`, `docs/wire/QUEUE.md` (`056`–`067` `done`, 0 CRLF; totals `done: 84, todo: 9, plan: 65, hold: 1`).
+- **Gaps Still Existing**: 9 `todo` cards remain: `068`–`069` (stage/confidence layouts), `070`–`071` (backup), `072`–`074` (media), `076`–`077` (Bible; require `BypassSandbox: true` for test stages reading `../presenting-app/resources/bibles`). Both Batch 2 and Batch 3a remain uncommitted (user has not asked to commit).
+- **Why the Gap**: User explicitly requested "stop after this" while `067` was running.
+- **Positives / What Went Well**: 12/12 cards green on first executor run with zero blocked cards, zero tier bumps, and exact React parity (`templates_builtin.json` byte-equal). Verification: `rustfmt --edition 2024 --check` on all 15 touched `.rs` files exit 0; `cargo clippy -p presenting-services --all-targets -- -D warnings` exit 0; `cargo test -p presenting-services --quiet` exit 0, **87 passed, 0 failed** across 19 test binaries (`[8,5,3,2,5,4,4,6,5,4,6,8,7,5,2,3,6,4,0]`).
+- **Next Steps**: Resume with `068`–`074` (sandboxed) and `076`–`077` (last, `BypassSandbox: true` for test stages), then run full workspace `clippy`/`cargo test --workspace`. Commit only when user requests.
+
+## 2026-12-20 (Batch 3b cards 068-069 by Helium: stage and confidence layouts; stopped before 070)
+- **Category**: Feature (services logic port) / Review
+- **Feature / Function**: `services::stage_layouts` (068), `services::confidence_layouts` (069)
+- **Problem / Request**: User: resume only til 069.
+- **Goal**: Wire and review cards `068` and `069` sequentially with stub-first TDD, verify `presenting-services`, and stop cleanly before `070`.
+- **Details**: Both cards ran sequentially on `Gemini Helium (Medium)` via `wire-executor`, passed `steps.txt` order `red ok` -> `green ok` -> `check ok` -> `done ok`, and were reviewed line-by-line against card specs and React source (`stage-layouts.ts` lines 21–252, `confidence-layouts.ts` lines 14–114). Touched files: `crates/services/src/{lib,stage_layouts,confidence_layouts}.rs`, `crates/services/tests/{stage_layouts,confidence_layouts}.rs`, `docs/wire/QUEUE.md` (`068`–`069` `done`, 0 CRLF; totals `done: 86, todo: 7, plan: 65, hold: 1`).
+- **Gaps Still Existing**: 7 `todo` cards remain: `070`–`071` (backup), `072`–`074` (media), `076`–`077` (Bible; need `BypassSandbox: true` for test stages reading `../presenting-app/resources/bibles`). Batches 2, 3a, and 3b remain uncommitted (no commit requested).
+- **Why the Gap**: User explicitly scoped this resume to "only til 069".
+- **Positives / What Went Well**: Both cards passed first run with zero rework, zero blocked cards, and exact React parity. Verification: `rustfmt --edition 2024 --check` on all 5 touched `.rs` files exit 0; `cargo clippy -p presenting-services --all-targets -- -D warnings` exit 0; `cargo test -p presenting-services --quiet` exit 0, **95 passed, 0 failed** across 21 test binaries (`[8,4,5,3,2,5,4,4,6,5,4,6,8,7,4,5,2,3,6,4,0]`).
+- **Next Steps**: Resume with `070`–`074` (sandboxed) and `076`–`077` (`BypassSandbox: true` for test stages), then run full workspace `clippy`/`cargo test --workspace`. Commit only when user requests.
+
+## 2026-12-20 (Batch 3c cards 070-077 by haiku: backup, media, Bible services; all todo done)
+- **Category**: Feature (services logic port) / Review
+- **Feature / Function**: `services::backup` (070 create/rotate/list, 071 restore), `services::media` (072 load/URLs/snapshot, 073 import/copy/remove, 074 collections/loop/transcode), `services::bible` (076 bundled/list/books, 077 chapter/lookup)
+- **Problem / Request**: User: read `docs/wire/PLAN-wire.md` and finish todo until 077.
+- **Goal**: Every remaining `todo` row (`070`–`074`, `076`, `077`) `done`, reviewed against React, workspace gates green.
+- **Details**: 7 cards ran one at a time (same crate) on Claude haiku subagents, briefed with stub-first numbered TDD steps; each `steps.txt` shows `red ok` -> `green ok` -> `check ok` -> `done ok`, all first try. Red/green per card: 070 0/5 -> 5, 071 0/4 -> 4, 072 red line truncated in agent output (log `red ok`) -> 5, 073 0/5 -> 5, 074 0/4 -> 4 (real ffmpeg transcode), 076 0/3 -> 3, 077 0/2 -> 2. Lead reviewed each body against React `backup.ts`, `media.ts`, `bible.ts`: no behavior gap requiring a fix. Accepted small differences: Rust sorts backup entries / translation names by lowercase byte order (React `localeCompare`); `resolve_unique_destination_path` treats an existing directory as taken (React only files); `is_path_inside_dir` uses component prefix (differs from React only for names starting `..`). Touched files: `crates/services/src/{lib,backup,media,bible}.rs`, `crates/services/tests/{backup_create,backup_restore,media_list,media_import,media_edit,bible_list,bible_lookup}.rs`, `docs/wire/QUEUE.md` (by `wire.py`; totals `done: 93, todo: 0, plan: 65, hold: 1`, 0 CRLF).
+- **Gaps Still Existing**: No `todo` rows left; next work needs cards written for `plan` rows (wave 4 `ui::state`). Bible tests read React's `resources/bibles` (shipping Bibles with the Rust app still open). Batches 2, 3a, 3b, 3c uncommitted.
+- **Why the Gap**: Card writing for wave 4 is a separate `lead` step (PLAN-wire W2-3 pattern).
+- **Positives / What Went Well**: 7/7 first run, zero blocked, zero tier bumps. `rustfmt --edition 2024 --check` on 10 touched `.rs` files exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0 (only incremental-cache hard-link warnings); `cargo test --workspace --quiet` **498 passed, 0 failed** (summed with awk over all binaries).
+- **Next Steps**: User commits when ready; write wave-4 cards (`ui::state`, ports) from `plan` rows.
+
+## 2026-12-20 (review of cards 041-078; BOM cards 163-164 written)
+- **Category**: Review / Card writing
+- **Feature / Function**: `core::js_text` (163), `infra::archive` zip names (164)
+- **Problem / Request**: User: check cards up to 078; delete the stray temp file; write the BOM card.
+- **Goal**: Independent check of 041-078 + 157-162; JS `trim`/`\s` parity for U+FEFF and U+0085.
+- **Details**: 47/47 rows `done`; clippy `-D warnings` exit 0; `cargo test --workspace` 498 passed, 0 failed (49 binaries); fmt diffs only in committed `ui/src/mock_data.rs`, `ui/tests/bundled_fonts.rs`. Script compared all 44 cards with code: every card test name and `pub fn` present. Read vs React: zip sanitizer, FTS query, fold match; 3 accepted differences confirmed. Deleted `crates/core/src/timers.rs.tmp.txt`. Full code-point scan: JS `\s` = `trim` set = Rust `is_whitespace` + U+FEFF - U+0085 (25 chars each). Cards 163 (core::js_text + search.rs) and 164 (archive.rs) `todo`; vectors from React in node, rustc dry run 0 mismatches. Rows 165 (dedupe 4 private `js_trim` copies, which wrongly strip NEL) and 166 (audit ~47 infra/services trim sites) `plan`.
+- **Gaps Still Existing**: rows 165-166 need cards; Bible files and `64.0` questions still open; batches 2-3c uncommitted.
+- **Next Steps**: run 163 then 164; write 165-166 cards.
+
+## 2026-12-20 (wire cards 079-099 written: ports, sub-stores, control slices; rows 156, 167-183)
+- **Category**: Card writing (lead)
+- **Feature / Function**: `core::ports` (079, 169-174), core types (156, 167, 168, 176, 180, 181), `ui::state` toasts/history/settings/output (081-087), `ControlState` (080), test fake (175), control slices (088-099)
+- **Problem / Request**: User: plan cards until 099 (stopped once mid-way, then "continue").
+- **Goal**: Every row 079-099 `todo` with a card whose values come from tools; prerequisites queued.
+- **Details**: React stores 7 vitest files 91 passed. `control-store.ts` grew to 4431 lines (React 45002ee, M32a video), so all slice ranges were re-grepped. Design (PLAN-wire W2-4): one port trait per domain with `not_wired` defaults, `Backend` bound, JSON-scripted `FakeBackend` (97 methods), sub-stores owned by `ControlState`, `now_ms` clock, `DangerAction` / `HistoryAction` enums for React closures. Ports, fake and `ControlState` fields compiled + tested + clippy-clean in scratch crates (`cards\src\*.rs.txt`). Slice values printed by node running the bundled React control-store with a scripted `window.presenter`. Lead added `serde_json` dep and `serde` dev-dep to `crates/ui/Cargo.toml` (`cargo check` ok). QUEUE: 22 rows updated, 17 added (todo 167-176, 180, 181; plan 177-179, 182, 183); 36 todo cards parse, no size or filter issue; test_wire/test_ctx OK.
+- **Gaps Still Existing**: 091 and 094 wait on row 104; plan rows 177-179, 182, 183 need cards; Bible files and `64.0` questions open; batches 2-3c uncommitted.
+- **Why the Gap**: queue predated React's 12-19 commits (video, remote deck) and lacked ports/types/fake prerequisites.
+- **Positives / What Went Well**: node harness ran the real React stores, so even untested actions got tool-computed values; React `safeAreaPct` drift (0 -> 5) found by a typed default compare (card 181).
+- **Next Steps**: run core cards (167, 168, 156, 176, 180, 181, 079, 169-174), then ui (175, 081-087, 080, 088-099); write cards for rows 100-106 so 091/094 unblock.
+
+## 2026-12-20 (Batch 4: 28 cards through 093 wired and verified; stopped before 097)
+- **Category**: Feature (core, infra, ui::state logic port) / Tooling / Review
+- **Feature / Function**: `core::{js_text,search,workspace,remote_model,types,time,settings}` (163, 167, 168, 156, 176, 180, 181), `core::ports` (079, 169-174), `infra::archive` BOM trim (164), `ui::tests::support` FakeBackend (175), `ui::state::{history,toasts,settings,output}` (081-087), `ui::state::control` fields (080) & slices `shell`, `modals`, `songs`, `song_edit` (088-090, 093); `wire.py::missing_docs` multi-line attribute fix
+- **Problem / Request**: User: read `docs/wire/PLAN-wire.md` and continue wiring until `099`; later narrowed to stop at `093` and skip `091/092/094/095/096` (blocked on unwritten row `104`).
+- **Goal**: Reclaim disk space on `C:\`, run all 28 unblocked `todo` cards through `093` strictly TDD (`red` -> `green` -> `check` -> `done`), review every card against React/verbatim sources, and pass all workspace gates.
+- **Details**:
+  - Disk reclaim: deleted `target\debug\incremental` (13.5 GB) and ran `cargo clean -p` on workspace crates only (kept `skia-bindings` cache); `C:\` rose from `0.04 GB` to `30.31 GB` free (`18.76 GB` free after full verification). Set `CARGO_INCREMENTAL=0` (prevents sandbox hard-link copy bloat) and `CARGO_BUILD_JOBS=1` (prevents Windows paging-file `os error 1455` during parallel `presenting-ui` test builds).
+  - Tooling fix (`docs/wire/tools/{wire,test_wire}.py`): `missing_docs()` failed on rustfmt-wrapped multi-line `#[serde(\n...\n)]` attributes during card `168`; added 2 unit tests (red 44/1 fail -> green 44/44 OK), implemented bracket-depth upward scan, and reset row `168` `blocked` -> `todo`.
+  - Review fix (`crates/ui/tests/support/ports.rs`, card `175`): verbatim parity check caught `"save_shortcuts"` typo instead of `"saveShortcuts"`; fixed and verified `PORTS_EXACT=True`.
+  - 28/28 cards `done` (`lead` `079`, `080` executed inline on main thread; 26 `small` cards executed sequentially on `flash` `wire-executor` subagents). Every card verified `red ok -> green ok -> check ok -> done ok` in `docs/wire/log/<id>/steps.txt` and matched verbatim templates or React source line-by-line.
+  - Touched files: 46 `.rs` files across `crates/{core,infra,ui}`, `docs/wire/tools/{wire,test_wire}.py`, `docs/wire/QUEUE.md` (0 CRLF; `done=121, todo=8, plan=50, hold=1`).
+  - Verification: `rustfmt --edition 2024` exact diff check across all 46 touched files `FMT_DIFF_COUNT=0`; `docs/wire/tools` unittest **44 OK**; `cargo clippy --workspace --all-targets -- -D warnings` exit 0 (0 warnings); `cargo test --workspace --quiet` (unsandboxed so `bible_list`/`bible_lookup` read `../presenting-app/resources/bibles`) exit 0, **573 passed, 0 failed** across 60 binaries (`+75` over 498).
+- **Gaps Still Existing**: 8 `todo` cards remain (`091`, `092`, `094`, `095`, `096` blocked on `plan` row `104`; `097`, `098`, `099` deferred by "stop at 093"). Batches 2-4 remain uncommitted.
+- **Why the Gap**: User stopped at `093` and deferred `091`-`096` until row `104` is written.
+- **Positives / What Went Well**: 28/28 cards completed with 0 tier bumps; verbatim parity script caught the 1-line `saveShortcuts` typo immediately; `wire.py::missing_docs` fixed cleanly for all future multi-line attributes; `CARGO_INCREMENTAL=0` + `CARGO_BUILD_JOBS=1` eliminated both disk exhaustion and `os error 1455`.
+- **Next Steps**: Commit when user requests; resume with `097`-`099` (unblocked) and write cards for rows `100`-`106` to unblock `091`/`092`/`094`/`095`/`096`.
+
+## 2026-12-21 (last 7 todo cards wired: 104, 091, 094, 099, 092, 095, 096)
+- **Category**: Feature (ui::state::control logic port) / Review / Tooling docs
+- **Feature / Function**: `control::live_deck` (`set_active_deck`, `present_slide_at`, cross-item next preview; 104), `control::songs` (`select_song`, `set_default_song_empty_slide` 091; import/create/properties/duplicate/delete/reveal 092), `control::presentations` (load/select/create/save 094; duplicate/delete/collections/reveal/convert/modals 095; quick slide 096), `control::media` (present background, play audio, transcode progress; 099)
+- **Problem / Request**: User: read `docs/wire/PLAN-wire.md` and continue wiring cards in `todo`.
+- **Goal**: Run every remaining `todo` card TDD through `wire.py` with `small` executors, review each against React.
+- **Details**:
+  - Executors: haiku subagents, one card at a time (all 7 in `presenting-ui`). Each report had red (0 passed) and green (all passed) lines; lead compared every function with the React range line by line.
+  - 094 blocked once: tests queued `ok`, called, then queued `fail`; `FakeBackend` repeats the last reply until a later one is queued. Rule added to `WIRE-RUNBOOK.md` step 3, row reset to `todo`, haiku retry passed.
+  - 096 review fix: executor set `show_state = Program` by hand claiming the output starts at Black; core/React start at Program. Lead removed the line, test still 2/2. Runbook rule 4 now forbids setup not in the card.
+  - Verification: `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace --quiet` **617 passed, 0 failed** (69 binaries); `cargo fmt --check` diffs only in pre-existing `ui/src/mock_data.rs`, `ui/tests/bundled_fonts.rs`.
+- **Gaps Still Existing**: no `todo` rows left; rows 100-103, 105-110 and later are `plan` (cards not written). Work since `93548db` is uncommitted. `wire.py red` truncates the `test result:` line (executors re-ran cargo to get it).
+- **Why the Gap**: queue written one wave ahead; card writing for 100+ is a `lead` step not yet done.
+- **Positives / What Went Well**: 7/7 done, 0 tier bumps; review caught the forced test setup.
+- **Next Steps**: User commit decision; write cards for `plan` rows 100-110; raise `wire.py red` output cap so the summary line shows.
+
+## 2026-12-21 (wire cards written for plan rows 100-120 and 160-192; step W2-5)
+- **Category**: Planning / Card writing / Tooling docs
+- **Feature / Function**: cards for `ui::state::control` slices (service plan, Bible, deck step/edit, windows, templates/stage, timers, settings/lock, backup/recovery, remote, video, shortcuts, initialize, undo/redo + danger dispatch), core `video_sync`, `blank_drafts`, remote deck snapshot, and the JS-trim audit (core, infra, services)
+- **Problem / Request**: User: "plan until 120", then "also plan for cards that still need to be plan in range from 160 to 192".
+- **Goal**: Every `plan` row in 100-120 and 160-192 gets a card a small executor can run, values computed from React.
+- **Details**:
+  - Six sonnet writers (A-F) by module with a shared brief (`docs/wire/WRITER-BRIEF.md`); lead mapped current React line ranges (QUEUE ranges were from the 4220-line store, now 4431), reviewed every card, applied all QUEUE edits.
+  - Node harness from the 079-099 round recovered from an old scratchpad and saved to `docs/wire/tools/node/` with every writer's scenario scripts (`wA`-`wF`, 57 files, 376K).
+  - Review decisions: 105 calls `select_service_item` / `video_advance_item` directly (writer had a follow-up enum); row 190 dropped (duplicate of 107); `utc_offset_minutes` is a `ControlState` field; 179 split into 179 + 193 to break a 102 <-> video cycle; editor draft undo stays in the Slint view (lead default, overridable); card 203 asserts only what React showed.
+  - Splits/new rows: 184-189, 191-194, 196-204; 166 audit: 75 trim sites, 72 switch (71 carded, fonts.rs:92 deferred to row 207), 3 keep.
+  - Result: 46 cards written; all parse (`wire.parse_card` on card text), <= 3 File lines, unique filters; QUEUE LF only.
+- **Gaps Still Existing**: rows 205-207 `plan`; wave 5/6 rows 121-143 not written; another session is running cards from this batch (100, 101, 177, 179, 184, 187 done, 103 doing at the time of writing).
+- **Why the Gap**: 205-207 came out of the trim audit late; 121-143 were outside the requested ranges.
+- **Positives / What Went Well**: parallel writers with module-disjoint card files; review caught 4 contract issues before any executor ran.
+- **Next Steps**: run the `todo` cards in dependency order (one `presenting-ui` card at a time); decide editor undo placement if the default is wrong; write rows 205-207 and 121-143 when asked.
+
+## 2026-12-22 (wired 17 cards: 177, 187, 184, 179, 100-103, 193, 105, 107, 108, 111, 115, 117, 119, 182)
+- **Category**: Feature (core + ui::state::control logic port) / Review / Verification
+- **Feature / Function**: `core::video_sync` (177), `core::blank_drafts` (187), `control::playlist_save` (184), `control::video` (179, 193), `control::service_plan` (100, 101, 102), `control::bible` (103), `control::live_deck` (105), `control::windows` (107), `control::templates_stage` (108), `control::timers` (111), `control::backup_recovery` (115), `control::remote` (117), `control::init_shortcuts` (119), `control::dispatch` (182)
+- **Problem / Request**: User requested wiring cards `100` to `120`, then narrowed scope to stop after `105` and finish `107, 108, 111, 115, 117, 119, 182`.
+- **Goal**: Port all 17 cards strictly sequentially with TDD (`wire.py red -> green -> check -> done`), review every diff against React source, and leave the workspace green with 0 warnings.
+- **Details**:
+  - Models: `pro` for `mid` cards (`184`, `182`); `flash` for all 15 `small` cards.
+  - Card fixes applied during review:
+    - `102` (`docs/wire/cards/102-ctl-service-select-edit.md` line 54): fixed `Live: Slide 1/2` -> `Live: Slide 1/3` (React `settings-store.ts:40` defaults `defaultSongEmptySlide: 'start'`, so a 2-slide song builds 3 slides); retried with fresh `ControlState::new()` per sub-case.
+    - `111` (`crates/ui/src/state/control/mod.rs`): declared `pub mod timers;` (not private `mod timers;`) plus `pub utc_offset_minutes: i32` so downstream card `112` (`TimerConfigPatch`) avoids `private_interfaces`.
+    - `119` (`docs/wire/cards/119-ctl-shortcut-dispatch.md` line 74): clarified `output_state.logo_media` still `Some(None)` on save error (matching `create_initial_output_state` in `crates/core/src/types.rs:883`); retried green.
+  - Disk hygiene: started at 0.13 GB free on `C:\` (`target\debug\deps\*.pdb` = 16.1 GB, `incremental` = 2.0 GB); pruned `incremental` and `.pdb` files per phase without invalidating `.rlib`s (`24.57 GB` free after `182`).
+  - Touched files: 31 `.rs` files across `crates/{core,ui}`, `docs/wire/cards/{102,119}-*.md`, `docs/wire/QUEUE.md` (0 CRLF; `done=147, todo=28, plan=25, hold=1`, 0 `doing`/0 `blocked`), `docs/wire/AAR-wire.md`.
+  - Verification: `rustfmt --edition 2024 --check` 31/31 exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0 (0 warnings); `cargo test --workspace --no-fail-fast` **699 passed, 9 env-only failures** across 84 binaries (`presenting-core` 279/279, all `presenting-ui` and `presenting-app` green), then re-ran `bible_list` (3/3) + `bible_lookup` (2/2) unsandboxed and `media_probe` (15/15) + `media_edit` (4/4) with registry `ffmpeg` + MSVC env -> **708 passed, 0 failed** total (`+91` over 617).
+- **Gaps Still Existing**: Remaining requested-range cards left `todo` per narrowed scope (`106, 109, 110, 112, 113, 114, 116, 118, 120, 194`, plus `178, 185, 188, 189, 191, 192, 200, 201`). `wire.py done` exits 1 after marking `QUEUE.md` `done` when `graphify` is absent from minimal `$env:PATH`. All work remains uncommitted.
+- **Why the Gap**: User stopped after `105` + `107, 108, 111, 115, 117, 119, 182`. `graphify` is not on the minimal sandboxed PowerShell PATH.
+- **Positives / What Went Well**: 17/17 cards `done` and line-by-line React-reviewed with 0 tier bumps; per-phase `.pdb` pruning kept `C:\` at 16–24.6 GB free with no full rebuild; card review caught two genuine card-text typos (`102`, `119`) and one visibility pitfall (`111`) cleanly.
+- **Next Steps**: Commit when user says done; continue remaining `todo` cards (`106, 109, 110, 112-114, 116, 118, 120, 194`, etc.) when requested; optionally guard `graphify` lookup in `wire.py` so `done` exits 0 when `graphify` is not on PATH.
+
+## 2026-12-23 (wire cards written for the last plan rows 121-142 and 205-277; step W2-6)
+- **Category**: Planning / Card writing
+- **Feature / Function**: cards for the app backend (121 split by port), remote server (136-142), `ui::bind` shell (122, 135, 220-227), all Show panels (123-132, 233-256), Stage mode (134, 270-274), Edit mode (133, 260-269), demo clean-up (228, 276, 277)
+- **Problem / Request**: User: "plan card that in queue its status is still plan".
+- **Goal**: Every `plan` row has a card a small executor can run, with values taken from React or a tool.
+- **Details**:
+  - User decisions 2026-12-22: `.slint` edits limited to properties and callbacks; `rfd` approved; output, stage and confidence windows and the missing dialogs stay out.
+  - Only the empty `crates/remote-server` skeleton and dependency lines were added to production code; the rest is cards and card sources.
+  - Queue: 148 done, 115 todo, 0 plan, 2 hold (143 output windows, 275 views with no Slint panel).
+  - Replay in a scratch copy, per card red -> clippy -> whole UI suite: 8 shell cards end at 256 passed, 51 panel cards at 417 passed, 0 failed. 400 random dependency orders of the panel cards: 0 text conflicts.
+  - Real repo: `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace` **713 passed, 0 failed** (87 binaries); wire tool tests 44/44.
+- **Gaps Still Existing**: the replay used stand-ins for state cards that are still `todo` (109, 110, 112, 188, 189, 200, 201 and others); no real-window screenshots; file dialogs untested by hand; `resources/bibles` and `resources/remote` missing; everything since `93548db` is uncommitted.
+- **Why the Gap**: those state cards are not wired yet, and this step writes cards only.
+- **Positives / What Went Well**: the replay found an order-dependent failure (`show_mock_panels` left empty) before any executor ran.
+- **Next Steps**: user commit decision; run `todo` cards in dependency order, state cards first; design round for row 275.
+
+## 2026-12-23 (stage renderer: plan, speed test and crate skeleton; PLAN-stage S1-S2)
+- **Category**: Planning / Feature
+- **Feature / Function**: `docs/wire/PLAN-stage.md`, crate `presenting-stage` (`surface::draw_on`), `core::stage_host` (`StageFrame`, `StageRenderHost`), queue rows 300-328
+- **Problem / Request**: User: row 143 is on hold, make a plan for the stage; then approved it and asked to take in React items missing here.
+- **Goal**: One renderer for the Output, Stage and Confidence windows, the live preview and thumbnails.
+- **Details**:
+  - User decisions 2026-12-22: Skia draws the frame; moving video gets its own plan; order Output, Stage, Confidence; `skia-safe` and `parley` approved. Recorded as D29.
+  - S1 speed test (release, 1920x1080, 95th percentile): content layer 5.8 ms, fade frame 11.0 ms; line breaks equal Chrome's in 24 of 24 texts.
+  - S2: both crates pinned to the versions Slint 1.19.1 uses; "wgpu compositor" wording replaced in the specs and `AGENTS.md`.
+  - Queue: row 300 done, 301-323 `plan`, 324-328 `hold`; row 143 replaced by 312-314.
+  - `cargo clippy --workspace --all-targets -- -D warnings` exit 0; workspace tests **718 passed, 0 failed** (89 binaries), run in groups.
+- **Gaps Still Existing**: opening a display window takes focus (row 313 must give it back); no test with a real photo, a slower PC or a second monitor; cards 301-323 not written; uncommitted.
+- **Why the Gap**: one monitor and one PC here; this step covers only the skeleton.
+- **Positives / What Went Well**: the speed test found the slow fade (52 fps) and its fix (RGBA, cropped layers: 96 fps) before any card was written.
+- **Next Steps**: write cards 301-304; keep 20 GB free on C: or run the tests in groups.
+
+## 2026-12-23 (startup restore as React built it: two state fixes, cards 120/191/192/220, queue row 328)
+- **Category**: Parity fix / Card writing
+- **Feature / Function**: `ControlState::load_playlists`, `ControlState::delete_song`, cards 120, 191, 192, 220 and `cards/src/app-wiring.rs.txt`
+- **Problem / Request**: User: startup restore changed in React, check it; then fix it now and rewrite row 328.
+- **Goal**: Rust starts like the updated React app: the crashed session's plan first, an empty Slides panel.
+- **Details**:
+  - `load_playlists` opens the crash snapshot's playlist when it is listed and not corrupt, else the last one, else the first valid one.
+  - `delete_song` of the last valid song leaves `active_deck` empty instead of the demo deck.
+  - `ControlState::new()` keeps the demo deck for the state tests; card 220 empties it at startup, or keeps it for `--e2e` / `-e2e`.
+  - Card 120 reads the crash snapshot before the playlists and has a new test for it; cards 191 and 192 expect no deck.
+  - Card 120's failure test was wrong: its React scenario kept a setting from the case before it. Corrected and checked in React.
+  - Scratch replay: card 120's startup tests 4 of 4 (a stand-in for card 114's font loader), card 220's wiring tests 3 of 3, clippy clean.
+  - `cargo clippy --workspace --all-targets -- -D warnings` exit 0; workspace tests **719 passed, 0 failed** (89 binaries), run in groups; one group ran again after a linker file error (LNK1318).
+  - React scenarios kept in `docs/wire/tools/node/startup/`.
+- **Gaps Still Existing**: cards 120, 191, 192 and 220 are still `todo`; 191 and 192 were not replayed in Rust; React's manual check `SR-1` is open; uncommitted.
+- **Why the Gap**: the user chose not to wait for `SR-1`; the cards depend on other `todo` cards.
+- **Positives / What Went Well**: running card 120 in the scratch copy found its wrong failure test before an executor did.
+- **Next Steps**: write cards 301-304; compare again if `SR-1` changes React's startup.
+
+## 2026-12-23 (stage renderer cards 301-304; PLAN-stage S3)
+- **Category**: Card writing
+- **Feature / Function**: cards 301 `css`, 302 `dissolve`, 303 `background`, 304 `layers` for `presenting-stage`, with ready sources and tests in `docs/wire/cards/src/stage-*.rs.txt`
+- **Problem / Request**: User: delete the older debug files, then write cards 301-304.
+- **Goal**: The pure parts of the stage renderer can be run by a small executor.
+- **Details**:
+  - Expected values come from React's `OutputView` and the CSS engine in Electron's Chromium (`docs/wire/tools/node/stage/`): 20 colours, 12 shadows, 8 strokes, the `ease-out` curve, 27 fade steps, 30 layer states.
+  - Replay in a scratch copy, in queue order: each card red, then green, clippy clean; 33 crate tests at the end.
+  - One difference from React, on purpose: a slide that is fading out after Clear does not get brighter when the next slide comes.
+  - Queue rows 301-304 are `todo`.
+  - Deleted 132 `.pdb` files (11.5 GB) from `target/debug/deps`: 84 older ones and 48 last written by this session's builds.
+- **Gaps Still Existing**: the cards are not run in the repo; colour names and shadows without a blur give no colour or shadow; cards 305-323 not written; uncommitted.
+- **Why the Gap**: the plan accepts only the colour and shadow forms that the templates use.
+- **Positives / What Went Well**: measuring in Chromium showed that an interrupted fade runs shorter, which the plan did not know.
+- **Next Steps**: run cards 301-304; write cards 305-308.
+
+## 2026-12-23/24 (wire run R1: Phase 1 cards and their deps, 93 of 94 done; 275 on hold)
+- **Category**: Logic wiring (card runs)
+- **Feature / Function**: PLAN-wire step R1; core js_text/regex cards, all infra + services trim cards, the whole `remote-server` crate (136-142, 209-211), control slices 106-120, 188-201, app 121, bind cards 122-126, 221-227, 233-245
+- **Problem / Request**: User: "read PLAN-wire.md and wire cards from phase 1 in PHASES.md".
+- **Goal**: Every Phase 1 (M1-M6.1) queue row and its transitive deps `done`.
+- **Details**:
+  - Closure: 57 Phase 1 rows not done, 94 with deps (36 from M9/M10/M11/M18/M19/M23/M33); 275 stays on hold.
+  - Executors: haiku for core/infra/remote small cards, sonnet for every ui/app card (haiku kept stopping on 10-minute ui stages); lead reviewed every card (values vs card, verbatim copies, steps log).
+  - Lead fixes: `format_deck_copyright` JS trim (165), card 118 values (stale-list autosave throttle, Bible reference fields), card 110/188 one fake per repeated call, 226 broadcast count 1 -> 7 (replayed without card 120), 192 call order (React loads concurrently), 112 clippy collapse.
+  - `wire.py`: `red` no longer counts E0786 / os error 1455 / 112 / LNK1180 as red (TDD, 45 tool tests OK); runbook now `CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0`.
+  - Disk: 40 -> 8 GB free at worst; fixed by deleting superseded exe/rlib and all `target/debug/**/*.pdb` after each card (`docs/wire/tools/review_card.sh`).
+  - Speed (2026-12-24, user asked why cards slowed from ~14 to ~26 min): `CARGO_INCREMENTAL=0` plus ~100 ui test relinks with debug info; switched to `CARGO_PROFILE_DEV_DEBUG=0` with the incremental cache on: ui cards 7 min start->done, PDBs 25 GB -> 2.5 GB.
+  - After the restart: cards 127-132, 183, 212-220, 229, 238, 239, 246, 250-254, 228, 276, 277 done (sonnet; haiku once ran `start` without the profile env and hit "rlib format").
+  - Final check: `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace` 1025 passed / 0 failed over 158 binaries; `cargo fmt --check` fails only on pre-existing `crates/ui/tests/bundled_fonts.rs`.
+  - Card 226's 7 broadcasts confirmed: React `initializeStudio` broadcasts 6 in the node harness (`docs/wire/tools/node/c226_init_broadcasts.mjs`), +1 deck sections.
+  - TEST_CASES.md: 26 Phase 1 manual items copied from presenting-app (M1-M6.1 + M9.1), unchecked.
+  - User decisions: 275 through the parity loop first; commit after the user's Phase 1 manual run; spike gstreamer-rs vs ffmpeg-next before choosing a video backend.
+- **Gaps Still Existing**: 275 on hold; `.slint` bind edits not screenshot-checked; `bundled_fonts.rs` unformatted; Phase 1 manual items not run; New Song dialog, output window and video playback still missing; uncommitted.
+- **Why the Gap**: the missing views and the video backend need user decisions and parity rounds; manual checks are the user's.
+- **Positives / What Went Well**: verbatim card sources made remote-server and bind cards near-mechanical; every agent-reported card defect was confirmed against React or node before a lead fix.
+- **Next Steps**: screenshot check of the bound window; user Phase 1 manual run; video backend spike plan; parity rounds for the 275 views.
+
+## 2026-12-24 (long lists build only the rows on screen; faster `cargo run`)
+- **Category**: Performance
+- **Feature / Function**: Songs, Presentations (grid, list), Media, Templates, Service plan, Slides (grid, list); `[profile.dev]`
+- **Problem / Request**: User: opening Songs freezes the window; make it 100x faster or name the floor; check the other panels with 1000 dummies.
+- **Goal**: Opening a panel does not depend on the length of its list.
+- **Details**:
+  - Cause: `for row in root.<list>` built every row. Slides List looped over all slides in every section.
+  - Window blocked, debug build: Songs with the user's 666 songs 1790 -> 78 ms; 1000 dummies: Slides list 5722 -> 228, Service 739 -> 36, Templates 446 -> 65, Slides grid 273 -> 233 (200 sections; 84-106 with 20), Presentations 169 -> 86, Media 112 -> 75.
+  - `Cargo.toml`: optimized dependencies and no debug info in dev. Songs with 666 dummies: 13-14 ms; release: 10-15 ms (the floor is one full redraw).
+  - Also fixed: a list scrolled down and then filtered shorter stayed past its end and looked empty.
+  - Tests: `crates/ui/tests/visible_rows.rs` (9), one in `bridge_songs.rs`; bench `cargo run -p presenting-app --example big_lists`.
+- **Gaps Still Existing**: arrangement chips and Inspector section rows are still built one per section; uncommitted.
+- **Why the Gap**: they matter only for decks with hundreds of sections.
+- **Positives / What Went Well**: measuring first showed that saving and refreshing (3-11 ms) were not the cause.
+- **Next Steps**: as in the entry above.
+
+## 2026-12-24 (right-click on an empty area opens no menu)
+- **Category**: Bug Fix
+- **Feature / Function**: `open-context-menu` in `control_window.slint`
+- **Problem / Request**: User: fix I1 of KNOWN_ISSUES.md, and say where I2 to I5 are useful.
+- **Goal**: Like React, an empty area shows no menu.
+- **Details**:
+  - A menu with no items is not shown. Checked in the real window: service, slides and songs empty areas open nothing; a slide opens its menu.
+  - Tests: 3 new. Three old tests asserted the bug (a menu at 200,200 with nothing there); they now right-click a slide.
+  - `presenting-ui` + `presenting-app`: 481 passed, clippy clean.
+  - KNOWN_ISSUES.md: I1 removed; I3 now lists every missing submenu, the other way to do it and the manual check it affects.
+- **Gaps Still Existing**: I2 to I5 are open; uncommitted.
+- **Why the Gap**: the user decides which to fix.
+- **Positives / What Went Well**: checking the callers showed that collections cannot be created anywhere in the app.
+- **Next Steps**: user decision on I3 before the Phase 1 manual run.
+
+## 2026-12-25 (submenus, new collections, display choice)
+- **Category**: Feature
+- **Feature / Function**: `UiContextMenuSurface` (both menus use it now), `ui::bind::collections`, `name_dialog.slint`
+- **Problem / Request**: User: build the submenus (KNOWN_ISSUES I3) before the Phase 1 manual run.
+- **Goal**: Every submenu React has in the wired menus works.
+- **Details** ([PLAN-submenus.md](../wire/PLAN-submenus.md)):
+  - Works now: Section Type, Set Slide Background, Verses per Slide, Collections (songs, decks, media), Output / Stage / Confidence Display.
+  - New dialog for a new collection; "+ Collection" (Presentations) and "+ Playlist" (Media) open it.
+  - A submenu opens on hover or click, goes left at the right window edge and scrolls when it is taller than the window (React runs off the screen).
+  - Also fixed: the app asked for the displays before its window existed, so every start showed "Displays are not available before the window opens." and the list was empty.
+  - Checked in the real window: slide, song and Window menus, the dialog, and choosing a display.
+  - `cargo test --workspace`: 1053 passed over 161 binaries; clippy clean.
+- **Gaps Still Existing**: no pixel comparison with React; no arrow keys in menus (I2); template menu (card 256); uncommitted.
+- **Why the Gap**: parity loop, I2 and card 256 are their own tasks.
+- **Positives / What Went Well**: starting the app as `main` does showed the display bug; no test had caught it.
+- **Next Steps**: user Phase 1 manual run, then commit.
+
+## 2026-12-25 (open questions answered; Bibles and phone remote page added)
+- **Category**: Planning
+- **Feature / Function**: PLAN-wire step R2, `resources/bibles`, `resources/remote`
+- **Problem / Request**: User: find open questions and what keeps cards on hold, and ask.
+- **Goal**: Every held row has a decision or a known wait.
+- **Details**:
+  - The app looked for Bibles and the phone remote page in `resources/`, where neither existed. Both copied from React; `diff -r` identical.
+  - User decisions: commit both folders; partial manual run, commit, then card 275; dialogs match React `main`; video spike after rows 301-314.
+- **Gaps Still Existing**: not started in the real app with the new files; uncommitted.
+- **Why the Gap**: no built program was in `target/debug`; the user's manual run covers it (M4-1).
+- **Positives / What Went Well**: checking the resource folders found a gap that would have failed M4-1.
+- **Next Steps**: user partial manual run (list of blocked items in PLAN-wire R2), then commit.
+
+## 2026-12-25 (known issues I2 to I12 fixed)
+- **Category**: Bug Fix
+- **Feature / Function**: window size, splitters, toasts, View menu, lock and recovery banners, Error Log, template menu, keyboard focus
+- **Problem / Request**: User, during the Phase 1 manual run: three recordings, "force error not showing", "can't resize my window", then "fix all that you already know".
+- **Goal**: Every issue in KNOWN_ISSUES.md known that day works in the real window.
+- **Details** ([PLAN-known-issues.md](../wire/PLAN-known-issues.md)):
+  - Window: edges resize it; half and quarter snap keep their size (minimum 960 x 500); narrow title bar keeps the window buttons.
+  - Splitters follow the pointer; the right column always shows its transport row and tabs.
+  - Toasts are inside the window; title bar error count and Error Log; banners for a locked library and a crashed session.
+  - View menu items for theme and mode reach Rust; the template card menu works (card 256, with its submenu).
+  - Tab, Enter, Space and arrow keys work on the controls and in dialogs (`primitives/focus.slint`).
+  - Checked in the real window on a scratch folder at 1440x900, 1280x720, 960x1032 and 960x516.
+  - Tests: 1032 passed without the `presenting-app` crate, then 43 passed for it; 0 failed; clippy clean.
+- **Gaps Still Existing**: a real mouse drag of the splitters and window edges; arrow keys in open menus, Tab to list rows (I2); controls cut off in a small window (I13); uncommitted.
+- **Why the Gap**: a mouse drag would have taken over the user's pointer; the rest is its own task.
+- **Positives / What Went Well**: screenshots at 960 px showed the window buttons cut off, which no test had caught.
+- **Next Steps**: user checks I5, I7 and I12, goes on with the manual run, then commit.
+
+## 2026-12-25 (minimum window width 1280 px)
+- **Category**: Bug Fix
+- **Feature / Function**: `smallest-width` in `control_window.slint`; `keep_smallest_width` in `crates/app/src/lib.rs`
+- **Problem / Request**: User: make the minimum width the longer one of the I6 recording (960 or about 1280 px).
+- **Goal**: The window is never narrower than 1280 px and does not jump at a later click.
+- **Details**:
+  - Windows' snap ignores the minimum, so the app widens the window at the snap and moves it left to stay on the screen.
+  - Checked in the real window with sizes set by a script: left half, right half, quarter.
+  - `cargo test --workspace`: 1078 passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: a real Win + arrow snap; a snapped window covers part of the one beside it; uncommitted.
+- **Why the Gap**: a real snap would have taken over the user's keyboard; 1280 px is wider than half the screen.
+- **Positives / What Went Well**: the size check showed the close button off the screen at the right half before the user met it.
+- **Next Steps**: user snaps the window left and right, goes on with the manual run, then commit.

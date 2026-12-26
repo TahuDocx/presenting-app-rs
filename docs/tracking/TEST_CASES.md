@@ -11,7 +11,13 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (core 24 · infra 26 · ui 10 + 8 + 4 · app 8 + E2E 3 test fns = 5 mirrored `m0-lockdown` checks); `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean (0 Rust + 0 Slint warnings); real `1440×900` Skia screenshots verified for Show Mode & `--ui-gallery`.
+Last run: 2026-12-25 (minimum width 1280 px) — `cargo test --workspace`: **1078 passed, 0 failed** over 159 test binaries; clippy clean.
+
+Earlier the same day (known issues I2 to I12) — `cargo test --workspace --exclude presenting-app`: **1032 passed, 0 failed** over 155 test binaries; clippy clean for the whole workspace. Then `cargo test -p presenting-app`, once the open app was closed: **43 passed, 0 failed**. Together 1075 passed, 0 failed.
+
+Earlier the same day (submenus) — `cargo test --workspace`: **1053 passed, 0 failed** over 161 test binaries; `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo fmt --check` fails only on `crates/ui/tests/bundled_fonts.rs` (unformatted before the wire plan). Run with `CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0`. The automated table below still lists only the M0 suites.
+
+Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (core 24 · infra 26 · ui 10 + 8 + 4 · app 8 + E2E 3 test fns = 5 mirrored `m0-lockdown` checks); `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean (0 Rust + 0 Slint warnings); real `1440×900` Skia screenshots verified for Show Mode & `--ui-gallery`.
 
 ---
 
@@ -59,13 +65,52 @@ Last run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (core
 - [x] **M0-3** Launching a second instance focuses the existing Control window instead of opening a second copy. *(2026-12-15 operator: no second copy, but first window not raised → fixed via winit `focus_window()`; repro script PASS 2/2; operator re-check PASS 2026-12-15)*
 - [x] **M0-4** Right-clicking anywhere in the window **never** opens a generic browser/OS popup; `Ctrl/Cmd+F5` reaches the app as Countdown Start/Pause (bare `F5` reaches the app but never reloads or starts the countdown); dragging across UI chrome does not highlight labels. *(2026-12-15 operator: right-click pass; shortcut label clipped → fixed, screenshot shows full `Ctrl+F5`; operator re-check PASS 2026-12-15)*
 
-### M0.1 — Present-Loop Primitives & State Broadcast Hub `[manual]`
-- [ ] **M0.1-1** Dev harness updates inline `OutputStage` cleanly with independent background/content fades, `Clear Background`, `Clear Slide`, `backgroundPriority` toggle, and `emptyBackground` (`black` / `logo` / `custom`) fallback cycling.
+<!-- Phase 1 items copied 2026-12-24 from presenting-app docs/tracking/TEST_CASES.md (same IDs; signed off
+there, unchecked here). Wording changed only where Electron-specific: `npm run dev` -> `cargo run -p
+presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app compare (rs Lesson
+2026-12-15). M9.1 is Phase 1 here because rs folded Workspace Layout v2 into M1. -->
 
-### M0.2 — Design Tokens, Offline Fonts & 22 UI Primitives `[manual]`
-- [ ] **M0.2-1** Opening the dev `--ui-gallery` view renders all 22 primitives and the 7 bundled offline font specimens cleanly with no missing glyphs.
-- [ ] **M0.2-2** Toggling Dark / Light mode in `--ui-gallery` updates UI surfaces while preserving clear contrast and visible 2px focus rings on keyboard navigation (`Tab`).
-- [ ] **M0.2-3** Right-clicking `TextInput`, `Textarea`, and the sample Slide `Card` in `--ui-gallery` opens dark studio-styled `ContextMenu` overlays.
+### M1 — Studio Shell, Integrated Titlebar/Menubar & Panel Architecture `[manual]`
+- [x] **M1-1** Launching `cargo run -p presenting-app` renders the ProPresenter 7 studio layout cleanly (36px integrated dark TitleBar with 6-menu Menubar, Show/Edit/Stage switcher, Output/Stage/Confidence toggles, theme toggle, Left Library/Service column, Center Slides panel, Right Preview + switched `Groups | Metadata | Overlays` Inspector, and Collapsible Bottom Bin).
+- [x] **M1-2** Dragging horizontal/vertical workspace splitters smoothly resizes panes without overflowing or trapping focus, and splitter sizes, theme choice, active bottom tab, and bottom-bin collapse state persist across restart.
+- [ ] **M1-3** Opening menus (`File · Edit · View · Presentation · Window · Help`), pressing `Ctrl/Cmd+J` to collapse/expand the Bottom Bin, pressing `F2`–`F4` to toggle Output/Stage/Confidence, and clicking window controls behave cleanly with dark menus/context menus and no native OS chrome.
+- [x] **M1-4** Clicking `Help → Force Error Test` displays a non-blocking bottom-right error toast, updates the TitleBar error log badge (`Error Log` modal opens cleanly), and appends the error to `appData/logs/`.
+- [x] **M9.1-1** At `1440×900`: Service Plan fills the top-left column, Slides sit center, Live Preview + Inspector right, and the Bottom Bin spans the full window width; compare against the React app at the same size.
+- [ ] **M9.1-2** Bottom Bin tabs read `Songs · Presentations · Media · Bible · Audio · Templates · Timers`; the `Songs` tab shows the `COLLECTIONS` sidebar (All Songs, collections, Recent, Flagged), search, tag pills, `+ New Song`, and the song table; `+ Service` and drag of a song row (and a Media card) into the Service Plan both add items; `Presentations` shows the M23.2 empty state.
+- [x] **M9.1-3** At `1280×720`: nothing clips; the Inspector scrolls inside the right column; the Bottom Bin and left/right splitters still resize and persist after restart.
+
+### M2 — Slides Grid, Live Preview, Transport & Context Menus `[manual]`
+- [x] **M2-1** Clicking a slide card, pressing `Next ›` / `‹ Prev` / `Next Group »`, or pressing `←` / `→` / `Space` presents live into `PreviewPanel` with the amber `LIVE` ring (with Preview auto-hugging its controls cleanly above Inspector); `Output Lock (M2)` freezes live output while allowing slide browsing/selection until unlocked.
+- [x] **M2-2** Right-clicking any slide card opens the dark `ContextMenu` with `Present Live`, `Duplicate Slide`, `Section Type ▸` submenu (recolors the thin top group bar live), and `Delete Slide`.
+- [x] **M2-3** Right-clicking the `PreviewPanel` stage opens the dark canvas `ContextMenu` (`Clear Content`, `Clear Background`, `Clear All`, `Program / Clear / Black / Logo`, `Lock Output`), and the per-layer clear row (`Content`, `Bg`, `Msg`, `Overlay`, `Audio`) clears individual layers cleanly.
+- [x] **M2-4** Switching `Grid ⇄ List` toggles card vs list layout cleanly, arrangement jump pills in `SlidesPanel` jump to sections, and switched Inspector tabs (`Groups | Metadata | Overlays`) edit section types, display deck metadata + `End of Deck` policy, and clear active overlays.
+
+### M3 — Songs Library + Lyrics Parser `[manual]`
+- [ ] **M3-1** Clicking `+` in `Libraries` (or `File ▸ Import Song…`) or dropping an OS `.txt` lyrics file opens `Import Song`, prompts `Max lines per slide`, strips inline `[Chord]` markers from slides/output, and saves `songs/<slug>/lyrics.txt` + `song.json`.
+- [x] **M3-2** Clicking a song row loads its slides cleanly into `SlidesPanel` (`Double-click` presents slide 1 live), and changing a section type in `InspectorPanel ▸ Groups` (or slide `Section Type ▸`) persists the section color across app restart.
+- [x] **M3-3** Right-clicking a song row opens the dark `ContextMenu` (`Present`, `Duplicate`, `Reveal in File Manager`, `Delete…`) with confirmation dialog guard (`confirmOnDelete`), and a corrupt `song.json` is skipped & flagged without blocking startup.
+
+### M3.1 — New Song + Song Properties Modal `[manual]`
+- [ ] **M3.1-1** Create a new song via `+` (`New Song`), `File ▸ New Song`, or `Ctrl/Cmd+N` (prompting `Max lines per slide`), edit properties/tags and rename title in `SongPropertiesModal` while keeping the disk folder `slug` immutable across restart, and delete with the confirmation modal guard.
+
+### M4 — Bible Bin (Pre-Built SQLite FTS5 Bibles) `[manual]`
+- [x] **M4-1** Open the Bottom Bin `Bible` tab to confirm `KJV` and `WEB` are ready immediately without a build step, type `John 3:16-18` / `Jude 24` / `Judges 6:12`, switch between `KJV` and `WEB`, and browse Book → Chapter → Verse columns (incl. `Shift+click` range select).
+- [ ] **M4-2** Present verses via `Present`, double-click, or right-click `ContextMenu` (`Present Verse(s)` · `Add to Service` · `Copy Reference & Text` · `Verses per Slide ▸`), and toggle `Verses / slide` and `Superscript` live in `SlidesPanel` and `PreviewPanel`.
+
+### M5 — Media Bin, Native Video Decode & Service Playlists `[manual]`
+- [ ] **M5-1** Drop/import a `.mov`/`.mkv`/HEVC clip and an image/audio file outside the Media Folder into Bottom Bin `Media`: verify `! outside` warning badge, single-click scrubbable `PREVIEW · 1×` strip without pushing live, double-click live background behind lyrics, `Copy into Media Folder`, and `Transcode to MP4…` progress bar producing smooth playback.
+- [ ] **M5-2** Right-click media cards and service rows to verify dark `ContextMenu` actions (`Set as Background` / `Play Audio` / `Add to Service` / `Copy into Media Folder` / `Collections` / `Reveal in File Manager` / `Transcode to MP4…` / `Remove`; and `Present` / `Edit Note…` / `Move Up` / `Move Down` / `Duplicate Item` / `Remove from Service`).
+- [ ] **M5-3** Build a mixed Service Plan (Song + Bible passage + Media + Operator Note), drag or move items to reorder, set `Inspector ▸ Metadata ▸ End of Deck` = `Advance to next item` and step past the last slide to jump cleanly into the next item, then restart the app to confirm `reopenLastOnStartup` restores the service plan and notes.
+- [ ] **M5-4** Right-click a video and an audio item in `Media` (and in `Service Plan`), toggle `Loop Playback` on/off: confirm badge updates (`LOOP` ⇄ `VID`, `AUD` ⇄ `AUD · LOOP`), live playing video/audio updates without restarting, non-looping video/audio stops at end, still images omit `Loop Playback`, and the choice persists across restart.
+
+### M6 — Show States, Per-Layer Fade Transitions & Rebindable Keyboard Shortcuts `[manual]`
+- [ ] **M6-1** Present lyrics over a background, then toggle `Ctrl+B` Black, `Ctrl+L` Logo (after Media `Set as Logo` on an image), `Clear`, and `Ctrl+K` Clear All: each state switches and restores cleanly with fades and no black dip; Preview right-click `Clear Logo Media` falls back to the built-in LOGO badge.
+- [ ] **M6-2** Step slides and swap backgrounds: the background fades in on top of the old one (old removed only once the new is solid) while lyrics cross-dissolve independently; both look smooth and distinct.
+- [ ] **M6-3** Open `Edit ▸ Keyboard Shortcuts…`: record a second binding for an action, remove one, switch `Prev / Next arrows` to `Up / Down`, `Reset Defaults`, restart and confirm persistence; confirm shortcuts never fire while typing in search/text fields or while recording.
+
+### M6.1 — Library Organization & Folder Watcher `[manual]`
+- [ ] **M6.1-1** Add tags (Song Properties) and collections (row right-click `Collections ▸`, `New Collection…`), then use the `All · Recent · Flagged · <tag>` pills and the Collections list; present a song and confirm it appears first under `Recent`, also after a restart.
+- [x] **M6.1-2** With a song open (and live), edit its `lyrics.txt` in an external text editor and save: the library and the open deck update within about a second, Output keeps the projected slide until you present again, and saving inside the app does not trigger an extra reload.
 
 ---
 
