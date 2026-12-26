@@ -4,9 +4,9 @@
 //! counts as loaded and draws nothing.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use presenting_core::stage_host::{STAGE_HEIGHT, STAGE_WIDTH};
 use presenting_core::types::{BackgroundFit, BackgroundKind};
@@ -17,6 +17,8 @@ use skia_safe::{
 
 /// Memory for pictures that are not on screen; the least recently used ones go first.
 const CACHE_LIMIT_BYTES: usize = 256 * 1024 * 1024;
+/// Pictures a store reads at the same time; a slide grid asks for dozens at once.
+const READERS: usize = 3;
 
 /// What the loader gives for a source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,11 +39,21 @@ enum Picture {
   Broken,
 }
 
+/// Pictures that wait for a reader, the newest last, and the number of running readers.
+#[derive(Default)]
+struct Queue {
+  waiting: Vec<(String, BackgroundKind)>,
+  readers: usize,
+}
+
 /// The pictures of the stage by address.
 ///
 /// shortcut: a file that changes on disk keeps its old picture until it leaves the cache.
 pub struct PictureStore {
   loader: PictureLoader,
+  /// Larger pictures are made smaller, as long as they still cover a 16:9 frame of this width.
+  max_width: u32,
+  queue: Arc<Mutex<Queue>>,
   pictures: HashMap<String, Picture>,
   sender: Sender<(String, Option<Image>)>,
   receiver: Receiver<(String, Option<Image>)>,
@@ -52,12 +64,14 @@ pub struct PictureStore {
 }
 
 impl PictureStore {
-  /// A store that reads with `loader`.
+  /// A store that reads with `loader` for frames up to `max_width` pixels wide.
   #[must_use]
-  pub fn new(loader: PictureLoader) -> Self {
+  pub fn new(loader: PictureLoader, max_width: u32) -> Self {
     let (sender, receiver) = mpsc::channel();
     Self {
       loader,
+      max_width,
+      queue: Arc::default(),
       pictures: HashMap::new(),
       sender,
       receiver,
@@ -67,24 +81,35 @@ impl PictureStore {
     }
   }
 
-  /// Starts to load `src` unless it is known. A video gives its still picture.
+  /// Starts to load `src` unless it is known; the newest request goes first. A video gives its still
+  /// picture.
   ///
   /// # Side Effects
-  /// Starts a thread, which ends by itself.
+  /// May start a thread, which ends by itself when nothing waits.
   pub fn request(&mut self, src: &str, kind: BackgroundKind) {
     if self.pictures.contains_key(src) {
       return;
     }
     self.pictures.insert(src.to_string(), Picture::Loading);
+    let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
+    queue.waiting.push((src.to_string(), kind));
+    if queue.readers == READERS {
+      return;
+    }
+    queue.readers += 1;
+    drop(queue);
     let (loader, sender) = (Arc::clone(&self.loader), self.sender.clone());
-    let (finished, src) = (Arc::clone(&self.finished), src.to_string());
+    let (finished, queue) = (Arc::clone(&self.finished), Arc::clone(&self.queue));
+    let max_width = self.max_width;
     std::thread::spawn(move || {
-      let image = read(&loader, &src, kind);
-      if image.is_none() {
-        tracing::warn!(%src, "Could not read a stage picture");
+      while let Some((src, kind)) = next_waiting(&queue) {
+        let image = read(&loader, &src, kind, max_width);
+        if image.is_none() {
+          tracing::warn!(%src, "Could not read a stage picture");
+        }
+        let _ = sender.send((src, image));
+        finished.fetch_add(1, Ordering::Release);
       }
-      let _ = sender.send((src, image));
-      finished.fetch_add(1, Ordering::Release);
     });
   }
 
@@ -173,20 +198,32 @@ impl PictureStore {
   }
 }
 
+/// The newest waiting picture. `None` ends the reader: it no longer counts as running.
+fn next_waiting(queue: &Mutex<Queue>) -> Option<(String, BackgroundKind)> {
+  let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
+  let next = queue.waiting.pop();
+  if next.is_none() {
+    queue.readers -= 1;
+  }
+  next
+}
+
 /// Reads and decodes one picture; a format Skia does not know comes as a still.
-fn read(loader: &PictureLoader, src: &str, kind: BackgroundKind) -> Option<Image> {
-  let from = |source| loader(src, source).and_then(|bytes| decode(&bytes));
+fn read(loader: &PictureLoader, src: &str, kind: BackgroundKind, max_width: u32) -> Option<Image> {
+  let from = |source| loader(src, source).and_then(|bytes| decode(&bytes, max_width));
   match kind {
     BackgroundKind::Image => from(PictureSource::File).or_else(|| from(PictureSource::Still)),
     BackgroundKind::Video => from(PictureSource::Still),
   }
 }
 
-/// Decodes `bytes`, not larger than the stage needs, with smaller copies for sharp small frames.
-fn decode(bytes: &[u8]) -> Option<Image> {
+/// Decodes `bytes`, not larger than a frame of `max_width` needs, with smaller copies for sharp small
+/// frames.
+fn decode(bytes: &[u8], max_width: u32) -> Option<Image> {
   let image = Image::from_encoded(Data::new_copy(bytes))?;
   let (width, height) = (image.width() as f32, image.height() as f32);
-  let scale = (STAGE_WIDTH as f32 / width).max(STAGE_HEIGHT as f32 / height);
+  let max_height = (max_width * STAGE_HEIGHT).div_ceil(STAGE_WIDTH);
+  let scale = (max_width as f32 / width).max(max_height as f32 / height);
   let image = if scale < 1.0 {
     let size = (
       (width * scale).round().max(1.0),

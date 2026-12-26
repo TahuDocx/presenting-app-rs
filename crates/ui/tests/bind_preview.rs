@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use presenting_core::stage_host::{StageFrame, StageRenderHost};
+use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail};
 use presenting_core::types::OutputState;
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlWindow, PreviewBridge};
@@ -47,8 +47,15 @@ impl StageRenderHost for FakeStage {
     StageFrame::black(width)
   }
 
-  fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> StageFrame {
-    StageFrame::black(width)
+  fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> Thumbnail {
+    Thumbnail {
+      frame: StageFrame::black(width),
+      is_complete: true,
+    }
+  }
+
+  fn thumbnails_changed(&mut self) -> bool {
+    false
   }
 }
 

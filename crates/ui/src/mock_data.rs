@@ -3,14 +3,11 @@
 //! Invariant: nothing in `src` calls this module; the tests in `crates/ui/tests` do.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 use presenting_core::timer_names::resolve_timer_label;
-use slint::{Color, ModelRc, SharedString, VecModel};
+use slint::{ModelRc, VecModel};
 
-use crate::generated::{
-  BibleVerseData, ServiceItemData, SlideCardData, TemplateCardData, TimerRowData,
-};
+use crate::generated::{BibleVerseData, ServiceItemData, TemplateCardData, TimerRowData};
 
 /// Builds the 6 demo Service Plan items matching `presenting-app` Show mode.
 #[must_use]
@@ -78,163 +75,6 @@ pub fn build_service_items() -> ModelRc<ServiceItemData> {
     },
   ];
   ModelRc::new(VecModel::from(items))
-}
-
-/// Helper for building a demo slide card.
-#[allow(clippy::too_many_arguments)]
-fn slide_card(
-  flat_index: i32,
-  section_id: &str,
-  section_label: &str,
-  section_type: &str,
-  show_section_label: bool,
-  line_1: &str,
-  line_2: &str,
-  has_bg: bool,
-) -> SlideCardData {
-  SlideCardData {
-    id: SharedString::from(format!("slide-{}", flat_index + 1)),
-    flat_index,
-    number_label: SharedString::from(format!("{:02}", flat_index + 1)),
-    section_id: SharedString::from(section_id),
-    section_label: SharedString::from(section_label),
-    section_type: SharedString::from(section_type),
-    show_section_label,
-    line_1: SharedString::from(line_1),
-    line_2: SharedString::from(line_2),
-    is_live: flat_index == 1,
-    is_selected: flat_index == 1,
-    has_bg,
-    bg_color_a: Color::from_rgb_u8(20, 31, 56),
-    bg_color_b: Color::from_rgb_u8(8, 12, 24),
-  }
-}
-
-/// Builds the 12 demo slides of "Amazing Grace" across 6 section groups.
-#[must_use]
-pub fn build_demo_slides() -> Rc<VecModel<SlideCardData>> {
-  Rc::new(VecModel::from(vec![
-    slide_card(
-      0,
-      "v1",
-      "Verse 1",
-      "verse",
-      true,
-      "Amazing grace,",
-      "how sweet the sound",
-      false,
-    ),
-    slide_card(
-      1,
-      "v1",
-      "Verse 1",
-      "verse",
-      false,
-      "Amazing grace, how sweet the sound",
-      "That saved a wretch like me",
-      true,
-    ),
-    slide_card(
-      2,
-      "ch1",
-      "Chorus",
-      "chorus",
-      true,
-      "My chains are gone,",
-      "I've been set free",
-      false,
-    ),
-    slide_card(
-      3,
-      "ch1",
-      "Chorus",
-      "chorus",
-      false,
-      "My God, my Savior",
-      "has ransomed me",
-      false,
-    ),
-    slide_card(
-      4,
-      "v2",
-      "Verse 2",
-      "verse",
-      true,
-      "'Twas grace that taught",
-      "my heart to fear",
-      false,
-    ),
-    slide_card(
-      5,
-      "v2",
-      "Verse 2",
-      "verse",
-      false,
-      "And grace my fears",
-      "relieved",
-      false,
-    ),
-    slide_card(
-      6,
-      "br",
-      "Bridge",
-      "bridge",
-      true,
-      "Praise God, praise God",
-      "from whom all blessings flow",
-      true,
-    ),
-    slide_card(
-      7,
-      "br",
-      "Bridge",
-      "bridge",
-      false,
-      "Praise Him above,",
-      "ye heavenly host",
-      true,
-    ),
-    slide_card(
-      8,
-      "ch2",
-      "Chorus",
-      "chorus",
-      true,
-      "My chains are gone,",
-      "I've been set free",
-      false,
-    ),
-    slide_card(
-      9,
-      "ch2",
-      "Chorus",
-      "chorus",
-      false,
-      "And like a flood",
-      "His mercy reigns",
-      false,
-    ),
-    slide_card(
-      10,
-      "tag",
-      "Tag",
-      "tag",
-      true,
-      "Unending love,",
-      "amazing grace",
-      false,
-    ),
-    slide_card(
-      11,
-      "tag",
-      "Tag",
-      "tag",
-      false,
-      "When we've been there",
-      "ten thousand years",
-      false,
-    ),
-  ]))
 }
 
 /// Builds the demo Bible chapter (John 3, 36 verses) for BottomBin ▸ BibleTab; verses 16-18 are selected.

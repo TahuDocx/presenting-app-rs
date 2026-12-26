@@ -6,8 +6,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use presenting_core::output_diff::diff_output_state;
-use presenting_core::stage_host::{STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost};
-use presenting_core::types::{BackgroundFit, BackgroundSpec, OutputState, TextAlign, TextStyle};
+use presenting_core::stage_host::{
+  STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost, Thumbnail,
+};
+use presenting_core::types::{
+  BackgroundFit, BackgroundKind, BackgroundSpec, OutputState, TextAlign, TextStyle,
+};
 use skia_safe::{
   AlphaType, Canvas, Color, Color4f, ColorType, Image, ImageInfo, Paint, RRect, Rect, surfaces,
 };
@@ -27,6 +31,10 @@ const LOGO_BACKDROP: Color = Color::from_rgb(0x0D, 0x0B, 0x08);
 const CARD_FILL: Color = Color::from_rgb(0x1E, 0x1B, 0x15);
 const CARD_BORDER: Color = Color::from_rgb(0x47, 0x43, 0x39);
 const CARD_TEXT: Color = Color::from_rgb(0xFA, 0xFA, 0xF9);
+
+/// Pictures for slide cards are read for this width: a card is at most about 250 px wide, twice that
+/// on a dense screen, and a grid on a large screen shows over a hundred.
+const CARD_PICTURE_WIDTH: u32 = 640;
 
 /// A layer that was drawn once: key, frame width and picture.
 type Drawn = (u64, u32, Image);
@@ -107,6 +115,8 @@ impl Shown {
 /// plan. Videos show one still picture until the video plan.
 pub struct StageRenderer {
   tools: Tools,
+  /// Small pictures for thumbnails, so a large grid never pushes out or delays a live picture.
+  card_pictures: PictureStore,
   shown: Option<Shown>,
   content_layers: Vec<Drawn>,
   is_stale: bool,
@@ -123,9 +133,10 @@ impl StageRenderer {
   #[must_use]
   pub fn with_loader(loader: PictureLoader) -> Self {
     Self {
+      card_pictures: PictureStore::new(Arc::clone(&loader), CARD_PICTURE_WIDTH),
       tools: Tools {
         fonts: FontBook::new(),
-        pictures: PictureStore::new(loader),
+        pictures: PictureStore::new(loader, STAGE_WIDTH),
       },
       shown: None,
       content_layers: Vec::new(),
@@ -137,20 +148,6 @@ impl StageRenderer {
   #[must_use]
   pub fn is_loading(&self) -> bool {
     self.tools.pictures.is_loading()
-  }
-
-  /// Asks for the pictures of `state`, so they are there when the layers are drawn.
-  fn request_pictures(&mut self, state: &OutputState) {
-    let plan = plan_layers(state, false);
-    for spec in plan.background.into_iter().chain(logo_picture(state)) {
-      self.tools.pictures.request(&spec.src, spec.kind);
-    }
-    let elements = plan.slide_backgrounds.into_iter();
-    for element in elements.chain(foreground_elements(state)) {
-      if let Some((src, kind)) = picture_of(element) {
-        self.tools.pictures.request(src, kind);
-      }
-    }
   }
 
   /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
@@ -213,7 +210,10 @@ impl StageRenderHost for StageRenderer {
         }
       }
     }
-    self.request_pictures(&next);
+    // Ask now, so they are there when the layers are drawn.
+    for (src, kind) in pictures_of(&next, false) {
+      self.tools.pictures.request(src, kind);
+    }
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
@@ -283,8 +283,8 @@ impl StageRenderHost for StageRenderer {
     frame
   }
 
-  fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> StageFrame {
-    self.tools.pictures.collect();
+  fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> Thumbnail {
+    std::mem::swap(&mut self.tools.pictures, &mut self.card_pictures);
     let mut frame = StageFrame::black(width);
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let tools = &mut self.tools;
@@ -306,8 +306,32 @@ impl StageRenderHost for StageRenderer {
       }
     });
     log_failure(drawn);
-    frame
+    std::mem::swap(&mut self.tools.pictures, &mut self.card_pictures);
+    let is_complete = pictures_of(state, true)
+      .into_iter()
+      .all(|(src, _)| self.card_pictures.is_decoded(src));
+    Thumbnail { frame, is_complete }
   }
+
+  fn thumbnails_changed(&mut self) -> bool {
+    self.card_pictures.collect()
+  }
+}
+
+/// Address and kind of every picture that `state` draws.
+fn pictures_of(state: &OutputState, is_thumbnail: bool) -> Vec<(&str, BackgroundKind)> {
+  let plan = plan_layers(state, is_thumbnail);
+  // The live logo is asked for before it shows; a thumbnail draws only what shows.
+  let logo = logo_picture(state).filter(|_| plan.logo || !is_thumbnail);
+  let backgrounds = plan.background.into_iter().chain(logo);
+  let backgrounds = backgrounds.map(|spec| (spec.src.as_str(), spec.kind));
+  let elements = plan.slide_backgrounds.into_iter();
+  let elements = elements.chain(
+    foreground_elements(state)
+      .into_iter()
+      .filter(|_| plan.content || !is_thumbnail),
+  );
+  backgrounds.chain(elements.filter_map(picture_of)).collect()
 }
 
 fn log_failure(drawn: presenting_core::AppResult<()>) {

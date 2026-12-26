@@ -33,6 +33,7 @@ mod preview;
 mod preview_menu;
 mod service;
 mod service_menu;
+mod slide_pictures;
 mod slides;
 mod slides_menu;
 mod songs;
@@ -58,6 +59,7 @@ pub struct Studio {
   clock: Cell<fn() -> i64>,
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
+  cards: RefCell<slide_pictures::SlidePictures>,
   me: Weak<Studio>,
 }
 
@@ -86,10 +88,12 @@ impl Studio {
       clock: Cell::new(system_now_ms),
       effects: RefCell::new(None),
       stage: RefCell::new(None),
+      cards: RefCell::default(),
       me: me.clone(),
     });
     wire(window, &studio);
     refresh(window, &studio.state());
+    studio.cards.borrow_mut().sync(&studio.state());
     studio
   }
 
@@ -112,18 +116,53 @@ impl Studio {
     }
     if let Some(window) = self.window.upgrade() {
       refresh(&window, &state);
+      if self.cards.borrow_mut().sync(&state) {
+        slide_pictures::show_again(&window);
+      }
     }
     drop(state);
     self.draw_stage();
   }
 
-  /// Show the live preview with `host` from now on; without one its text stays empty.
+  /// Show the live preview and the slide cards with `host` from now on; without one they stay empty.
   ///
   /// # Side Effects
   /// Draws the first picture.
   pub fn set_stage(&self, host: Box<dyn StageRenderHost>) {
     self.stage.replace(Some(preview::PreviewStage::new(host)));
     self.draw_stage();
+    self.cards.borrow_mut().clear();
+    if let Some(window) = self.window.upgrade() {
+      slide_pictures::show_again(&window);
+    }
+  }
+
+  /// Picture of slide card `index`, `width` pixels wide; empty without a renderer.
+  fn card_picture(&self, index: usize, width: u32) -> slint::Image {
+    let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
+    else {
+      return slint::Image::default();
+    };
+    stage.as_mut().map_or_else(slint::Image::default, |stage| {
+      cards.get(stage.host(), index, width)
+    })
+  }
+
+  /// Draw the cards again that waited for a media file, once one was loaded.
+  fn refresh_cards(&self) {
+    let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
+    else {
+      return;
+    };
+    let is_new = stage
+      .as_mut()
+      .is_some_and(|stage| stage.host().thumbnails_changed());
+    if is_new
+      && cards.drop_incomplete()
+      && let Some(window) = self.window.upgrade()
+    {
+      slide_pictures::show_again(&window);
+    }
   }
 
   /// Bring the preview picture up to date. While an action runs, `dispatch` does it afterwards.
@@ -201,6 +240,7 @@ impl Studio {
   pub fn tick(self: &Rc<Self>) {
     self.collect_jobs();
     self.draw_stage(); // a picture may have been loaded
+    self.refresh_cards();
     let now_ms = (self.clock.get())();
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
@@ -318,6 +358,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   overlays::wire(window, studio);
   service::wire(window, studio);
   slides::wire(window, studio);
+  slide_pictures::wire(window, studio);
   preview::wire(window, studio);
   inspector::wire(window, studio);
   songs::wire(window, studio);

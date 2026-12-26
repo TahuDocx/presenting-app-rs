@@ -16,7 +16,7 @@ export struct SlideGroupData {
   count-label: string,
 }
 
-// List row texts, parallel to the slides; without them the row uses the card's two lines.
+// List row texts, parallel to the slides.
 export struct SlideRowData {
   summary: string,
   lines-label: string,
@@ -40,6 +40,9 @@ export global SlidesBridge {
   in property <[color]> chip-colors: [];
   in property <[color]> group-colors: [];
   in property <[color]> slide-colors: [];
+  // Picture of the card at `index` in the logical `width`; asked again when `revision` changes.
+  pure callback card-picture(index: int, width: length, revision: int) -> image;
+  in-out property <int> card-revision: 0;
   callback view-selected(int);
   callback chip-clicked(int);
   callback slide-double-clicked(int);
@@ -200,7 +203,6 @@ export component SlidesPanel inherits Rectangle {
         private property <int> cols: max(1, floor((avail-w + gap) / 186px));
         private property <length> card-w: (avail-w - gap * (cols - 1)) / cols;
         private property <length> thumb-h: card-w * 9 / 16;
-        private property <length> thumb-font: card-w * 64 / 1920;
         private property <length> card-h: Math.ceil((4px + 27px + thumb-h) / 1px) * 1px; // whole pixels, like React's laid-out grid
         private property <int> rows: root.slides.length == 0 ? 1 : floor((root.slides.length + cols - 1) / cols);
         // React grid: the live card's 2px border makes its row 2px taller; the other cards stretch to it.
@@ -214,7 +216,7 @@ export component SlidesPanel inherits Rectangle {
         private property <int> first: max(0, floor((self.scroll-y - live-extra - pad) / (card-h + gap))) * cols;
         private property <int> on-screen: (ceil(self.height / (card-h + gap)) + 2) * cols;
 
-        for slot in max(0, min(on-screen, root.slides.length - first)): Rectangle {
+        for slot in max(0, min(on-screen, root.slides.length - first)): card := Rectangle {
           private property <int> idx: first + slot;
           private property <SlideCardData> slide: root.slides[idx];
           private property <int> col-idx: mod(idx, cols);
@@ -327,35 +329,18 @@ export component SlidesPanel inherits Rectangle {
             // 16:9 Theme-Independent Display Thumbnail (Preview == Output)
             Rectangle {
               vertical-stretch: 1;
-              background: slide.has-bg
-                ? @linear-gradient(135deg, slide.bg-color-a 0%, slide.bg-color-b 100%)
-                : Tokens.display-bg;
+              background: Tokens.display-bg;
 
-              VerticalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                alignment: center;
-                spacing: 0px;
-
-                if slide.line-1 != "": Text {
-                  text: slide.line-1;
-                  font-family: Tokens.font-ui;
-                  font-size: thumb-font; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage, scaled to the card
-                  font-weight: 600;
-                  color: Tokens.display-text;
-                  horizontal-alignment: center;
-                  wrap: word-wrap;
-                }
-
-                if slide.line-2 != "": Text {
-                  text: slide.line-2;
-                  font-family: Tokens.font-ui;
-                  font-size: thumb-font; // React DEFAULT_TEMPLATE: 64 px on the 1920 px stage, scaled to the card
-                  font-weight: 600;
-                  color: Tokens.display-text;
-                  horizontal-alignment: center;
-                  wrap: word-wrap;
-                }
+              // The stage renderer's picture, the same as in the live preview.
+              // On whole screen pixels, or its small text gets smeared; 1 px wider on both sides, under the
+              // border, so it also fills the 2 px taller live card.
+              Image {
+                x: round(card.x / 1phx) * 1phx - card.x - 1px;
+                y: 0px;
+                width: ceil(card-w / 1phx) * 1phx + 2px;
+                height: round(self.width * 9 / 16 / 1phx) * 1phx;
+                image-fit: fill;
+                source: SlidesBridge.card-picture(idx, self.width, SlidesBridge.card-revision);
               }
             }
           }
@@ -474,7 +459,6 @@ export component SlidesPanel inherits Rectangle {
                 private property <int> idx: group.first + from + slot;
                 private property <SlideCardData> slide: root.slides[idx];
                 private property <bool> is-live-row: idx == root.active-slide-index;
-                private property <bool> has-text: idx < SlidesBridge.rows.length;
 
                 x: 9px;
                 y: 35px + (from + slot) * 42px;
@@ -520,8 +504,7 @@ export component SlidesPanel inherits Rectangle {
 
                     Text {
                       horizontal-stretch: 1;
-                      text: has-text ? SlidesBridge.rows[idx].summary
-                        : slide.line-2 != "" ? (slide.line-1 + " · " + slide.line-2) : slide.line-1;
+                      text: SlidesBridge.rows[idx].summary;
                       font-family: Tokens.font-ui;
                       font-size: Tokens.font-size-13;
                       font-weight: is-live-row ? 600 : 500;
@@ -551,8 +534,7 @@ export component SlidesPanel inherits Rectangle {
                     }
 
                     if !is-live-row: Text {
-                      text: has-text ? SlidesBridge.rows[idx].lines-label
-                        : slide.line-2 != "" ? "2 lines" : "1 line";
+                      text: SlidesBridge.rows[idx].lines-label;
                       font-family: Tokens.font-ui;
                       font-size: Tokens.font-size-11;
                       color: Tokens.text-muted;

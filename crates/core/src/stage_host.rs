@@ -40,6 +40,16 @@ impl StageFrame {
   }
 }
 
+/// A still picture of a state, for a slide card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Thumbnail {
+  /// The picture.
+  pub frame: StageFrame,
+  /// False while a media file of the state is still being read: draw it again when
+  /// `StageRenderHost::thumbnails_changed` is true.
+  pub is_complete: bool,
+}
+
 /// Draws `OutputState` for a window. `app` implements it with `presenting-stage`, so `ui` needs no
 /// renderer dependency. `now_ms` is any clock that never goes back, in milliseconds.
 pub trait StageRenderHost {
@@ -50,7 +60,9 @@ pub trait StageRenderHost {
   /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame;
   /// Returns `state` as a still picture `width` pixels wide: no fades, videos as poster frames.
-  fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> StageFrame;
+  fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> Thumbnail;
+  /// Returns true once after media files for thumbnails were loaded.
+  fn thumbnails_changed(&mut self) -> bool;
 }
 
 #[cfg(test)]

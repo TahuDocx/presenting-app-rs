@@ -1370,3 +1370,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: a test run stood still for 1 h 40 min: a suspended `reg.exe` held the runner's pipe open. `run_tests.py` now writes to files.
 - **Positives / What Went Well**: a test that failed only sometimes showed that an old missing picture was read again.
 - **Next Steps**: user checks pictures and fades, then commit; step 2c follows.
+
+## 2026-12-26 (slide cards show the same picture as the live preview)
+- **Category**: Bug Fix
+- **Feature / Function**: `ui::bind::slide_pictures`; `SlidesBridge.card-picture`; `StageRenderHost::render_thumbnail`, `thumbnails_changed`; `ControlState::deck_template`
+- **Problem / Request**: User: the slide grid shows a slide differently from the preview panel (I27, I15).
+- **Goal**: Card and preview show the same picture, as in React, where `OutputView` draws both.
+- **Details**:
+  - A card asks the stage renderer for its picture when it comes on screen; it is drawn again only after a change.
+  - Cards use the template the slide would be presented with, before any slide is live (React fix 3cd4f7e).
+  - Cards have their own store of small pictures; a store reads three files at the same time at most.
+  - A test compares card and preview for songs, verses and a lower third. Bench: 1000 slides open in 0.15 s (debug build).
+  - Checked in the real window: song, verse, picture and video background, live card. 1140 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: messages, alerts, timers and props (rest of step 2c); template cards; uncommitted.
+- **Why the Gap**: the cards were the user's complaint, so they came first and can be checked alone.
+- **Positives / What Went Well**: a look at 3x zoom found smeared letters and a black line that no test saw.
+- **Next Steps**: user checks the cards, then commit; the overlays of step 2c follow.

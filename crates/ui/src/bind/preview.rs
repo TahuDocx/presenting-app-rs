@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
-use presenting_core::stage_host::StageRenderHost;
+use presenting_core::stage_host::{StageFrame, StageRenderHost};
 use presenting_core::timers::format_timer_clock;
 use presenting_core::types::{AudioStatus, OutputState, ShowState};
 use slint::{ComponentHandle, Image, SharedPixelBuffer, Timer, TimerMode};
@@ -152,9 +152,19 @@ impl PreviewStage {
     }
     self.width = width;
     let frame = self.host.render(now_ms, width);
-    let pixels = SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height);
-    bridge.set_frame(Image::from_rgba8_premultiplied(pixels));
+    bridge.set_frame(to_image(&frame));
   }
+
+  /// The renderer, for the slide cards.
+  pub(super) fn host(&mut self) -> &mut dyn StageRenderHost {
+    self.host.as_mut()
+  }
+}
+
+/// `frame` as a picture for Slint.
+pub(super) fn to_image(frame: &StageFrame) -> Image {
+  let pixels = SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height);
+  Image::from_rgba8_premultiplied(pixels)
 }
 
 /// Copy the state to the panel's properties.

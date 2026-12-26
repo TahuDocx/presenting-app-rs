@@ -158,7 +158,10 @@ fn stage_frames_missing_and_unknown_pictures() {
   load(&mut stage, &scene("song", Some("webp")));
   let gone = ("gone".to_string(), PictureSource::File);
   let count = asked.lock().unwrap().iter().filter(|a| **a == gone).count();
-  assert_eq!(count, 1, "a missing picture that fades out is not read again");
+  assert_eq!(
+    count, 1,
+    "a missing picture that fades out is not read again"
+  );
 
   let mut video = scene("song", None);
   video.background = Some(picture(BackgroundKind::Video, "clip"));
@@ -280,8 +283,87 @@ fn stage_frames_thumbnail_has_no_fade_and_leaves_the_live_picture_alone() {
   load(&mut stage, &scene("song", Some("green")));
   stage.render(1000, WIDTH);
   stage.render(1400, WIDTH);
-  let small = stage.render_thumbnail(&scene("song", Some("red")), 160);
+  let small = thumbnail(&mut stage, &scene("song", Some("red")), 160);
   assert_eq!((small.width, corner(&small)), (160, [255, 0, 0]));
   assert!(!stage.needs_frame(1500));
   assert_eq!(corner(&stage.render(1500, WIDTH)), [0, 255, 0]);
+}
+
+/// The thumbnail of `state` once its pictures are loaded.
+fn thumbnail(stage: &mut StageRenderer, state: &OutputState, width: u32) -> StageFrame {
+  let limit = Instant::now() + Duration::from_secs(10);
+  loop {
+    let thumbnail = stage.render_thumbnail(state, width);
+    if thumbnail.is_complete {
+      return thumbnail.frame;
+    }
+    while !stage.thumbnails_changed() {
+      assert!(Instant::now() < limit, "a picture was never loaded");
+      std::thread::sleep(Duration::from_millis(2));
+    }
+  }
+}
+
+#[test]
+fn stage_frames_thumbnail_equals_the_live_picture() {
+  for (name, src) in [
+    ("song", None),
+    ("song", Some("green")),
+    ("verse", None),
+    ("verses", Some("blue")),
+    ("lower", Some("red")),
+  ] {
+    let (mut stage, _) = renderer();
+    let state = scene(name, src);
+    load(&mut stage, &state);
+    let live = stage.render(0, 254);
+    let card = thumbnail(&mut stage, &state, 254);
+    assert_eq!((card.width, card.height), (live.width, live.height));
+    let worst = live.rgba.iter().zip(&card.rgba);
+    let worst = worst.map(|(a, b)| a.abs_diff(*b)).max();
+    assert!(worst <= Some(3), "{name} {src:?}: differs by {worst:?}");
+  }
+}
+
+#[test]
+fn stage_frames_thumbnail_tells_when_its_picture_is_missing() {
+  let (mut stage, _) = renderer();
+  assert!(
+    stage
+      .render_thumbnail(&scene("song", None), 160)
+      .is_complete
+  );
+  assert!(!stage.thumbnails_changed());
+  let state = scene("song", Some("red"));
+  let first = stage.render_thumbnail(&state, 160);
+  assert!(!first.is_complete);
+  assert_eq!(corner(&first.frame), [0, 0, 0]);
+  assert_eq!(corner(&thumbnail(&mut stage, &state, 160)), [255, 0, 0]);
+  // A picture that cannot be read needs no more waiting.
+  thumbnail(&mut stage, &scene("song", Some("gone")), 160);
+}
+
+#[test]
+fn stage_frames_read_only_a_few_pictures_at_the_same_time() {
+  let reading = Arc::new(Mutex::new((0, 0))); // now, most
+  let count = Arc::clone(&reading);
+  let mut stage = StageRenderer::with_loader(Arc::new(move |_, _| {
+    let mut now = count.lock().unwrap();
+    now.0 += 1;
+    now.1 = now.1.max(now.0);
+    drop(now);
+    std::thread::sleep(Duration::from_millis(5));
+    count.lock().unwrap().0 -= 1;
+    Some(png(Color::RED, 16, 9))
+  }));
+  let names: Vec<String> = (0..20).map(|i| format!("p{i}")).collect();
+  for name in &names {
+    stage.render_thumbnail(&scene("song", Some(name)), 160);
+  }
+  for name in &names {
+    let card = thumbnail(&mut stage, &scene("song", Some(name)), 160);
+    assert_eq!(corner(&card), [255, 0, 0]);
+  }
+  let most = reading.lock().unwrap().1;
+  assert!((2..=3).contains(&most), "{most} at the same time");
 }

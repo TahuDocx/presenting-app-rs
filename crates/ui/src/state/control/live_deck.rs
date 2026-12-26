@@ -13,7 +13,7 @@ use presenting_core::ports::Backend;
 use presenting_core::service::ServiceItem;
 use presenting_core::service_plan::find_next_presentable_service_item;
 use presenting_core::settings::CrossItemNext;
-use presenting_core::types::SlideContent;
+use presenting_core::types::{SlideContent, Template};
 
 use crate::state::output::{ClearLayerTarget, PresentSlideOptions};
 
@@ -32,6 +32,27 @@ impl ControlState {
     self.active_slide_index = None;
     self.selected_slide_index = selected;
     self.active_deck = deck;
+  }
+
+  /// The chosen template of the active deck, else the default one for its kind; `None` when the
+  /// library does not have it.
+  fn preferred_template(&self) -> Option<&Template> {
+    let defaults = &self.settings.library.default_templates;
+    let default_id = match self.active_deck.as_ref().map(|deck| &deck.kind) {
+      Some(DeckItemKind::Bible) => &defaults.scripture,
+      Some(DeckItemKind::Presentation) => &defaults.presentation,
+      _ => &defaults.song,
+    };
+    let chosen = self.active_template_override_id.as_ref();
+    let id = chosen.unwrap_or(default_id);
+    self.templates.iter().find(|template| template.id == *id)
+  }
+
+  /// The template the slide grid shows the active deck with (React `SlidesPanel`).
+  #[must_use]
+  pub fn deck_template(&self) -> &Template {
+    let live = &self.output.output_state.template;
+    self.preferred_template().unwrap_or(live)
   }
 
   /// Presents flat slide `index` of the active deck (React `presentSlideAt`).
@@ -64,28 +85,10 @@ impl ControlState {
       next_service_item,
     );
 
-    let content_type = match self.active_deck.as_ref().map(|deck| &deck.kind) {
-      Some(DeckItemKind::Bible) => "scripture",
-      Some(DeckItemKind::Presentation) => "presentation",
-      _ => "song",
-    };
-    let defaults = &self.settings.library.default_templates;
-    let default_id = match content_type {
-      "scripture" => &defaults.scripture,
-      "presentation" => &defaults.presentation,
-      _ => &defaults.song,
-    };
-    let preferred_template_id = self
-      .active_template_override_id
+    let resolved_template = options
+      .template
       .clone()
-      .unwrap_or_else(|| default_id.clone());
-    let resolved_template = options.template.clone().or_else(|| {
-      self
-        .templates
-        .iter()
-        .find(|tpl| tpl.id == preferred_template_id)
-        .cloned()
-    });
+      .or_else(|| self.preferred_template().cloned());
 
     self.active_slide_index = Some(index);
     self.selected_slide_index = Some(index);

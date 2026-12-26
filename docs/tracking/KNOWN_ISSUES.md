@@ -32,19 +32,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 - **Seen** 2026-12-25 at 516 px high (a quarter of a 1920 x 1080 screen): the lower part of the preview column is hidden until the bottom bin is made smaller.
 - The cut Edit toolbar at 960 px wide no longer applies: the window is at least 1280 px wide (user, 2026-12-25).
 
-### I15. Slide cards do not show the verse number and the reference
-
-- **Seen** 2026-12-26: the live preview shows both since that day; the slide cards show only the plain text.
-- **Expected**: a slide card shows the slide as the output does (part of I18). Blocks a part of M4-2.
-
-### I27. Slide cards in the grid look different from the live preview
-
-- **Seen** 2026-12-26 (user, Bible verses and songs): the slide grid shows a slide differently from the preview panel.
-- **Expected**: both show the same picture; React draws both with `OutputView`.
-- **Cause** (from code): the preview is drawn by the stage renderer. A card is still two plain Inter text lines on a fixed
-  background (`slides_panel.slint`), without the template's font, wrapping, shadow, verse number or picture.
-- **Fix**: step 2c, queue row 316: cards use `render_thumbnail` of the same renderer. Same work as I15.
-
 ### I16. Drag and drop does not work anywhere
 
 - **Seen** 2026-12-26 (user).
@@ -96,8 +83,7 @@ M3-1 also names File > Import Song…. The React app does not have this item eit
 - **Actual**: a background video shows one still picture; it does not move. The Media preview shows a colour instead of
   the picture; its Play button and slider do not control a video.
 - **Cause**: there is no video decoder yet ([PLAN-wire.md](../wire/PLAN-wire.md)).
-- **Also not drawn** (from code): the picture and the template style on slide cards, pictures on media cards,
-  lower-third messages, alerts, timers and props.
+- **Also not drawn** (from code): pictures on media cards, the template style on template cards, lower-third messages, alerts, timers and props.
 - **Blocks**: M6-2, M6-1 (fades, logo picture), M5-4 (video loop), and the playback parts of M5-1.
 
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26

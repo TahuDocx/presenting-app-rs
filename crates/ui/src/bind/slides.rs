@@ -191,7 +191,6 @@ fn occurrence_ranges(state: &ControlState) -> Vec<(usize, usize)> {
 }
 
 fn card(state: &ControlState, at: &FlatDeckSlide) -> SlideCardData {
-  let lines = &at.slide.lines;
   SlideCardData {
     id: at.slide.id.as_str().into(),
     flat_index: row_number(Some(at.flat_index)),
@@ -200,14 +199,9 @@ fn card(state: &ControlState, at: &FlatDeckSlide) -> SlideCardData {
     section_label: at.section_label.as_str().into(),
     section_type: at.section_type.as_str().into(),
     show_section_label: at.is_section_start,
-    line_1: lines.first().map_or("", String::as_str).into(),
-    line_2: lines.get(1..).unwrap_or_default().join("\n").into(),
     is_live: state.active_slide_index == Some(at.flat_index),
     is_selected: state.selected_slide_index == Some(at.flat_index),
-    // The card has no picture yet: a slide with a background shows the placeholder gradient.
     has_bg: at.slide.background.is_some(),
-    bg_color_a: Color::from_rgb_u8(20, 31, 56),
-    bg_color_b: Color::from_rgb_u8(8, 12, 24),
   }
 }
 

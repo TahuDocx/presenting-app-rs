@@ -5,9 +5,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use i_slint_backend_testing::ElementHandle;
-use presenting_ui::{ControlWindow, SlidesBridge};
+use presenting_ui::{ControlWindow, SlideCardData, SlidesBridge};
 use slint::platform::{PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, ModelRc, VecModel};
 
 fn open() -> ControlWindow {
   i_slint_backend_testing::init_no_event_loop();
@@ -50,7 +50,8 @@ fn bridge_slides_hears_the_header_buttons() {
 #[test]
 fn bridge_slides_hears_a_card_click_and_double_click() {
   let window = open();
-  window.set_slides(presenting_ui::mock_data::build_demo_slides().into());
+  let cards = vec![SlideCardData::default(); 12];
+  window.set_slides(ModelRc::new(VecModel::from(cards)));
   let log = Rc::new(RefCell::new(Vec::new()));
   let sink = Rc::clone(&log);
   window.on_slide_selected(move |index| sink.borrow_mut().push(("click", index)));

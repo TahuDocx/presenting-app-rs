@@ -15,6 +15,7 @@ use presenting_app::backend::{AppBackend, BackendOptions};
 use presenting_core::content::{PresentationSummary, Section, Slide, SongSummary};
 use presenting_core::types::{Template, default_template};
 use presenting_core::workspace::BottomBinTabId;
+use presenting_stage::renderer::StageRenderer;
 use presenting_ui::bind::SharedBackend;
 use presenting_ui::state::control::{ControlState, ViewMode, default_demo_deck};
 use presenting_ui::{ControlHandle, ControlWindow};
@@ -174,6 +175,7 @@ fn main() {
   let handle = ControlHandle::with_backend("bench", "", false, backend).unwrap();
   let studio = Rc::clone(handle.studio());
   studio.start();
+  studio.set_stage(Box::new(StageRenderer::new()));
 
   // The longest pause between two 1 ms ticks is the time the window did not respond.
   let last = Rc::new(Cell::new(Instant::now()));

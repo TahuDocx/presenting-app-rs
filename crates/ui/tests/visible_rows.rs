@@ -112,9 +112,9 @@ fn deck(title: SharedString) -> DeckCardData {
   }
 }
 
-fn slide(line_1: SharedString) -> SlideCardData {
+fn slide(number_label: SharedString) -> SlideCardData {
   SlideCardData {
-    line_1,
+    number_label,
     ..SlideCardData::default()
   }
 }
