@@ -3,13 +3,14 @@
 //! Invariant: every button changes the output state; the panel shows only what that state says.
 
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::StageRenderHost;
 use presenting_core::timers::format_timer_clock;
 use presenting_core::types::{AudioStatus, OutputState, ShowState};
-use slint::{ComponentHandle, Image, SharedPixelBuffer};
+use slint::{ComponentHandle, Image, SharedPixelBuffer, Timer, TimerMode};
 
 use super::Studio;
 use crate::state::control::ControlState;
@@ -93,19 +94,52 @@ pub(super) fn is_clear_active(state: &ControlState) -> bool {
     .unwrap_or(output.show_state == ShowState::Clear)
 }
 
+/// Time between two frames of a fade.
+const FRAME_TIME: Duration = Duration::from_millis(16);
+
 /// The renderer behind the preview picture and the width it drew last.
 pub(super) struct PreviewStage {
   host: Box<dyn StageRenderHost>,
   width: u32,
+  /// Clock of the fades: the system clock can jump.
+  start: Instant,
+  /// Runs only while something moves.
+  timer: Timer,
 }
 
 impl PreviewStage {
   pub(super) fn new(host: Box<dyn StageRenderHost>) -> Self {
-    Self { host, width: 0 }
+    Self {
+      host,
+      width: 0,
+      start: Instant::now(),
+      timer: Timer::default(),
+    }
+  }
+
+  /// Bring the picture up to date and, while it moves, call `again` for the next frame.
+  pub(super) fn show(
+    &mut self,
+    window: &ControlWindow,
+    output: &OutputState,
+    again: impl FnMut() + 'static,
+  ) {
+    self.draw(window, output);
+    let is_moving = self.host.needs_frame(self.now_ms());
+    match (is_moving, self.timer.running()) {
+      (true, false) => self.timer.start(TimerMode::Repeated, FRAME_TIME, again),
+      (false, true) => self.timer.stop(),
+      _ => {}
+    }
+  }
+
+  fn now_ms(&self) -> i64 {
+    i64::try_from(self.start.elapsed().as_millis()).unwrap_or(i64::MAX)
   }
 
   /// Draw `output` as wide as the panel shows it, unless the last picture is still right.
-  pub(super) fn draw(&mut self, window: &ControlWindow, output: &OutputState, now_ms: i64) {
+  fn draw(&mut self, window: &ControlWindow, output: &OutputState) {
+    let now_ms = self.now_ms();
     let bridge = window.global::<PreviewBridge>();
     let width = bridge.get_stage_width() * window.window().scale_factor();
     let width = width.round() as u32;

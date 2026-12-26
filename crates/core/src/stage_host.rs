@@ -21,20 +21,17 @@ pub struct StageFrame {
 }
 
 impl StageFrame {
-  /// Returns an opaque black 16:9 frame `width` pixels wide (at least 1x1).
-  pub fn black(width: u32) -> Self {
-    Self::filled(width, [0, 0, 0, 255])
-  }
-
-  /// Returns a fully transparent 16:9 frame `width` pixels wide (at least 1x1).
-  pub fn transparent(width: u32) -> Self {
-    Self::filled(width, [0; 4])
-  }
-
-  fn filled(width: u32, pixel: [u8; 4]) -> Self {
+  /// Width and height of a 16:9 frame `width` pixels wide (at least 1x1).
+  pub fn size(width: u32) -> (u32, u32) {
     let width = width.max(1);
     let height = ((width * STAGE_HEIGHT + STAGE_WIDTH / 2) / STAGE_WIDTH).max(1);
-    let rgba = pixel.repeat((width * height) as usize);
+    (width, height)
+  }
+
+  /// Returns an opaque black 16:9 frame `width` pixels wide (at least 1x1).
+  pub fn black(width: u32) -> Self {
+    let (width, height) = Self::size(width);
+    let rgba = [0, 0, 0, 255].repeat((width * height) as usize);
     Self {
       width,
       height,

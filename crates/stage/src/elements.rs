@@ -3,10 +3,27 @@
 //! Invariant: an element's box is a share of the safe area; text is centred in its box from top to bottom.
 
 use presenting_core::autofit::{AutoFitInput, compute_auto_fit_font_size};
-use presenting_core::types::{LayoutElement, LayoutElementType, SlideContent};
-use skia_safe::{Canvas, Point};
+use presenting_core::types::{
+  BackgroundFit, BackgroundKind, LayoutElement, LayoutElementType, SlideContent,
+};
+use skia_safe::{BlurStyle, Canvas, ClipOp, Color, Color4f, MaskFilter, Paint, Point, RRect, Rect};
 
+use crate::css::{parse_color, parse_shadow};
+use crate::media::{PictureStore, draw_picture};
 use crate::text::{DEFAULT_SIZE, FontBook, Paragraph, TextLook, with_opacity};
+
+/// Width of an element's border in stage pixels.
+const BORDER: f32 = 2.0;
+/// Colour in place of a video that has no still picture.
+const VIDEO_COLOR: Color = Color::from_rgb(0x14, 0x12, 0x0F);
+
+/// What drawing needs besides the canvas.
+pub struct Tools {
+  /// Fonts and text layout.
+  pub fonts: FontBook,
+  /// Loaded pictures.
+  pub pictures: PictureStore,
+}
 
 /// Space between the paragraphs of a slide in stage pixels.
 const LINE_GAP: f32 = 12.0;
@@ -177,33 +194,119 @@ pub fn place_text(
 
 /// Draws `element` in the safe area, whose top left corner is the canvas origin.
 ///
-/// shortcut: only text elements; shapes, pictures and timers come with step 2c of the fix plan.
+/// shortcut: a timer element draws nothing yet; it comes with step 2c of the fix plan.
 ///
 /// # Side Effects
-/// Draws on `canvas`; its state is the same afterwards.
+/// Draws on `canvas`; its state is the same afterwards. Asks for pictures it does not have.
 pub fn draw_element(
-  fonts: &mut FontBook,
+  tools: &mut Tools,
   canvas: &Canvas,
   element: &LayoutElement,
   content: &SlideContent,
   stage_width: f32,
   stage_height: f32,
 ) {
-  let Some(block) = place_text(fonts, element, content, stage_width, stage_height) else {
-    return;
-  };
   let left = element.x as f32 * stage_width;
   let top = element.y as f32 * stage_height;
+  let area = Rect::from_wh(
+    element.w as f32 * stage_width,
+    element.h as f32 * stage_height,
+  );
   canvas.save();
   canvas.translate((left, top));
   if let Some(degrees) = element.rotation.filter(|degrees| *degrees != 0.0) {
-    let middle = Point::new(
-      element.w as f32 * stage_width / 2.0,
-      element.h as f32 * stage_height / 2.0,
-    );
-    canvas.rotate(degrees as f32, Some(middle));
+    canvas.rotate(degrees as f32, Some(area.center()));
   }
   let opacity = element.opacity.unwrap_or(1.0) as f32;
-  with_opacity(canvas, opacity, || block.draw(fonts, canvas));
+  with_opacity(canvas, opacity, || match element.element_type {
+    LayoutElementType::Shape => draw_box(canvas, element, area, |_| {}),
+    LayoutElementType::Image | LayoutElementType::Media => {
+      if let Some((src, kind)) = picture_of(element) {
+        draw_box(canvas, element, area, |inner| {
+          draw_source(tools, canvas, src, kind, inner, BackgroundFit::Cover);
+        });
+      }
+    }
+    _ => {
+      let block = place_text(
+        &mut tools.fonts,
+        element,
+        content,
+        stage_width,
+        stage_height,
+      );
+      if let Some(block) = block {
+        block.draw(&mut tools.fonts, canvas);
+      }
+    }
+  });
   canvas.restore();
+}
+
+/// Address and kind of the picture that `element` shows; `None` for other elements.
+#[must_use]
+pub fn picture_of(element: &LayoutElement) -> Option<(&str, BackgroundKind)> {
+  let kind = match element.element_type {
+    LayoutElementType::Image => BackgroundKind::Image,
+    LayoutElementType::Media => BackgroundKind::Video,
+    _ => return None,
+  };
+  let src = element.src.as_deref().filter(|src| !src.is_empty())?;
+  Some((src, kind))
+}
+
+/// Draws the picture `src` in `area`, or a video's dark stand-in when it cannot be read.
+///
+/// # Side Effects
+/// Draws on `canvas`; asks for the picture when it is not there yet.
+pub fn draw_source(
+  tools: &mut Tools,
+  canvas: &Canvas,
+  src: &str,
+  kind: BackgroundKind,
+  area: Rect,
+  fit: BackgroundFit,
+) {
+  tools.pictures.request(src, kind);
+  if let Some(image) = tools.pictures.get(src) {
+    draw_picture(canvas, &image, area, fit);
+  } else if kind == BackgroundKind::Video && tools.pictures.is_broken(src) {
+    canvas.draw_rect(area, &Paint::new(Color4f::from(VIDEO_COLOR), None));
+  }
+}
+
+/// CSS box of `element`: shadow around it, fill (shapes only), `inside`, then a 2 px border.
+fn draw_box(canvas: &Canvas, element: &LayoutElement, area: Rect, inside: impl FnOnce(Rect)) {
+  let css = |text: &Option<String>| text.clone().unwrap_or_default();
+  let radius = element.radius.unwrap_or(0.0).max(0.0) as f32;
+  let outline = RRect::new_rect_xy(area, radius, radius);
+  if let Some(shadow) = parse_shadow(&css(&element.shadow)) {
+    canvas.save();
+    canvas.clip_rrect(outline, ClipOp::Difference, true);
+    let mut paint = Paint::new(Color4f::from(shadow.color), None);
+    paint.set_anti_alias(true);
+    paint.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, shadow.blur / 2.0, None));
+    canvas.draw_rrect(outline.with_offset((shadow.dx, shadow.dy)), &paint);
+    canvas.restore();
+  }
+  let is_shape = element.element_type == LayoutElementType::Shape;
+  if let Some(fill) = parse_color(&css(&element.fill)).filter(|_| is_shape) {
+    let mut paint = Paint::new(Color4f::from(fill), None);
+    paint.set_anti_alias(true);
+    canvas.draw_rrect(outline, &paint);
+  }
+  let border = parse_color(&css(&element.stroke));
+  let inset = if border.is_some() { BORDER } else { 0.0 };
+  let inner_area = area.with_inset((inset, inset));
+  let inner_radius = (radius - inset).max(0.0);
+  canvas.save();
+  let clip = RRect::new_rect_xy(inner_area, inner_radius, inner_radius);
+  canvas.clip_rrect(clip, None, true);
+  inside(inner_area);
+  canvas.restore();
+  if let Some(color) = border {
+    let mut paint = Paint::new(Color4f::from(color), None);
+    paint.set_anti_alias(true);
+    canvas.draw_drrect(outline, clip, &paint);
+  }
 }

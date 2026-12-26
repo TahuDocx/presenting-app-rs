@@ -1,86 +1,392 @@
 //! presenting_stage::renderer -- Draws an `OutputState` into frames for the windows that show it.
 //! Layer: stage  Rank: 2 (state-driven; NEVER imports ui or mutable app state)
-//! Invariant: the same state and width give the same frame, whichever window asks.
+//! Invariant: the same states at the same times give the same frames, whichever window asks.
 
-use presenting_core::stage_host::{STAGE_WIDTH, StageFrame, StageRenderHost};
-use presenting_core::types::OutputState;
-use skia_safe::Canvas;
+use std::rc::Rc;
+use std::sync::Arc;
 
-use crate::elements::draw_element;
-use crate::layers::{foreground_elements, plan_layers, safe_area};
+use presenting_core::output_diff::diff_output_state;
+use presenting_core::stage_host::{STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost};
+use presenting_core::types::{BackgroundFit, BackgroundSpec, OutputState, TextAlign, TextStyle};
+use skia_safe::{
+  AlphaType, Canvas, Color, Color4f, ColorType, Image, ImageInfo, Paint, RRect, Rect, surfaces,
+};
+
+use crate::background::{BackgroundFade, Cover};
+use crate::dissolve::{Dissolve, DissolveOptions};
+use crate::elements::{Tools, draw_element, draw_source, picture_of};
+use crate::layers::{
+  LayerKeys, LayerPlan, fade_duration_ms, foreground_elements, is_covered, plan_layers, safe_area,
+};
+use crate::media::{PictureLoader, PictureStore};
 use crate::surface::draw_on;
-use crate::text::FontBook;
+use crate::text::{FontBook, TextLook, with_opacity};
 
-/// The stage renderer. Pixels without text stay transparent.
+/// React's logo cover, and the built-in card on it.
+const LOGO_BACKDROP: Color = Color::from_rgb(0x0D, 0x0B, 0x08);
+const CARD_FILL: Color = Color::from_rgb(0x1E, 0x1B, 0x15);
+const CARD_BORDER: Color = Color::from_rgb(0x47, 0x43, 0x39);
+const CARD_TEXT: Color = Color::from_rgb(0xFA, 0xFA, 0xF9);
+
+/// A layer that was drawn once: key, frame width and picture.
+type Drawn = (u64, u32, Image);
+
+/// The state on stage with the fades of its layers.
+struct Shown {
+  state: Rc<OutputState>,
+  keys: LayerKeys,
+  background: BackgroundFade,
+  content: Dissolve<Rc<OutputState>>,
+  logo: Dissolve<Rc<OutputState>>,
+  black: Dissolve<()>,
+}
+
+impl Shown {
+  /// The first state: everything shows at once.
+  fn new(state: Rc<OutputState>) -> Self {
+    let keys = LayerKeys::default();
+    let plan = plan_layers(&state, false);
+    Self {
+      background: BackgroundFade::new(plan.background.map(|spec| (keys.background, spec))),
+      content: Dissolve::new(plan.content.then_some(keys.content), &state),
+      logo: Dissolve::new(plan.logo.then_some(0), &state),
+      black: Dissolve::new(plan.black.then_some(0), &()),
+      state,
+      keys,
+    }
+  }
+
+  /// Starts the fades from the shown state to `next`.
+  fn change(&mut self, next: Rc<OutputState>) {
+    self.keys.bump(&diff_output_state(Some(&self.state), &next));
+    let plan = plan_layers(&next, false);
+    let duration = fade_duration_ms(&next, false, false);
+    let cover = Cover {
+      now: is_covered(&next, false),
+      before: is_covered(&self.state, false),
+    };
+    let under_cover = DissolveOptions {
+      hold: cover.now,
+      instant: cover.before,
+    };
+    let desired = plan.background.map(|spec| (self.keys.background, spec));
+    self.background.set(desired, duration, cover);
+    let content = plan.content.then_some(self.keys.content);
+    self.content.set(content, &next, duration, under_cover);
+    let plain = DissolveOptions::default();
+    let logo = plan.logo.then_some(0);
+    self.logo.set(logo, &next, duration, plain);
+    self
+      .black
+      .set(plan.black.then_some(0), &(), duration, plain);
+    self.state = next;
+  }
+
+  fn advance(&mut self, now_ms: i64, pictures: &PictureStore) {
+    let plan = plan_layers(&self.state, false);
+    let is_decoded = plan
+      .background
+      .is_none_or(|spec| pictures.is_decoded(&spec.src));
+    self.background.advance(now_ms, is_decoded);
+    self.content.advance(now_ms);
+    self.logo.advance(now_ms);
+    self.black.advance(now_ms);
+  }
+
+  fn is_animating(&self) -> bool {
+    self.background.is_animating()
+      || self.content.is_animating()
+      || self.logo.is_animating()
+      || self.black.is_animating()
+  }
+}
+
+/// The stage renderer.
 ///
-/// shortcut: only the slide text, without fades; backgrounds and fades come with step 2b of the fix
-/// plan, covers and overlays with step 2c.
-#[derive(Default)]
+/// shortcut: messages, alerts, timers and props are not drawn yet; they come with step 2c of the fix
+/// plan. Videos show one still picture until the video plan.
 pub struct StageRenderer {
-  fonts: FontBook,
-  state: Option<OutputState>,
+  tools: Tools,
+  shown: Option<Shown>,
+  content_layers: Vec<Drawn>,
   is_stale: bool,
 }
 
 impl StageRenderer {
-  /// A renderer that shows nothing yet. Reads the system's font list, which takes a moment.
+  /// A renderer without pictures, for text only.
   #[must_use]
   pub fn new() -> Self {
-    Self::default()
+    Self::with_loader(Arc::new(|_, _| None))
+  }
+
+  /// A renderer that reads pictures with `loader`. Reads the system's font list, which takes a moment.
+  #[must_use]
+  pub fn with_loader(loader: PictureLoader) -> Self {
+    Self {
+      tools: Tools {
+        fonts: FontBook::new(),
+        pictures: PictureStore::new(loader),
+      },
+      shown: None,
+      content_layers: Vec::new(),
+      is_stale: false,
+    }
+  }
+
+  /// True while a picture is still being read.
+  #[must_use]
+  pub fn is_loading(&self) -> bool {
+    self.tools.pictures.is_loading()
+  }
+
+  /// Asks for the pictures of `state`, so they are there when the layers are drawn.
+  fn request_pictures(&mut self, state: &OutputState) {
+    let plan = plan_layers(state, false);
+    for spec in plan.background.into_iter().chain(logo_picture(state)) {
+      self.tools.pictures.request(&spec.src, spec.kind);
+    }
+    let elements = plan.slide_backgrounds.into_iter();
+    for element in elements.chain(foreground_elements(state)) {
+      if let Some((src, kind)) = picture_of(element) {
+        self.tools.pictures.request(src, kind);
+      }
+    }
+  }
+
+  /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
+  fn content_layer(&mut self, key: u64, state: &OutputState, width: u32) -> Option<Image> {
+    let known = self
+      .content_layers
+      .iter()
+      .find(|(known, w, _)| (*known, *w) == (key, width));
+    if let Some((_, _, image)) = known {
+      return Some(image.clone());
+    }
+    let size = StageFrame::size(width);
+    let size = (size.0 as i32, size.1 as i32);
+    // The same pixel order as the frame: blending then needs no conversion.
+    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Premul, None);
+    let mut surface = surfaces::raster(&info, None, None)?;
+    let scale = width as f32 / STAGE_WIDTH as f32;
+    surface.canvas().scale((scale, scale));
+    draw_content(&mut self.tools, surface.canvas(), state);
+    let image = surface.image_snapshot();
+    self.content_layers.push((key, width, image.clone()));
+    Some(image)
+  }
+}
+
+impl Default for StageRenderer {
+  fn default() -> Self {
+    Self::new()
   }
 }
 
 impl StageRenderHost for StageRenderer {
   fn set_state(&mut self, state: &OutputState) {
-    if self.state.as_ref() != Some(state) {
-      self.state = Some(state.clone());
-      self.is_stale = true;
+    if let Some(shown) = &self.shown
+      && *shown.state == *state
+    {
+      return;
     }
+    self.is_stale = true;
+    let next = Rc::new(state.clone());
+    match &mut self.shown {
+      None => self.shown = Some(Shown::new(Rc::clone(&next))),
+      Some(shown) => {
+        let before = Rc::clone(&shown.state);
+        let keys = shown.keys;
+        shown.change(Rc::clone(&next));
+        if shown.keys.background != keys.background
+          && let Some(background) = &next.background
+        {
+          self.tools.pictures.retry_broken(&background.src);
+        }
+        // The slide changed in a way that does not fade, for example the safe area.
+        let is_same = before.content == next.content
+          && before.template == next.template
+          && before.safe_area_pct == next.safe_area_pct;
+        if !is_same && shown.keys.content == keys.content {
+          self
+            .content_layers
+            .retain(|(key, _, _)| *key != keys.content);
+        }
+      }
+    }
+    self.request_pictures(&next);
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
     self.is_stale
+      || self.tools.pictures.has_news()
+      || self.shown.as_ref().is_some_and(Shown::is_animating)
   }
 
-  fn render(&mut self, _now_ms: i64, width: u32) -> StageFrame {
+  fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
     self.is_stale = false;
-    match &self.state {
-      Some(state) => draw_frame(&mut self.fonts, state, width, false),
-      None => StageFrame::transparent(width),
+    if self.tools.pictures.collect() {
+      self.content_layers.clear();
     }
+    let mut frame = StageFrame::black(width);
+    let Some(mut shown) = self.shown.take() else {
+      return frame;
+    };
+    shown.advance(now_ms, &self.tools.pictures);
+
+    // Draw the layers first: `draw_on` borrows the frame.
+    let view = shown.content.view();
+    let outgoing = view.outgoing.and_then(|(state, opacity)| {
+      let key = shown.content.outgoing_key()?;
+      Some((self.content_layer(key, state, frame.width)?, opacity))
+    });
+    let active = view.active.and_then(|opacity| {
+      let key = shown.keys.content;
+      Some((self.content_layer(key, &shown.state, frame.width)?, opacity))
+    });
+    let live = [shown.content.outgoing_key(), Some(shown.keys.content)];
+    self
+      .content_layers
+      .retain(|(key, w, _)| live.contains(&Some(*key)) && *w == frame.width);
+
+    let tools = &mut self.tools;
+    let scale = frame.width as f32 / STAGE_WIDTH as f32;
+    let drawn = draw_on(&mut frame, |canvas| {
+      canvas.save();
+      canvas.scale((scale, scale));
+      for (spec, opacity) in shown.background.view() {
+        with_opacity(canvas, opacity, || draw_background(tools, canvas, spec));
+      }
+      draw_slide_backgrounds(tools, canvas, &shown.state, false);
+      canvas.restore();
+      for (image, opacity) in outgoing.iter().chain(&active) {
+        let mut paint = Paint::default();
+        paint.set_alpha_f(*opacity);
+        canvas.draw_image(image, (0, 0), Some(&paint));
+      }
+      canvas.scale((scale, scale));
+      let logo = shown.logo.view();
+      let logos = logo.outgoing.map(|(state, opacity)| (&**state, opacity));
+      let logos = logos
+        .into_iter()
+        .chain(logo.active.map(|o| (&*shown.state, o)));
+      for (state, opacity) in logos {
+        with_opacity(canvas, opacity, || draw_logo(tools, canvas, state));
+      }
+      let black = shown.black.view();
+      let blacks = black.outgoing.map(|(_, opacity)| opacity);
+      for opacity in blacks.into_iter().chain(black.active) {
+        canvas.draw_color(Color4f::new(0.0, 0.0, 0.0, opacity), None);
+      }
+    });
+    log_failure(drawn);
+    self.shown = Some(shown);
+    frame
   }
 
   fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> StageFrame {
-    draw_frame(&mut self.fonts, state, width, true)
+    self.tools.pictures.collect();
+    let mut frame = StageFrame::black(width);
+    let scale = frame.width as f32 / STAGE_WIDTH as f32;
+    let tools = &mut self.tools;
+    let drawn = draw_on(&mut frame, |canvas| {
+      canvas.scale((scale, scale));
+      let plan: LayerPlan = plan_layers(state, true);
+      if let Some(spec) = plan.background {
+        draw_background(tools, canvas, spec);
+      }
+      draw_slide_backgrounds(tools, canvas, state, true);
+      if plan.content {
+        draw_content(tools, canvas, state);
+      }
+      if plan.logo {
+        draw_logo(tools, canvas, state);
+      }
+      if plan.black {
+        canvas.draw_color(Color4f::from(Color::BLACK), None);
+      }
+    });
+    log_failure(drawn);
+    frame
   }
 }
 
-fn draw_frame(
-  fonts: &mut FontBook,
-  state: &OutputState,
-  width: u32,
-  is_thumbnail: bool,
-) -> StageFrame {
-  let mut frame = StageFrame::transparent(width);
-  let scale = frame.width as f32 / STAGE_WIDTH as f32;
-  let drawn = draw_on(&mut frame, |canvas| {
-    canvas.scale((scale, scale));
-    draw_layers(fonts, canvas, state, is_thumbnail);
-  });
+fn log_failure(drawn: presenting_core::AppResult<()>) {
   if let Err(error) = drawn {
     tracing::error!(%error, "Could not draw a stage frame");
   }
-  frame
 }
 
-fn draw_layers(fonts: &mut FontBook, canvas: &Canvas, state: &OutputState, is_thumbnail: bool) {
-  if plan_layers(state, is_thumbnail).content {
-    let (left, top, width, height) = safe_area(state);
-    canvas.save();
-    canvas.translate((left, top));
-    for element in foreground_elements(state) {
-      draw_element(fonts, canvas, element, &state.content, width, height);
-    }
-    canvas.restore();
+fn stage_area() -> Rect {
+  Rect::from_wh(STAGE_WIDTH as f32, STAGE_HEIGHT as f32)
+}
+
+fn draw_background(tools: &mut Tools, canvas: &Canvas, spec: &BackgroundSpec) {
+  let fit = spec.fit.unwrap_or(BackgroundFit::Cover);
+  draw_source(tools, canvas, &spec.src, spec.kind, stage_area(), fit);
+}
+
+/// Backgrounds that belong to the slide: inside the safe area, never fading.
+fn draw_slide_backgrounds(
+  tools: &mut Tools,
+  canvas: &Canvas,
+  state: &OutputState,
+  is_thumbnail: bool,
+) {
+  let (left, top, width, height) = safe_area(state);
+  canvas.save();
+  canvas.translate((left, top));
+  for element in plan_layers(state, is_thumbnail).slide_backgrounds {
+    draw_element(tools, canvas, element, &state.content, width, height);
   }
+  canvas.restore();
+}
+
+fn draw_content(tools: &mut Tools, canvas: &Canvas, state: &OutputState) {
+  let (left, top, width, height) = safe_area(state);
+  canvas.save();
+  canvas.translate((left, top));
+  for element in foreground_elements(state) {
+    draw_element(tools, canvas, element, &state.content, width, height);
+  }
+  canvas.restore();
+}
+
+/// The user's logo picture, when one is set.
+fn logo_picture(state: &OutputState) -> Option<&BackgroundSpec> {
+  state.logo_media.as_ref()?.as_ref()
+}
+
+/// The logo cover: the user's picture, or React's built-in "LOGO" card.
+fn draw_logo(tools: &mut Tools, canvas: &Canvas, state: &OutputState) {
+  canvas.draw_color(Color4f::from(LOGO_BACKDROP), None);
+  if let Some(spec) = logo_picture(state) {
+    let fit = spec.fit.unwrap_or(BackgroundFit::Contain);
+    draw_source(tools, canvas, &spec.src, spec.kind, stage_area(), fit);
+    return;
+  }
+  // 48 px bold with 0.08 em between the letters, 28 x 56 px padding and a 2 px border.
+  let look = TextLook {
+    weight: 700.0,
+    color: CARD_TEXT,
+    align: TextAlign::Left,
+    line_height: 1.21, // `normal` in Inter
+    letter_spacing: 0.08 * 48.0,
+    ..TextLook::new(&TextStyle::default(), 48.0)
+  };
+  let text = tools.fonts.paragraph(&look, None, "LOGO", false, 1000.0);
+  let text_width = text.line_boxes().first().map_or(0.0, |row| row[2]);
+  let size = (text_width + 2.0 * 58.0, text.height() + 2.0 * 30.0);
+  let stage = stage_area();
+  let left = (stage.width() - size.0) / 2.0;
+  let top = (stage.height() - size.1) / 2.0;
+  let card = RRect::new_rect_xy(Rect::from_xywh(left, top, size.0, size.1), 16.0, 16.0);
+  let mut paint = Paint::new(Color4f::from(CARD_BORDER), None);
+  paint.set_anti_alias(true);
+  canvas.draw_rrect(card, &paint);
+  let inner = Rect::from_xywh(left + 2.0, top + 2.0, size.0 - 4.0, size.1 - 4.0);
+  paint.set_color(CARD_FILL);
+  canvas.draw_rrect(RRect::new_rect_xy(inner, 14.0, 14.0), &paint);
+  tools
+    .fonts
+    .draw(canvas, &text, (left + 58.0, top + 30.0).into());
 }

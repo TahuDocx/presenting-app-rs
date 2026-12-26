@@ -132,6 +132,68 @@ pub fn path_to_media_url(abs_path: &Path) -> String {
   format!("media://local/{}", segments.join("/"))
 }
 
+/// File behind a `media://` address, the way back from `path_to_media_url` (React `resolveMediaRequestPath`).
+///
+/// `None` for another scheme or host, broken percent codes, a NUL byte or a `..` segment.
+#[must_use]
+pub fn media_url_to_path(url: &str) -> Option<PathBuf> {
+  let rest = url.strip_prefix("media://")?;
+  let (host, path) = rest.split_once('/')?;
+  if !matches!(host, "" | "local" | "file" | "media") {
+    return None;
+  }
+  let path = path.split(['?', '#']).next().unwrap_or_default();
+  let text = decode_uri_component(path)?;
+  let is_unsafe = text.contains('\0') || text.split(['/', '\\']).any(|part| part == "..");
+  if text.is_empty() || is_unsafe {
+    return None;
+  }
+  let has_drive = cfg!(windows) && is_drive_segment(text.get(..2).unwrap_or_default());
+  Some(PathBuf::from(if has_drive {
+    text
+  } else {
+    format!("/{text}")
+  }))
+}
+
+/// Decode `%XX` codes like JS `decodeURIComponent`; `None` when a code is broken or not UTF-8.
+fn decode_uri_component(text: &str) -> Option<String> {
+  let mut bytes = Vec::with_capacity(text.len());
+  let mut rest = text.as_bytes();
+  while let [first, tail @ ..] = rest {
+    rest = tail;
+    if *first != b'%' {
+      bytes.push(*first);
+      continue;
+    }
+    let code = std::str::from_utf8(tail.get(..2)?).ok()?;
+    let is_hex = code.bytes().all(|digit| digit.is_ascii_hexdigit());
+    bytes.push(u8::from_str_radix(code, 16).ok().filter(|_| is_hex)?);
+    rest = &tail[2..];
+  }
+  String::from_utf8(bytes).ok()
+}
+
+/// File behind `url` when the stage may show it: inside the library or the media folder, or registered
+/// in `media.json`. A song file from somebody else cannot reach other files (React `registerMediaProtocol`).
+#[must_use]
+pub fn resolve_media_url(
+  paths: &DataPaths,
+  media_folder_setting: Option<&str>,
+  url: &str,
+) -> Option<PathBuf> {
+  let path = media_url_to_path(url)?;
+  let media_folder = resolve_effective_media_folder(paths, media_folder_setting);
+  let is_in_library = [&paths.library_dir, &media_folder]
+    .into_iter()
+    .any(|folder| is_path_inside_dir(&path, folder));
+  let is_registered = || {
+    let mut known = get_registered_media_file_paths(paths).into_iter();
+    known.any(|file| is_path_inside_dir(&path, &file))
+  };
+  (is_in_library || is_registered()).then_some(path)
+}
+
 /// Whether `candidate_path` is `folder_path` or lies inside it (lexical, case-insensitive on Windows).
 #[must_use]
 pub fn is_path_inside_dir(candidate_path: &Path, folder_path: &Path) -> bool {

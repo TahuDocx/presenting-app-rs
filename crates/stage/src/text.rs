@@ -89,6 +89,8 @@ pub struct TextLook {
   pub align: TextAlign,
   /// Line height as a multiple of the font size.
   pub line_height: f32,
+  /// Extra space after every letter in stage pixels.
+  pub letter_spacing: f32,
   /// Draw capitals.
   pub uppercase: bool,
   /// Soft or hard shadow under the text.
@@ -109,6 +111,7 @@ impl TextLook {
       color: parse_color(&css(&style.color)).unwrap_or(Color::WHITE),
       align: style.align.unwrap_or(TextAlign::Center),
       line_height: style.line_height.unwrap_or(1.25) as f32,
+      letter_spacing: 0.0,
       uppercase: style.uppercase == Some(true),
       shadow: parse_shadow(&css(&style.shadow)),
       stroke: parse_stroke(&css(&style.stroke)).filter(|stroke| stroke.width > 0.0),
@@ -261,6 +264,7 @@ impl FontBook {
     builder.push_default(StyleProperty::FontWeight(FontWeight::new(look.weight)));
     let line_height = LineHeight::FontSizeRelative(look.line_height);
     builder.push_default(StyleProperty::LineHeight(line_height));
+    builder.push_default(StyleProperty::LetterSpacing(look.letter_spacing));
     if !number.is_empty() {
       let all = 0..number.len();
       builder.push(

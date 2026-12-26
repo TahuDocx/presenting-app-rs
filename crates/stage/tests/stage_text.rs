@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use presenting_core::stage_host::{StageFrame, StageRenderHost};
-use presenting_core::types::{OutputState, ShowState};
+use presenting_core::types::{LayoutElementType, OutputState, ShowState};
 use presenting_stage::elements::place_text;
 use presenting_stage::layers::{foreground_elements, safe_area};
 use presenting_stage::renderer::StageRenderer;
@@ -114,7 +114,7 @@ fn stage_text_follows_the_layer_flags_and_the_width() {
   renderer.set_state(&song);
   assert!(renderer.needs_frame(0));
   let cleared = renderer.render(0, 436);
-  assert!(cleared.rgba.iter().all(|byte| *byte == 0), "no text");
+  assert_eq!(cleared, StageFrame::black(436), "no text");
 }
 
 /// Mean difference per inked pixel between the frame at `1920 / shrink` px and the big one averaged down.
@@ -150,10 +150,18 @@ fn stage_text_small_frames_are_the_big_one_scaled_down() {
 #[test]
 fn stage_text_shadow_and_stroke_are_drawn() {
   let mut renderer = StageRenderer::new();
+  // On a light green slide, so that dark pixels can only come from the shadow or the outline.
   let mut shown = state("song");
+  let mut light = shown.template.elements[0].clone();
+  light.id = "light".to_string();
+  light.element_type = LayoutElementType::Shape;
+  light.is_background = Some(true);
+  light.fill = Some("#80FF80".to_string());
+  (light.x, light.y, light.w, light.h) = (0.0, 0.0, 1.0, 1.0);
+  shown.template.elements.push(light);
   let dark = |frame: &StageFrame| {
     let pixels = frame.rgba.chunks_exact(4);
-    pixels.filter(|px| px[3] > 40 && px[0] < 20).count()
+    pixels.filter(|px| px[1] < 200).count()
   };
   renderer.set_state(&shown);
   assert!(dark(&renderer.render(0, 1920)) > 5000, "the soft shadow");
@@ -186,5 +194,5 @@ fn stage_text_survives_odd_input() {
   assert_eq!(frame.rgba.len(), (frame.width * frame.height * 4) as usize);
   odd.template.elements[1].w = 0.8;
   renderer.set_state(&odd);
-  assert!(renderer.render(0, 1920).rgba.iter().any(|byte| *byte > 0));
+  assert_ne!(renderer.render(0, 1920), StageFrame::black(1920));
 }

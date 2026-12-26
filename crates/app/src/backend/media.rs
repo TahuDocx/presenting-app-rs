@@ -10,8 +10,10 @@ use presenting_core::error::AppResult;
 use presenting_core::media::{ImportMediaResult, MediaLibrarySnapshot};
 use presenting_core::ports::bible::BiblePort;
 use presenting_core::ports::media::MediaPort;
+use presenting_infra::media_still::read_media_still;
 use presenting_services::media::TranscodeMediaOptions;
 use presenting_services::{bible, media};
+use presenting_stage::media::PictureSource;
 
 use super::{AppBackend, BackendEvent, FileFilter};
 
@@ -30,6 +32,20 @@ const MEDIA_FILTERS: [FileFilter<'static>; 2] = [
 impl AppBackend {
   fn media_folder(&self) -> Option<String> {
     self.core.state().library.media_folder.clone()
+  }
+
+  /// Bytes of a stage picture: the file itself, or a still picture of it as PNG. `None` when the
+  /// file is missing, unreadable or not a part of the library. Blocks; call it from a worker thread.
+  pub fn read_stage_picture(&self, url: &str, source: PictureSource) -> Option<Vec<u8>> {
+    let folder = self.media_folder();
+    let path = media::resolve_media_url(&self.paths(), folder.as_deref(), url)?;
+    let bytes = match source {
+      PictureSource::File => std::fs::read(&path).map_err(|error| error.to_string()),
+      PictureSource::Still => read_media_still(&path).map_err(|error| error.message),
+    };
+    bytes
+      .inspect_err(|error| tracing::warn!(%url, %error, "Could not read a stage picture"))
+      .ok()
   }
 }
 

@@ -69,7 +69,12 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
   handle
     .studio()
     .dispatch(move |state, _| state.active_deck = deck);
-  handle.studio().set_stage(Box::new(StageRenderer::new()));
+  // Weak: a picture that is still being read must not keep the library open.
+  let reader = Arc::downgrade(&backend);
+  let stage = StageRenderer::with_loader(Arc::new(move |url, source| {
+    reader.upgrade()?.read_stage_picture(url, source)
+  }));
+  handle.studio().set_stage(Box::new(stage));
 
   let studio = Rc::clone(handle.studio());
   let session = EndSession(Arc::clone(&backend));

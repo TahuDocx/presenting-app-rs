@@ -1354,3 +1354,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the renderer is built in three parts, so the user can check each one.
 - **Positives / What Went Well**: exact values from Chromium made the first comparison pass; one runner now checks everything in one command.
 - **Next Steps**: user checks I14 and I26, then commit; step 2b (pictures and fades) follows.
+
+## 2026-12-26 (stage renderer: pictures and fades in the live preview)
+- **Category**: Feature, Bug Fix
+- **Feature / Function**: `presenting-stage` (`media`, `background`, `dissolve`, `elements`, `renderer`); `infra::media_still`; `resolve_media_url`; `PreviewStage`
+- **Problem / Request**: User: step 2b of the fix plan (I18: background pictures and fades).
+- **Goal**: The live preview shows backgrounds, Black and Logo with React's fades, without a black flash.
+- **Details**:
+  - Pictures load on worker threads and stay in a 256 MB cache; the old picture stays until the new one is ready (500 ms at most).
+  - Formats Skia does not know (WebP) and videos come as a still picture through FFmpeg.
+  - Only files of the library, the media folder or the media list are read, as React's allow-list.
+  - Checked in the real window: JPG to WebP fade, video still, verse over a picture, Black, Logo, Clear.
+  - 1133 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: moving video (step 9d), messages, alerts, timers, props, slide cards (step 2c); uncommitted.
+- **Why the Gap**: a test run stood still for 1 h 40 min: a suspended `reg.exe` held the runner's pipe open. `run_tests.py` now writes to files.
+- **Positives / What Went Well**: a test that failed only sometimes showed that an old missing picture was read again.
+- **Next Steps**: user checks pictures and fades, then commit; step 2c follows.

@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (stage renderer, text) — whole workspace: **1104 passed, 0 failed** over 163 test programs; clippy clean.
+Last run: 2026-12-26 (stage renderer, pictures and fades) — whole workspace: **1133 passed, 0 failed** over 166 test programs; clippy clean.
+
+Previous run: 2026-12-26 (stage renderer, text) — whole workspace: **1104 passed, 0 failed** over 163 test programs; clippy clean.
 
 Previous run: 2026-12-26 (text field menu) — all crates of the workspace, four groups at once: **1082 passed, 0 failed**; clippy clean.
 

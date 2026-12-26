@@ -6,6 +6,7 @@ mod support;
 use presenting_core::error::AppErrorCode;
 use presenting_core::ports::bible::BiblePort;
 use presenting_core::ports::media::MediaPort;
+use presenting_stage::media::PictureSource;
 use support::{Fixture, assert_locked};
 
 /// 1x1 PNG.
@@ -50,6 +51,21 @@ fn appmedia_library_round_trip() {
   be.reveal_media(&id).unwrap();
   assert_eq!(fx.take_calls(), ["reveal cross.png"]);
   assert!(be.remove_media(&id).unwrap().items.is_empty());
+}
+
+#[test]
+fn appmedia_reads_stage_pictures_of_the_library_only() {
+  let fx = Fixture::new();
+  let be = &*fx.backend;
+  let source = tempfile::tempdir().unwrap();
+  let file = source.path().join("cross.png");
+  std::fs::write(&file, PNG).unwrap();
+  let url = presenting_services::media::path_to_media_url(&file);
+  assert_eq!(be.read_stage_picture(&url, PictureSource::File), None);
+  let imported = be.import_media_files(&[file.display().to_string()], None);
+  let url = imported.unwrap().imported[0].media_url.clone();
+  let bytes = be.read_stage_picture(&url, PictureSource::File);
+  assert_eq!(bytes.as_deref(), Some(PNG.as_slice()));
 }
 
 #[test]

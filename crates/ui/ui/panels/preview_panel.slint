@@ -240,14 +240,10 @@ export component PreviewPanel inherits Rectangle {
           border-radius: Tokens.radius-md;
           border-width: root.is-stage-live ? 2px : 1px;
           border-color: root.is-stage-live ? Tokens.accent-default : Tokens.border-default;
-          background: PreviewBridge.show-state == "black"
-            ? Tokens.display-bg
-            : (root.layer-bg
-              ? @linear-gradient(135deg, #131B2E 0%, #060911 100%)
-              : Tokens.display-bg);
+          background: Tokens.display-bg;
           clip: true;
 
-          // The slide as the Audience Output shows it, inside the border. Transparent where nothing is drawn yet.
+          // The picture of the Audience Output, inside the border
           Image {
             x: stage-box.border-width;
             y: stage-box.border-width;
@@ -266,50 +262,6 @@ export component PreviewPanel inherits Rectangle {
                 PreviewBridge.stage-resized();
               }
             }
-          }
-
-          // Logo state visual
-          if PreviewBridge.show-state == "logo": VerticalLayout {
-            alignment: center;
-            spacing: 6px;
-            HorizontalLayout {
-              alignment: center;
-              Rectangle {
-                width: 28px;
-                height: 28px;
-                border-radius: Tokens.radius-md;
-                background: Tokens.display-accent;
-                Text {
-                  text: "P";
-                  width: parent.width;
-                  height: parent.height;
-                  font-size: 16px;
-                  font-weight: 700;
-                  color: #0D0B08;
-                  horizontal-alignment: center;
-                  vertical-alignment: center;
-                }
-              }
-            }
-            Text {
-              text: "LOGO SCREEN";
-              font-family: Tokens.font-mono;
-              font-size: 10px;
-              color: Tokens.display-text-muted;
-              horizontal-alignment: center;
-            }
-          }
-
-          // Blackout state caption
-          if PreviewBridge.show-state == "black": Text {
-            text: "BLACK";
-            width: parent.width;
-            height: parent.height;
-            font-family: Tokens.font-mono;
-            font-size: 10px;
-            color: #FFFFFF44;
-            horizontal-alignment: center;
-            vertical-alignment: center;
           }
 
           // Countdown overlay pill (top-right, shown only when overlay layer is toggled on)

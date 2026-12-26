@@ -10,5 +10,6 @@ pub mod json;
 pub mod lock;
 pub mod logging;
 pub mod media_probe;
+pub mod media_still;
 pub mod paths;
 pub mod watcher;

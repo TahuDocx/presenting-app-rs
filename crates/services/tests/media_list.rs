@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use presenting_core::AppErrorCode;
 use presenting_infra::paths::resolve_data_paths;
 use presenting_services::media::{
-  get_media_item_file_path, get_registered_media_file_paths, is_path_inside_dir, list_media,
-  path_to_media_url,
+  get_media_item_file_path, get_registered_media_file_paths, import_media_files,
+  is_path_inside_dir, list_media, media_url_to_path, path_to_media_url, resolve_media_url,
 };
 use tempfile::TempDir;
 
@@ -57,6 +57,54 @@ fn media_list_urls() {
     path_to_media_url(Path::new(r"C:\m\中文.png")),
     "media://local/C:/m/%E4%B8%AD%E6%96%87.png"
   );
+}
+
+#[cfg(windows)]
+#[test]
+fn media_list_url_goes_back_to_the_path() {
+  for path in [
+    r"C:\Media Files\a b#c.png",
+    r"C:\m\ünï(1)!~*'.jpg",
+    r"D:\x\100%;?&=+,$@.mp4",
+    r"C:\m\中文.png",
+  ] {
+    let back = media_url_to_path(&path_to_media_url(Path::new(path)));
+    assert_eq!(back.unwrap(), PathBuf::from(path.replace('\\', "/")));
+  }
+  for bad in [
+    "file:///C:/a.png",
+    "media://other/C:/a.png",
+    "media://local/",
+    "media://local/C:/lib/../secret.png",
+    "media://local/C:/lib/%2E%2E/secret.png",
+    "media://local/C:/a%00.png",
+    "media://local/C:/a%zz.png",
+    "media://local/C:/a%F",
+    "media://local/C:/a%FF.png",
+  ] {
+    assert_eq!(media_url_to_path(bad), None, "{bad}");
+  }
+}
+
+#[test]
+fn media_list_stage_reads_only_known_places() {
+  let dir = TempDir::new().unwrap();
+  let outside = TempDir::new().unwrap();
+  let paths = resolve_data_paths(dir.path(), None).unwrap();
+  let url = |path: &Path| path_to_media_url(path);
+  let inside = paths.library_dir.join("songs").join("bg.png");
+  assert!(resolve_media_url(&paths, None, &url(&inside)).is_some());
+
+  let photo = outside.path().join("photo.png");
+  assert_eq!(resolve_media_url(&paths, None, &url(&photo)), None);
+  let folder = outside.path().to_string_lossy().into_owned();
+  assert!(resolve_media_url(&paths, Some(&folder), &url(&photo)).is_some());
+
+  fs::write(&photo, "x").unwrap();
+  import_media_files(&paths, &[photo.to_string_lossy().into_owned()], None, None).unwrap();
+  assert!(resolve_media_url(&paths, None, &url(&photo)).is_some());
+  let other = outside.path().join("other.png");
+  assert_eq!(resolve_media_url(&paths, None, &url(&other)), None);
 }
 
 #[cfg(windows)]

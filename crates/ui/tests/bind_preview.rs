@@ -3,7 +3,7 @@
 
 mod support;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,6 +23,8 @@ struct FakeStage {
   frames: Frames,
   state: Option<OutputState>,
   is_stale: bool,
+  /// Frames a fade still needs.
+  fading: Rc<Cell<u32>>,
 }
 
 impl StageRenderHost for FakeStage {
@@ -32,11 +34,12 @@ impl StageRenderHost for FakeStage {
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
-    self.is_stale
+    self.is_stale || self.fading.get() > 0
   }
 
   fn render(&mut self, _now_ms: i64, width: u32) -> StageFrame {
     self.is_stale = false;
+    self.fading.set(self.fading.get().saturating_sub(1));
     let lines = self.state.as_ref().map(|state| state.content.lines.clone());
     let first = lines.unwrap_or_default().first().cloned();
     let entry = (first.unwrap_or_default(), width);
@@ -65,10 +68,12 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   let settle = || i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
   settle();
   let frames = Frames::default();
+  let fading = Rc::new(Cell::new(0));
   studio.set_stage(Box::new(FakeStage {
     frames: Rc::clone(&frames),
     state: None,
     is_stale: false,
+    fading: Rc::clone(&fading),
   }));
   assert_eq!(frames.take(), [(String::new(), 254)]);
 
@@ -85,6 +90,22 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   window.set_right_col_width(440.0);
   settle();
   assert_eq!(frames.take(), [(line, 354)]);
+
+  // A fade: one frame at once, then one about every 16 ms until the renderer needs no more.
+  fading.set(4);
+  studio.dispatch(|_, _| {});
+  assert_eq!(frames.take().len(), 1);
+  for _ in 0..10 {
+    settle();
+  }
+  assert_eq!(frames.take().len(), 3);
+
+  // A picture that arrives later shows with the next quarter-second tick.
+  fading.set(1);
+  settle();
+  assert_eq!(frames.take(), [], "no timer runs while nothing moves");
+  studio.tick();
+  assert_eq!(frames.take().len(), 1);
 }
 
 #[test]

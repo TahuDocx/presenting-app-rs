@@ -5,7 +5,7 @@
 
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::VecDeque;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -58,6 +58,7 @@ pub struct Studio {
   clock: Cell<fn() -> i64>,
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
+  me: Weak<Studio>,
 }
 
 /// Unix milliseconds now.
@@ -76,7 +77,7 @@ impl Studio {
   /// Sets the window's callbacks and properties.
   #[must_use]
   pub fn new(window: &ControlWindow, backend: SharedBackend) -> Rc<Self> {
-    let studio = Rc::new(Self {
+    let studio = Rc::new_cyclic(|me| Self {
       window: window.as_weak(),
       state: RefCell::new(ControlState::new()),
       backend,
@@ -85,6 +86,7 @@ impl Studio {
       clock: Cell::new(system_now_ms),
       effects: RefCell::new(None),
       stage: RefCell::new(None),
+      me: me.clone(),
     });
     wire(window, &studio);
     refresh(window, &studio.state());
@@ -130,8 +132,12 @@ impl Studio {
       return;
     };
     if let (Some(window), Some(stage)) = (self.window.upgrade(), stage.as_mut()) {
-      let now_ms = (self.clock.get())();
-      stage.draw(&window, &state.output.output_state, now_ms);
+      let me = self.me.clone();
+      stage.show(&window, &state.output.output_state, move || {
+        if let Some(studio) = me.upgrade() {
+          studio.draw_stage();
+        }
+      });
     }
   }
 
@@ -194,6 +200,7 @@ impl Studio {
   /// Work that waits for time to pass; the window calls it four times a second.
   pub fn tick(self: &Rc<Self>) {
     self.collect_jobs();
+    self.draw_stage(); // a picture may have been loaded
     let now_ms = (self.clock.get())();
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend

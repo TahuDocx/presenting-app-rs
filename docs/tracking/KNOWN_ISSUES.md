@@ -37,12 +37,13 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 - **Seen** 2026-12-26: the live preview shows both since that day; the slide cards show only the plain text.
 - **Expected**: a slide card shows the slide as the output does (part of I18). Blocks a part of M4-2.
 
-### I27. The live preview of a Bible verse looks a bit different (deferred)
+### I27. Slide cards in the grid look different from the live preview
 
-- **Seen** 2026-12-26 (user, after the preview was drawn by the stage renderer). Deferred by the user.
-- **Not known yet**: what differs (font, size, position or colour), and compared with what. Ask before fixing.
-- The same slide state gave the same text as React's `OutputView` within 1 px, so check first which template the two apps
-  choose for a verse.
+- **Seen** 2026-12-26 (user, Bible verses and songs): the slide grid shows a slide differently from the preview panel.
+- **Expected**: both show the same picture; React draws both with `OutputView`.
+- **Cause** (from code): the preview is drawn by the stage renderer. A card is still two plain Inter text lines on a fixed
+  background (`slides_panel.slint`), without the template's font, wrapping, shadow, verse number or picture.
+- **Fix**: step 2c, queue row 316: cards use `render_thumbnail` of the same renderer. Same work as I15.
 
 ### I16. Drag and drop does not work anywhere
 
@@ -90,12 +91,13 @@ M3-1 also names File > Import Song…. The React app does not have this item eit
 - **Seen** 2026-12-26 (user: not in the app). Details from code.
 - **Expected**: a background image or video shows behind the lyrics; backgrounds fade in and lyrics cross-dissolve; the
   Media preview plays and scrubs the clip.
-- **Actual** (from code): the live preview shows a fixed dark gradient for every background and changes without a fade.
-  The Media preview shows a colour instead of the picture; its Play button and slider do not control a video.
-- **Cause**: the stage renderer draws only text so far ([PLAN-stage.md](../wire/PLAN-stage.md)), and there is no video decoder yet
-  ([PLAN-wire.md](../wire/PLAN-wire.md)).
-- **Also not drawn** (from code): the picture and the template style on slide cards, pictures on media cards, the logo
-  picture (a "LOGO SCREEN" text shows instead), lower-third messages, alerts and props.
+- **Fixed in the live preview 2026-12-26 (step 2b), checked by the user**: background pictures, shapes, the logo
+  picture, and the fades of backgrounds, text, Black and Logo.
+- **Actual**: a background video shows one still picture; it does not move. The Media preview shows a colour instead of
+  the picture; its Play button and slider do not control a video.
+- **Cause**: there is no video decoder yet ([PLAN-wire.md](../wire/PLAN-wire.md)).
+- **Also not drawn** (from code): the picture and the template style on slide cards, pictures on media cards,
+  lower-third messages, alerts, timers and props.
 - **Blocks**: M6-2, M6-1 (fades, logo picture), M5-4 (video loop), and the playback parts of M5-1.
 
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
