@@ -11,7 +11,7 @@ pub fn append_unique_tags(existing: &[String], raw_input: &str) -> Vec<String> {
   let mut next = existing.to_vec();
   let mut seen: HashSet<String> = existing.iter().map(|tag| tag.to_lowercase()).collect();
   for part in raw_input.split(',') {
-    let candidate = part.trim();
+    let candidate = crate::js_text::js_trim(part);
     if candidate.is_empty() {
       continue;
     }
@@ -54,6 +54,14 @@ mod tests {
     assert_eq!(
       append_unique_tags(&tags(&["Éclair"]), "éclair, ÉCLAIR, straße, STRASSE"),
       tags(&["Éclair", "straße", "STRASSE"])
+    );
+  }
+
+  #[test]
+  fn trim232_tags_like_js() {
+    assert_eq!(
+      append_unique_tags(&tags(&["a"]), "\u{feff}A,\u{feff}b\u{feff},\u{feff},\u{85}"),
+      tags(&["a", "b", "\u{85}"])
     );
   }
 }

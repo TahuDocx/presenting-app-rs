@@ -3,6 +3,7 @@
 //! Invariant: same output as presenting-app for every input.
 
 use crate::content::{DeckItem, DeckItemKind, Section, Slide, Song};
+use crate::js_text::{js_trim, js_trim_start};
 use crate::settings::SongEmptySlideMode;
 use crate::slug::slugify_ascii;
 use regex::Regex;
@@ -17,14 +18,15 @@ static CHORD_MARKER_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
 });
 
 /// Two or more whitespace characters in a row.
-static MULTI_SPACE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\s{2,}").ok());
+static MULTI_SPACE_RE: LazyLock<Option<Regex>> =
+  LazyLock::new(|| Regex::new(r"[\s\x{feff}&&[^\x{85}]]{2,}").ok());
 
 /// Section type id and label pattern, in React's order (first match wins).
 /// `(?-u:\b)` and `[0-9]` keep JS's ASCII-only `\b` and `\d`.
 const SECTION_TYPE_PATTERNS: [(&str, &str); 7] = [
   (
     "pre-chorus",
-    r"^(?:pre[\s-]?chorus|pre[\s-]?ch|pre[\s-]?reff?|pra[\s-]?reff?|pra[\s-]?korus|pre[\s-]?korus|lift)(?:(?-u:\b)|[0-9])",
+    r"^(?:pre[\s\x{feff}\-&&[^\x{85}]]?chorus|pre[\s\x{feff}\-&&[^\x{85}]]?ch|pre[\s\x{feff}\-&&[^\x{85}]]?reff?|pra[\s\x{feff}\-&&[^\x{85}]]?reff?|pra[\s\x{feff}\-&&[^\x{85}]]?korus|pre[\s\x{feff}\-&&[^\x{85}]]?korus|lift)(?:(?-u:\b)|[0-9])",
   ),
   (
     "verse",
@@ -58,27 +60,27 @@ static SECTION_TYPE_RULES: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(
 });
 
 /// Whitespace runs inside a label.
-static WHITESPACE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\s+").ok());
+static WHITESPACE_RE: LazyLock<Option<Regex>> =
+  LazyLock::new(|| Regex::new(r"[\s\x{feff}&&[^\x{85}]]+").ok());
 
 /// Remove inline chord markers, collapse runs of 2+ whitespace to one space, and trim.
 #[must_use]
 pub fn strip_inline_chords(line: &str) -> String {
   let (Some(chord), Some(space)) = (CHORD_MARKER_RE.as_ref(), MULTI_SPACE_RE.as_ref()) else {
-    return line.trim().to_string();
+    return js_trim(line).to_string();
   };
   let no_chords = chord.replace_all(line, "");
-  space.replace_all(&no_chords, " ").trim().to_string()
+  js_trim(&space.replace_all(&no_chords, " ")).to_string()
 }
 
 /// Built-in section type id for a label (English or Indonesian), or `"other"`.
 #[must_use]
 pub fn infer_section_type_from_label(label: &str) -> &'static str {
-  let mut normalized = label
+  let stripped = label
     .nfkd()
     .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-    .collect::<String>()
-    .trim()
-    .to_lowercase();
+    .collect::<String>();
+  let mut normalized = js_trim(&stripped).to_lowercase();
 
   // Collapse multiple whitespace runs to single space
   if let Some(re) = &*WHITESPACE_RE {
@@ -113,9 +115,9 @@ pub struct DeckMeta<'a> {
 /// `None` when there is nothing to show.
 #[must_use]
 pub fn format_deck_copyright(meta: &DeckMeta<'_>) -> Option<String> {
-  let copyright = meta.copyright.map(str::trim).filter(|t| !t.is_empty());
-  let author = meta.author.map(str::trim).filter(|t| !t.is_empty());
-  let ccli = meta.ccli.map(str::trim).filter(|t| !t.is_empty());
+  let copyright = meta.copyright.map(js_trim).filter(|t| !t.is_empty());
+  let author = meta.author.map(js_trim).filter(|t| !t.is_empty());
+  let ccli = meta.ccli.map(js_trim).filter(|t| !t.is_empty());
   let mut parts: Vec<String> = Vec::new();
 
   if let Some(text) = copyright {
@@ -140,7 +142,7 @@ pub fn format_deck_copyright(meta: &DeckMeta<'_>) -> Option<String> {
 /// `"<label trimmed>#<index + 1>"`, e.g. `"Verse 1#1"`.
 #[must_use]
 pub fn slide_background_key(section_label: &str, slide_index_in_section: usize) -> String {
-  format!("{}#{}", section_label.trim(), slide_index_in_section + 1)
+  format!("{}#{}", js_trim(section_label), slide_index_in_section + 1)
 }
 
 /// Options for `parse_lyrics_text` (React `ParseLyricsOptions`).
@@ -366,16 +368,6 @@ pub fn serialize_lyrics(input: &SerializeLyricsInput<'_>) -> String {
   }
 }
 
-/// JS `String.prototype.trimStart` (also strips U+FEFF).
-fn js_trim_start(text: &str) -> &str {
-  text.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-}
-
-/// JS `String.prototype.trim` (also strips U+FEFF).
-fn js_trim(text: &str) -> &str {
-  text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-}
-
 /// Text of capture group 1, or `""`.
 fn first_group<'h>(caps: &regex::Captures<'h>) -> &'h str {
   caps.get(1).map_or("", |m| m.as_str())
@@ -534,20 +526,26 @@ fn flush_slide_chunk(
 }
 
 /// Header line regex: `Title:`, `Author:`, `Key:`, `CCLI:`, `Copyright:` (case-insensitive).
-static METADATA_HEADER_RE: LazyLock<Option<Regex>> =
-  LazyLock::new(|| Regex::new(r"(?i)^(Title|Author|Key|CCLI|Copyright)\s*:\s*(.*)$").ok());
+static METADATA_HEADER_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+  Regex::new(
+    r"(?i)^(Title|Author|Key|CCLI|Copyright)[\s\x{feff}&&[^\x{85}]]*:[\s\x{feff}&&[^\x{85}]]*(.*)$",
+  )
+  .ok()
+});
 
 /// Section header regex: `[label]`.
 static SECTION_HEADER_RE: LazyLock<Option<Regex>> =
   LazyLock::new(|| Regex::new(r"^\[([^\]]+)\]$").ok());
 
 /// `@note: text` directive.
-static NOTE_DIRECTIVE_RE: LazyLock<Option<Regex>> =
-  LazyLock::new(|| Regex::new(r"(?i)^@note\s*:\s*(.*)$").ok());
+static NOTE_DIRECTIVE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+  Regex::new(r"(?i)^@note[\s\x{feff}&&[^\x{85}]]*:[\s\x{feff}&&[^\x{85}]]*(.*)$").ok()
+});
 
 /// `@dwell: <digits>` directive; `[0-9]` keeps JS's ASCII-only `\d`.
-static DWELL_DIRECTIVE_RE: LazyLock<Option<Regex>> =
-  LazyLock::new(|| Regex::new(r"(?i)^@dwell\s*:\s*([0-9]+)$").ok());
+static DWELL_DIRECTIVE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+  Regex::new(r"(?i)^@dwell[\s\x{feff}&&[^\x{85}]]*:[\s\x{feff}&&[^\x{85}]]*([0-9]+)$").ok()
+});
 
 /// Options of `song_to_deck_item` (React `SongToDeckOptions`).
 #[derive(Debug, Clone, Copy, Default)]
@@ -630,6 +628,50 @@ fn blank_section(slug: &str, edge: &str) -> Section {
 mod tests {
   use super::*;
   use serde_json::json;
+
+  #[test]
+  fn jsws_lyrics_labels_and_chords() {
+    assert_eq!(infer_section_type_from_label("pre\u{85}chorus"), "other");
+    assert_eq!(
+      infer_section_type_from_label("pre\u{feff}chorus"),
+      "pre-chorus"
+    );
+    assert_eq!(infer_section_type_from_label("pre-chorus"), "pre-chorus");
+    assert_eq!(infer_section_type_from_label("pre chorus"), "pre-chorus");
+    assert_eq!(strip_inline_chords("a\u{85}\u{85}b"), "a\u{85}\u{85}b");
+    assert_eq!(strip_inline_chords("a\u{feff}\u{feff}b"), "a b");
+    assert_eq!(strip_inline_chords("a \u{85}b"), "a \u{85}b");
+    assert_eq!(strip_inline_chords("a \u{feff}b"), "a b");
+  }
+
+  #[test]
+  fn jsws_lyrics_headers_and_directives() {
+    let none = ParseLyricsOptions::default();
+    let title = |head: &str| parse_lyrics_text(&format!("{head}\n\n[V]\nHello"), &none).title;
+    assert_eq!(title("Title\u{85}: A"), "Title\u{85}: A");
+    assert_eq!(title("Title\u{feff}: A"), "A");
+    assert_eq!(title("Title:\u{85}A"), "\u{85}A");
+    assert_eq!(title("Title:\u{feff}A"), "A");
+    let first = |line: &str| {
+      parse_lyrics_text(&format!("Title: T\n\n[V]\n{line}\nHello"), &none).sections[0].slides[0]
+        .clone()
+    };
+    assert_eq!(first("@note:\u{85}n").notes, Some("\u{85}n".to_string()));
+    assert_eq!(first("@note:\u{feff}n").notes, Some("n".to_string()));
+    assert_eq!(first("@note\u{feff}: n").notes, Some("n".to_string()));
+    let slide = first("@dwell:\u{85}5");
+    assert_eq!(
+      slide.lines,
+      vec!["@dwell:\u{85}5".to_string(), "Hello".to_string()]
+    );
+    assert!(slide.dwell_ms.is_none());
+    let slide = first("@dwell:\u{feff}5");
+    assert_eq!(slide.lines, vec!["Hello".to_string()]);
+    assert_eq!(
+      serde_json::to_value(slide.dwell_ms).unwrap().as_f64(),
+      Some(5.0)
+    );
+  }
 
   #[test]
   fn strip_removes_chords_in_a_line() {
@@ -1441,5 +1483,112 @@ mod tests {
     assert_eq!(end["sections"][2]["id"], "sec-blank-end-g");
     assert_eq!(end["sections"][1]["slides"][0].get("background"), None);
     assert_eq!(end.get("arrangement"), None);
+  }
+
+  #[test]
+  fn lyrics_nel_trim_helpers() {
+    assert_eq!(strip_inline_chords("\u{85}x\u{85}"), "\u{85}x\u{85}");
+    assert_eq!(strip_inline_chords("[G]\u{85}"), "\u{85}");
+    assert_eq!(strip_inline_chords("\u{feff}[G]x\u{feff}"), "x");
+    assert_eq!(
+      slide_background_key("\u{85}Verse 1\u{85}", 0),
+      "\u{85}Verse 1\u{85}#1"
+    );
+    assert_eq!(
+      slide_background_key("\u{feff}Verse 1\u{feff}", 1),
+      "Verse 1#2"
+    );
+    assert_eq!(infer_section_type_from_label("\u{85}verse"), "other");
+    assert_eq!(infer_section_type_from_label("\u{feff}verse"), "verse");
+    assert_eq!(infer_section_type_from_label("verse\u{85}"), "verse");
+  }
+
+  #[test]
+  fn lyrics_nel_trim_copyright() {
+    let bom = DeckMeta {
+      copyright: Some("\u{feff}C\u{feff}"),
+      ..DeckMeta::default()
+    };
+    let plain = DeckMeta {
+      copyright: Some("C"),
+      ..DeckMeta::default()
+    };
+    assert_eq!(format_deck_copyright(&bom), format_deck_copyright(&plain));
+    let nel = DeckMeta {
+      copyright: Some("\u{85}"),
+      ..DeckMeta::default()
+    };
+    assert!(format_deck_copyright(&nel).is_some_and(|t| t.contains('\u{85}')));
+  }
+
+  #[test]
+  fn lyrics_nel_trim_parse() {
+    let none = ParseLyricsOptions::default();
+    let parsed = parse_lyrics_text("Title: Grace\n\n[\u{85}Verse 1\u{85}]\nHello", &none);
+    assert_eq!(parsed.sections.len(), 1);
+    assert_eq!(parsed.sections[0].label, "\u{85}Verse 1\u{85}");
+
+    let fb = ParseLyricsOptions {
+      title_fallback: Some("\u{85}"),
+      ..ParseLyricsOptions::default()
+    };
+    assert_eq!(parse_lyrics_text("[Verse 1]\nHello", &fb).title, "\u{85}");
+    assert_eq!(
+      parse_lyrics_text("\u{feff}Title: Grace\n\n[Verse 1]\nHello", &none).title,
+      "Grace"
+    );
+    assert_eq!(
+      parse_lyrics_text("\u{85}Title: Grace\n\n[Verse 1]\nHello", &none).title,
+      "\u{85}Title: Grace"
+    );
+  }
+
+  #[test]
+  fn lyrics_nel_trim_serialize() {
+    let label = "\u{85}V\u{85}".to_string();
+    let sections = vec![Section {
+      id: "a".to_string(),
+      label,
+      section_type: "verse".to_string(),
+      slides: vec![Slide {
+        id: "s".to_string(),
+        lines: vec!["Hello".to_string()],
+        notes: Some("a\u{85}".to_string()),
+        ..Slide::default()
+      }],
+    }];
+    let input = SerializeLyricsInput {
+      title: Some("\u{85}"),
+      author: None,
+      key: None,
+      ccli: None,
+      copyright: None,
+      sections: &sections,
+    };
+    assert_eq!(
+      serialize_lyrics(&input),
+      "Title: \u{85}\n\n[\u{85}V\u{85}]\n@note: a\u{85}\nHello\n"
+    );
+
+    let sections = vec![Section {
+      id: "a".to_string(),
+      label: "V".to_string(),
+      section_type: "verse".to_string(),
+      slides: vec![Slide {
+        id: "s".to_string(),
+        lines: vec!["\u{85}@x".to_string()],
+        notes: None,
+        ..Slide::default()
+      }],
+    }];
+    let input = SerializeLyricsInput {
+      title: Some("\u{85}"),
+      author: None,
+      key: None,
+      ccli: None,
+      copyright: None,
+      sections: &sections,
+    };
+    assert_eq!(serialize_lyrics(&input), "Title: \u{85}\n\n[V]\n\u{85}@x\n");
   }
 }

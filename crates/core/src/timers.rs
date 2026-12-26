@@ -2,6 +2,7 @@
 //! Layer: core  Rank: 0  (pure; zero fs, db, or ui deps)
 //! Invariant: same output as presenting-app for every input.
 
+use crate::js_text::js_trim;
 use crate::types::{ClockFormat, TimerKind, TimerOverlayPosition, TimerState, TimerStatus};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -11,14 +12,14 @@ use std::sync::LazyLock;
 /// per-part spaces are trimmed; a number too big for `u64` is `None`.
 #[must_use]
 pub fn parse_duration_input(raw: &str) -> Option<u64> {
-  let trimmed = raw.trim();
+  let trimmed = js_trim(raw);
   if trimmed.is_empty() {
     return None;
   }
   if is_ascii_digits(trimmed) {
     return trimmed.parse::<u64>().ok()?.checked_mul(60_000);
   }
-  let parts: Vec<&str> = trimmed.split(':').map(str::trim).collect();
+  let parts: Vec<&str> = trimmed.split(':').map(js_trim).collect();
   if parts.len() != 2 && parts.len() != 3 {
     return None;
   }
@@ -104,13 +105,9 @@ pub struct FormattedTimerDisplay {
 }
 
 /// Time-of-day text: `H:MM`, `HH:MM`, optional `:SS`, optional `am`/`pm` (case-insensitive).
-static TIME_TEXT_RE: LazyLock<Option<Regex>> =
-  LazyLock::new(|| Regex::new(r"(?i)^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?\s*(am|pm)?$").ok());
-
-/// Trim JS `String.prototype.trim` whitespace (Unicode whitespace and BOM).
-fn js_trim(s: &str) -> &str {
-  s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-}
+static TIME_TEXT_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+  Regex::new(r"(?i)^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?[\s\x{feff}&&[^\x{85}]]*(am|pm)?$").ok()
+});
 
 /// Build a timer with the shared defaults: stage on, output off, top-right, no optional fields.
 fn blank_timer(id: &str, label: &str, kind: TimerKind, status: TimerStatus) -> TimerState {
@@ -629,6 +626,24 @@ pub fn set_timer_target_time(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn jsws_timers_target() {
+    let now = 1_767_258_000_000;
+    assert_eq!(resolve_target_epoch_ms("10:30\u{85}am", now, 0), None);
+    assert_eq!(
+      resolve_target_epoch_ms("10:30\u{feff}am", now, 0),
+      Some(1_767_263_400_000)
+    );
+    assert_eq!(
+      resolve_target_epoch_ms("10:30\u{feff}pm", now, 0),
+      Some(1_767_306_600_000)
+    );
+    assert_eq!(
+      resolve_target_epoch_ms("10:30 pm", now, 0),
+      Some(1_767_306_600_000)
+    );
+  }
 
   #[test]
   fn parse_accepts_valid_forms() {
@@ -1278,5 +1293,59 @@ mod tests {
       format_timer_clock(&target, NINE_AM, 0, false).text,
       "01:30:00"
     );
+  }
+
+  #[test]
+  fn trimc_timers_duration() {
+    assert_eq!(parse_duration_input("\u{feff}5"), Some(300000));
+    assert_eq!(parse_duration_input("\u{85}5"), None);
+    assert_eq!(parse_duration_input("5\u{85}"), None);
+    assert_eq!(parse_duration_input("1:\u{feff}05"), Some(65000));
+    assert_eq!(parse_duration_input("1:\u{85}05"), None);
+    assert_eq!(parse_duration_input("\u{feff}05:00\u{feff}"), Some(300000));
+  }
+
+  #[test]
+  fn trimc_timers_target() {
+    let now = 1_767_258_000_000_i64;
+    assert_eq!(
+      resolve_target_epoch_ms("\u{feff}10:30", now, 0),
+      Some(1_767_263_400_000)
+    );
+    assert_eq!(resolve_target_epoch_ms("\u{85}10:30", now, 0), None);
+    let timer: TimerState = serde_json::from_str(
+      r#"{"id":"x","status":"idle","showOnOutput":false,"showOnStage":true,"kind":"countdown","durationMs":1000}"#,
+    )
+    .unwrap();
+    let nel = set_timer_target_time(&timer, "\u{85}10:30", now, 0);
+    assert_eq!(nel.target_time_text.as_deref(), Some("\u{85}10:30"));
+    assert_eq!(nel.target_epoch_ms, None);
+    let bom = set_timer_target_time(&timer, "\u{feff}10:30", now, 0);
+    assert_eq!(bom.target_time_text.as_deref(), Some("10:30"));
+    assert_eq!(bom.target_epoch_ms, Some(1_767_263_400_000));
+  }
+
+  #[test]
+  fn trimc_timers_end_message() {
+    let now = 1_767_258_000_000_i64;
+    for (msg, expected) in [
+      ("\u{85}", "\u{85}"),
+      ("\u{feff}Go\u{feff}", "Go"),
+      ("\u{85}Go\u{85}", "\u{85}Go\u{85}"),
+    ] {
+      let t: TimerState = serde_json::from_value(serde_json::json!({
+        "id": "x",
+        "status": "done",
+        "showOnOutput": false,
+        "showOnStage": true,
+        "kind": "countdown",
+        "durationMs": 300000,
+        "endMessage": msg
+      }))
+      .unwrap();
+      let shown = format_timer_clock(&t, now, 0, false);
+      assert_eq!(shown.text, expected, "msg {msg:?}");
+      assert!(shown.is_done, "msg {msg:?}");
+    }
   }
 }

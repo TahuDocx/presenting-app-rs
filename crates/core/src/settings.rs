@@ -304,7 +304,7 @@ impl Default for MachineSettings {
       confidence_monitor: None,
       remote: RemoteSettings::default(),
       pin_length: 4,
-      safe_area_pct: 0.0,
+      safe_area_pct: 5.0,
       window_bounds: None,
       workspace_layout: WorkspaceLayout::default(),
     }
@@ -455,5 +455,13 @@ mod tests {
     assert_eq!(library, LibrarySettings::default());
     let machine: MachineSettings = serde_json::from_str("{}").unwrap();
     assert_eq!(machine, MachineSettings::default());
+  }
+
+  #[test]
+  fn settings_safe_area_default() {
+    assert_eq!(MachineSettings::default().safe_area_pct, 5.0);
+    let fallback_json = r#"{"schemaVersion":1,"libraryFolder":null,"outputMonitor":null,"stageMonitor":null,"confidenceMonitor":null,"remote":{"enabled":false,"port":7777},"pinLength":4,"safeAreaPct":5,"workspaceLayout":{"leftColumnWidthPx":260,"rightColumnWidthPx":340,"libraryTopPct":50,"previewTopPct":52,"bottomBinHeightPx":256,"mediaPreviewWidthPx":220,"bottomBinCollapsed":false,"activeBottomTab":"songs"}}"#;
+    let parsed: MachineSettings = serde_json::from_str(fallback_json).unwrap();
+    assert_eq!(parsed, MachineSettings::default());
   }
 }

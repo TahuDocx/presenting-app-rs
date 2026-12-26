@@ -643,6 +643,22 @@ pub struct LayerClearedFlags {
   pub audio: bool,
 }
 
+/// One clearable output layer (`keyof LayerClearedFlags`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OutputLayer {
+  /// Background layer.
+  Bg,
+  /// Content layer.
+  Content,
+  /// Message layer.
+  Message,
+  /// Overlay layer.
+  Overlay,
+  /// Audio layer.
+  Audio,
+}
+
 /// One deck section jump target for wireless remotes (`OutputDeckSection` in TS).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -730,6 +746,13 @@ pub struct OutputState {
   pub content: SlideContent,
   /// Audio layer state.
   pub audio: AudioState,
+  /// Live service video; `Some(None)` = explicit JSON `null` (stopped).
+  #[serde(
+    default,
+    deserialize_with = "double_option",
+    skip_serializing_if = "Option::is_none"
+  )]
+  pub video_playback: Option<Option<VideoPlaybackState>>,
   /// Active template.
   pub template: Template,
   /// Active Stage Display layout.
@@ -870,6 +893,7 @@ pub fn create_initial_output_state(
       volume: 1.0,
       loop_playback: None,
     },
+    video_playback: None,
     template: default_template(),
     stage_layout: None,
     next_preview: None,
@@ -1029,6 +1053,45 @@ pub struct ConfidenceLayout {
   pub next_font_size: f64,
   /// Reserved for ChordPro chords above lyrics.
   pub show_chords: bool,
+}
+
+// ---- card 176: VideoPlaybackState (append to core::types) ----
+
+/// Video transport status (`VideoPlaybackState.status`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VideoPlaybackStatus {
+  /// Playing.
+  Playing,
+  /// Paused.
+  Paused,
+  /// Reached the end.
+  Ended,
+}
+
+/// Foreground service-video playback published by Control (`VideoPlaybackState`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoPlaybackState {
+  /// Media URL.
+  pub src: String,
+  /// Transport status.
+  pub status: VideoPlaybackStatus,
+  /// Position in seconds, valid at `sent_at`.
+  pub position_sec: f64,
+  /// Epoch ms when `position_sec` was sampled.
+  pub sent_at: f64,
+  /// Duration in seconds (0 until metadata).
+  pub duration_sec: f64,
+  /// Loop playback (`loop` in JSON, like `AudioState.loop_playback`).
+  #[serde(rename = "loop")]
+  pub loop_playback: bool,
+  /// Volume 0..1.
+  pub volume: f64,
+  /// Muted.
+  pub muted: bool,
+  /// Increments only on seek/restart.
+  pub seek_rev: u64,
 }
 
 /// Default Stage Display layout (`DEFAULT_STAGE_LAYOUT`): id `default-stage`, name `Default Stage`,
@@ -1584,5 +1647,31 @@ mod tests {
       as_json(&extract_slide_background(&content(json!({})), &no_elements)),
       Value::Null
     );
+  }
+
+  #[test]
+  fn video_playback_type_json() {
+    let raw = r#"{"src":"media://local/C:/v.mp4","status":"playing","positionSec":1.5,"sentAt":1766200000000,"durationSec":0,"loop":false,"volume":1,"muted":false,"seekRev":0}"#;
+    let state: VideoPlaybackState = serde_json::from_str(raw).unwrap();
+    assert_eq!(state.status, VideoPlaybackStatus::Playing);
+    assert!(!state.loop_playback);
+    assert!((state.position_sec - 1.5).abs() < f64::EPSILON);
+    assert_eq!(serde_json::to_value(&state).unwrap()["loop"], json!(false));
+    let ended: VideoPlaybackStatus = serde_json::from_value(json!("ended")).unwrap();
+    assert_eq!(ended, VideoPlaybackStatus::Ended);
+  }
+
+  #[test]
+  fn video_playback_type_output_field() {
+    let mut out = create_initial_output_state(BackgroundPriority::Slide, None, None, None, 0.0);
+    assert_eq!(out.video_playback, None);
+    let initial_json = serde_json::to_value(&out).unwrap();
+    assert!(initial_json.get("videoPlayback").is_none());
+
+    out.video_playback = Some(None);
+    let null_json = serde_json::to_value(&out).unwrap();
+    assert_eq!(null_json.get("videoPlayback"), Some(&Value::Null));
+    let parsed: OutputState = serde_json::from_value(null_json).unwrap();
+    assert_eq!(parsed.video_playback, Some(None));
   }
 }

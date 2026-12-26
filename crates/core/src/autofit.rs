@@ -75,7 +75,7 @@ pub fn estimate_wrapped_line_count(
   avail_width_px: f64,
   measurer: &dyn TextWidthMeasurer,
 ) -> u32 {
-  let trimmed = line.trim();
+  let trimmed = crate::js_text::js_trim(line);
   if trimmed.is_empty() {
     return 1;
   }
@@ -83,7 +83,10 @@ pub fn estimate_wrapped_line_count(
   let mut line_count: u32 = 0;
   let mut current = String::new();
 
-  for word in trimmed.split_whitespace() {
+  for word in trimmed
+    .split(crate::js_text::is_js_whitespace)
+    .filter(|word| !word.is_empty())
+  {
     let word_width = measurer.measure(word, font_size_px);
     if current.is_empty() {
       if word_width > safe_width {
@@ -188,6 +191,13 @@ mod tests {
   /// Wrapped line count at size 100 with the mono measurer.
   fn wraps(line: &str, width: f64) -> u32 {
     estimate_wrapped_line_count(line, 100.0, width, &mono)
+  }
+
+  #[test]
+  fn jsws_autofit_words() {
+    assert_eq!(wraps("aaaaaa\u{85}b", 300.0), 2);
+    assert_eq!(wraps("aaaaaa\u{feff}b", 300.0), 3);
+    assert_eq!(wraps("aaaaaa b", 300.0), 3);
   }
 
   fn lines(items: &[&str]) -> Vec<String> {

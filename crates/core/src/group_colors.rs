@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::{DeckItem, Section, Slide, Song};
 use crate::lyrics::{DeckMeta, format_deck_copyright};
+use crate::remote_model::{RemoteDeckGroup, RemoteDeckSlide, RemoteDeckSnapshot};
 use crate::settings::EndOfDeckAction;
 use crate::types::{
   OutputArrangementSection, OutputDeckArrangement, OutputDeckSection, SlideContent,
@@ -199,6 +200,51 @@ pub fn build_output_deck_arrangement(
     order,
     has_custom_arrangement: custom.is_some(),
     read_only: read_only.then_some(true),
+  })
+}
+
+/// Slide list phone remotes show (`buildRemoteDeckSnapshot`): one group per non-empty section of the
+/// ordered deck, flat indices running across groups. `None` deck gives `None`.
+#[must_use]
+pub fn build_remote_deck_snapshot(
+  deck: Option<&DeckItem>,
+  section_types: &[SectionTypeDef],
+  active_slide_index: Option<usize>,
+) -> Option<RemoteDeckSnapshot> {
+  let deck = deck?;
+  let mut groups: Vec<RemoteDeckGroup> = Vec::new();
+  let mut flat_index: usize = 0;
+  for section in resolve_ordered_sections(deck) {
+    if section.slides.is_empty() {
+      continue;
+    }
+    let slides = section
+      .slides
+      .iter()
+      .map(|slide| {
+        let entry = RemoteDeckSlide {
+          flat_index,
+          lines: slide.lines.clone(),
+        };
+        flat_index += 1;
+        entry
+      })
+      .collect();
+    groups.push(RemoteDeckGroup {
+      group_index: groups.len(),
+      section_id: section.id.clone(),
+      section_label: section.label.clone(),
+      section_type: section.section_type.clone(),
+      color_css: section_color_css(&section.section_type, section_types),
+      slides,
+    });
+  }
+  Some(RemoteDeckSnapshot {
+    deck_id: deck.id.clone(),
+    title: deck.title.clone(),
+    kind: deck.kind,
+    active_slide_index,
+    groups,
   })
 }
 
@@ -994,5 +1040,121 @@ mod tests {
     assert_eq!(step(&t, Some(2), "next-group", "advance"), ADV);
     assert_eq!(step(&t, Some(3), "prev-group", "stop"), at(2));
     assert_eq!(step(&t, Some(2), "prev-group", "stop"), at(0));
+  }
+
+  /// Sample deck JSON with the keys of `patch` overwritten.
+  fn snapshot_deck(patch: serde_json::Value) -> DeckItem {
+    let mut value = serde_json::json!({
+      "id": "deck-1", "kind": "song", "title": "Sample Song",
+      "sections": [
+        { "id": "sec-v1", "label": "Verse 1", "type": "verse", "slides": [
+          { "id": "s1", "lines": ["Line 1", "Line 2"] },
+          { "id": "s2", "lines": ["Line 3", "Line 4"] } ] },
+        { "id": "sec-c", "label": "Chorus", "type": "chorus", "slides": [
+          { "id": "s3", "lines": ["Chorus line"] } ] },
+        { "id": "sec-b", "label": "Bridge", "type": "bridge", "slides": [
+          { "id": "s4", "lines": ["Bridge line"] } ] }
+      ]
+    });
+    if let (Some(obj), Some(over)) = (value.as_object_mut(), patch.as_object()) {
+      for (key, val) in over {
+        obj.insert(key.clone(), val.clone());
+      }
+    }
+    serde_json::from_value(value).unwrap()
+  }
+
+  #[test]
+  fn remote_deck_snapshot_null() {
+    assert!(build_remote_deck_snapshot(None, &default_section_types(), None).is_none());
+  }
+
+  #[test]
+  fn remote_deck_snapshot_groups() {
+    let deck = snapshot_deck(serde_json::json!({}));
+    let snapshot =
+      build_remote_deck_snapshot(Some(&deck), &default_section_types(), Some(2)).unwrap();
+    assert_eq!(
+      serde_json::to_value(&snapshot).unwrap(),
+      serde_json::json!({
+        "deckId": "deck-1",
+        "title": "Sample Song",
+        "kind": "song",
+        "activeSlideIndex": 2,
+        "groups": [
+          {"groupIndex": 0, "sectionId": "sec-v1", "sectionLabel": "Verse 1", "sectionType": "verse",
+           "colorCss": "var(--section-verse)",
+           "slides": [{"flatIndex": 0, "lines": ["Line 1", "Line 2"]},
+                      {"flatIndex": 1, "lines": ["Line 3", "Line 4"]}]},
+          {"groupIndex": 1, "sectionId": "sec-c", "sectionLabel": "Chorus", "sectionType": "chorus",
+           "colorCss": "var(--section-chorus)",
+           "slides": [{"flatIndex": 2, "lines": ["Chorus line"]}]},
+          {"groupIndex": 2, "sectionId": "sec-b", "sectionLabel": "Bridge", "sectionType": "bridge",
+           "colorCss": "var(--section-bridge)",
+           "slides": [{"flatIndex": 3, "lines": ["Bridge line"]}]}
+        ]
+      })
+    );
+  }
+
+  #[test]
+  fn remote_deck_snapshot_arrangement() {
+    let deck = snapshot_deck(serde_json::json!({
+      "arrangement": ["Chorus", "Chorus", "Verse 1", "Chorus"]
+    }));
+    let snapshot =
+      build_remote_deck_snapshot(Some(&deck), &default_section_types(), Some(0)).unwrap();
+    let labels = snapshot
+      .groups
+      .iter()
+      .map(|g| g.section_label.clone())
+      .collect::<Vec<_>>();
+    assert_eq!(labels, vec!["Chorus", "Chorus", "Verse 1", "Chorus"]);
+    let group_indices = snapshot
+      .groups
+      .iter()
+      .map(|g| g.group_index)
+      .collect::<Vec<_>>();
+    assert_eq!(group_indices, vec![0, 1, 2, 3]);
+    let flat = snapshot
+      .groups
+      .iter()
+      .flat_map(|g| g.slides.iter().map(|s| s.flat_index))
+      .collect::<Vec<_>>();
+    assert_eq!(flat, vec![0, 1, 2, 3, 4]);
+  }
+
+  #[test]
+  fn remote_deck_snapshot_empty() {
+    let deck = snapshot_deck(serde_json::json!({
+      "sections": [
+        { "id": "a", "label": "Intro", "type": "intro", "slides": [{ "id": "x", "lines": [] }] },
+        { "id": "b", "label": "Empty", "type": "other", "slides": [] }
+      ]
+    }));
+    let snapshot = build_remote_deck_snapshot(Some(&deck), &default_section_types(), None).unwrap();
+    assert_eq!(snapshot.active_slide_index, None);
+    assert_eq!(snapshot.groups.len(), 1);
+    assert_eq!(snapshot.groups[0].slides.len(), 1);
+    assert_eq!(snapshot.groups[0].slides[0].flat_index, 0);
+    assert!(snapshot.groups[0].slides[0].lines.is_empty());
+  }
+
+  #[test]
+  fn remote_deck_snapshot_kinds_colors() {
+    let custom_types = vec![def("other", "Other", "--section-other", Some("#112233"))];
+    let bible = snapshot_deck(serde_json::json!({
+      "kind": "bible",
+      "sections": [{ "id": "p", "label": "John 3", "type": "other",
+                     "slides": [{ "id": "v", "lines": ["For God"] }] }]
+    }));
+    let snapshot = build_remote_deck_snapshot(Some(&bible), &custom_types, Some(0)).unwrap();
+    assert_eq!(snapshot.kind, crate::content::DeckItemKind::Bible);
+    assert_eq!(snapshot.groups[0].color_css, "#112233");
+
+    let presentation = snapshot_deck(serde_json::json!({ "kind": "presentation" }));
+    let snapshot =
+      build_remote_deck_snapshot(Some(&presentation), &default_section_types(), Some(0)).unwrap();
+    assert_eq!(snapshot.kind, crate::content::DeckItemKind::Presentation);
   }
 }

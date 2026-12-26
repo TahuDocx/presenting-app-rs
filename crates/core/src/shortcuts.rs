@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 
+use crate::js_text::js_trim;
 use crate::settings::ClickerRejection;
 
 /// A keyboard event reduced to the fields the keymap needs (React `ShortcutEventLike`).
@@ -195,11 +196,6 @@ fn normalize_key_token(raw: &str) -> Option<String> {
   }
 
   None
-}
-
-/// Trim whitespace and remove BOM (matches JS `trim` behavior).
-fn js_trim(s: &str) -> &str {
-  s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
 // Copy exactly from card spec
@@ -1227,5 +1223,22 @@ mod tests {
       let meta = shortcut_action_meta(*id);
       assert_eq!((meta.label, meta.group), (label, group), "action {id:?}");
     }
+  }
+
+  #[test]
+  fn trimc_shortcuts_binding() {
+    assert_eq!(normalize_shortcut_binding("\u{85}ctrl+b").as_deref(), None);
+    assert_eq!(normalize_shortcut_binding("ctrl+b\u{85}").as_deref(), None);
+    assert_eq!(
+      normalize_shortcut_binding("\u{feff}ctrl+b").as_deref(),
+      Some("Mod+B")
+    );
+    assert_eq!(normalize_shortcut_binding("ctrl+\u{85}b").as_deref(), None);
+    assert_eq!(
+      normalize_shortcut_binding("ctrl+\u{feff}b").as_deref(),
+      Some("Mod+B")
+    );
+    assert_eq!(normalize_shortcut_binding("\u{85}").as_deref(), None);
+    assert_eq!(normalize_shortcut_binding("ctrl+\u{85}").as_deref(), None);
   }
 }

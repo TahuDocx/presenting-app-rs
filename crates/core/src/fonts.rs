@@ -7,19 +7,28 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use crate::js_text::js_trim;
+
 static WEIGHT_STYLE_SUFFIX_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
   Regex::new(
-    r"(?i)(?:\s+(?:Regular|Bold|Italic|Oblique|Light|Semilight|SemiLight|Medium|Semibold|SemiBold|Demibold|DemiBold|ExtraBold|UltraBold|ExtraLight|UltraLight|Thin|Black|Heavy|Condensed|Expanded|Narrow|Book|Roman|Display|Text))+$",
+    r"(?i)(?:[\s\x{feff}&&[^\x{85}]]+(?:Regular|Bold|Italic|Oblique|Light|Semilight|SemiLight|Medium|Semibold|SemiBold|Demibold|DemiBold|ExtraBold|UltraBold|ExtraLight|UltraLight|Thin|Black|Heavy|Condensed|Expanded|Narrow|Book|Roman|Display|Text))+$",
   )
   .ok()
 });
 
 static FORMAT_PARENS_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-  Regex::new(r"(?i)\s*\((?:TrueType|OpenType|All res|VGA res|8514 res|Plotter)\)\s*$").ok()
+  Regex::new(
+    r"(?i)[\s\x{feff}&&[^\x{85}]]*\((?:TrueType|OpenType|All res|VGA res|8514 res|Plotter)\)[\s\x{feff}&&[^\x{85}]]*$",
+  )
+  .ok()
 });
 
-static REGISTRY_LINE_RE: LazyLock<Option<Regex>> =
-  LazyLock::new(|| Regex::new(r"(?i)^\s+(.+?)\s+REG_SZ\s+").ok());
+static REGISTRY_LINE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+  Regex::new(
+    r"(?i)^[\s\x{feff}&&[^\x{85}]]+(.+?)[\s\x{feff}&&[^\x{85}]]+REG_SZ[\s\x{feff}&&[^\x{85}]]+",
+  )
+  .ok()
+});
 
 /// Offline presentation font families bundled in `resources/fonts/`.
 pub const BUNDLED_FONT_FAMILIES: [&str; 7] = [
@@ -49,11 +58,10 @@ pub fn clean_font_family_name(raw_name: &str) -> String {
     .map_or(raw_name.to_string(), |re| {
       re.replace(raw_name, "").into_owned()
     });
-  let base_name = without_format
-    .trim()
+  let base_name = js_trim(&without_format)
     .split('&')
     .next()
-    .map(str::trim)
+    .map(js_trim)
     .unwrap_or_default();
   if base_name.is_empty() {
     return String::new();
@@ -63,7 +71,7 @@ pub fn clean_font_family_name(raw_name: &str) -> String {
     .map_or(base_name.to_string(), |re| {
       re.replace(base_name, "").into_owned()
     });
-  let stripped_trimmed = stripped.trim();
+  let stripped_trimmed = js_trim(&stripped);
   if stripped_trimmed.is_empty() {
     base_name.to_string()
   } else {
@@ -108,12 +116,12 @@ pub fn merge_font_families(bundled: &[&str], system_raw: &[String]) -> FontCatal
   let bundled_list: Vec<String> = bundled.iter().map(|name| (*name).to_string()).collect();
   let mut seen: HashSet<String> = bundled_list
     .iter()
-    .map(|name| name.trim().to_lowercase())
+    .map(|name| js_trim(name).to_lowercase())
     .collect();
   let mut system = Vec::new();
 
   for raw_name in system_raw {
-    let trimmed = raw_name.trim();
+    let trimmed = js_trim(raw_name);
     if trimmed.is_empty() {
       continue;
     }
@@ -219,5 +227,21 @@ mod tests {
 
     assert_eq!(catalog.bundled, vec!["Inter", " Lora "]);
     assert_eq!(catalog.system, vec!["10x", "2x", "A", "b"]);
+  }
+
+  #[test]
+  fn jswsb_fonts_registry() {
+    let cases: [(&str, Vec<&str>); 6] = [
+      ("    Foo\u{85}Bold (TrueType)", vec!["Foo\u{85}Bold"]),
+      ("    Foo\u{feff}Bold (TrueType)", vec!["Foo"]),
+      ("    Foo\u{feff}(TrueType)", vec!["Foo"]),
+      ("    Foo\u{85}(TrueType)", vec!["Foo\u{85}"]),
+      ("\u{85}Foo", vec![]),
+      ("\u{feff}Foo", vec!["Foo"]),
+    ];
+    for (name, expected) in cases {
+      let out = parse_windows_font_registry_output(&format!("{name}    REG_SZ    a.ttf"));
+      assert_eq!(out, expected, "{name:?}");
+    }
   }
 }

@@ -2,6 +2,7 @@
 //! Layer: core  Rank: 0  (pure domain helper; zero fs, db, or ui deps)
 //! Invariant: Only overrides are stored; a timer without one keeps its default label.
 
+use crate::js_text::js_trim;
 use crate::types::TimerState;
 use std::collections::BTreeMap;
 
@@ -11,9 +12,9 @@ pub const TIMER_NAME_MAX_LENGTH: usize = 40;
 /// Trim a typed timer name and cap it at `TIMER_NAME_MAX_LENGTH`; blank input yields `""`.
 #[must_use]
 pub fn normalize_timer_name(input: &str) -> String {
-  let trimmed = input.trim();
+  let trimmed = js_trim(input);
   let capped: String = trimmed.chars().take(TIMER_NAME_MAX_LENGTH).collect();
-  capped.trim().to_string()
+  js_trim(&capped).to_string()
 }
 
 /// Return an updated override map with `timer_id` set to `input`, or removed when blank.
@@ -219,5 +220,13 @@ mod tests {
       )),
       [Some("Own")]
     );
+  }
+
+  #[test]
+  fn trim232_timer_name_like_js() {
+    assert_eq!(normalize_timer_name("\u{feff}Sermon\u{feff}"), "Sermon");
+    assert_eq!(normalize_timer_name("\u{85}"), "\u{85}");
+    let long = format!("{}\u{feff}bc", "a".repeat(39));
+    assert_eq!(normalize_timer_name(&long), "a".repeat(39));
   }
 }

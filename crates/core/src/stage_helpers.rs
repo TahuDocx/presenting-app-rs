@@ -3,6 +3,7 @@
 //! Layer: core  Rank: 0  (pure; zero fs, db, or ui deps)
 //! Invariant: same output as presenting-app for every input.
 
+use crate::js_text::js_trim;
 use crate::timers::format_duration_ms;
 use crate::types::{TimerKind, TimerState, TimerStatus};
 
@@ -62,8 +63,7 @@ pub fn format_stage_timer(timer: Option<&TimerState>, now_epoch_ms: i64) -> Form
   let kind = timer.kind;
   let allow_overrun = timer.allow_overrun;
   let end_message = timer.end_message.as_deref();
-  let trimmed_end =
-    end_message.map(|s| s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}'));
+  let trimmed_end = end_message.map(js_trim);
   let raw = compute_timer_display_ms(timer, now_epoch_ms);
 
   // Done timer whose trimmed end_message is non-empty -> that text, both flags false
@@ -362,6 +362,30 @@ mod tests {
         (text, false, is_running),
         "text {fields}"
       );
+    }
+  }
+
+  #[test]
+  fn trimc_stage_end_message() {
+    let now = 1_767_258_000_000_i64;
+    for (msg, expected) in [
+      ("\u{85}", "\u{85}"),
+      ("\u{feff}Go\u{feff}", "Go"),
+      ("\u{85}Go\u{85}", "\u{85}Go\u{85}"),
+    ] {
+      let t: TimerState = serde_json::from_value(serde_json::json!({
+        "id": "x",
+        "status": "done",
+        "showOnOutput": false,
+        "showOnStage": true,
+        "kind": "countdown",
+        "durationMs": 300000,
+        "endMessage": msg
+      }))
+      .unwrap();
+      let shown = format_stage_timer(Some(&t), now);
+      assert_eq!(shown.text, expected, "msg {msg:?}");
+      assert!(!shown.is_overrun && !shown.is_running, "msg {msg:?}");
     }
   }
 }
