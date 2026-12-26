@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageFrame, StageRenderHost};
-use presenting_core::timers::format_timer_clock;
 use presenting_core::types::{AudioStatus, OutputState, ShowState};
 use slint::{ComponentHandle, Image, SharedPixelBuffer, Timer, TimerMode};
 
@@ -195,12 +194,6 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     ShowState::Program | ShowState::Clear => "program",
   };
   bridge.set_show_state(screen.into());
-  let countdown = output
-    .timers
-    .iter()
-    .find(|timer| timer.show_on_output)
-    .map(|timer| format_timer_clock(timer, state.now_ms, state.utc_offset_minutes, false).text);
-  bridge.set_countdown_text(countdown.unwrap_or_default().into());
   let slides = build_flat_deck_slides(state.active_deck.as_ref());
   bridge.set_has_slides(!slides.is_empty());
 }

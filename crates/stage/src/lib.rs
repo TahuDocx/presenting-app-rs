@@ -8,6 +8,7 @@ pub mod dissolve;
 pub mod elements;
 pub mod layers;
 pub mod media;
+pub mod overlays;
 pub mod renderer;
 pub mod surface;
 pub mod text;

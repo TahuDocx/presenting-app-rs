@@ -1386,3 +1386,20 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the cards were the user's complaint, so they came first and can be checked alone.
 - **Positives / What Went Well**: a look at 3x zoom found smeared letters and a black line that no test saw.
 - **Next Steps**: user checks the cards, then commit; the overlays of step 2c follow.
+
+## 2026-12-26 (stage renderer: timers, messages, alerts and props)
+- **Category**: Feature
+- **Feature / Function**: `presenting-stage` (`overlays`, `renderer`, `elements`); `StageRenderHost::set_clock`, `WallClock`; `Studio::draw_stage`
+- **Problem / Request**: User: the rest of step 2c of the fix plan (I18).
+- **Goal**: The live preview draws everything of React's `OutputView` except moving video.
+- **Details**:
+  - Timers and clocks in their corner, overrun in red, late "Up" timers blink; also timer elements of a slide.
+  - Message bar, alert and props fade with their layer and stay in the title-safe area.
+  - The boxes of 10 scenes were measured in Chromium and are the test: 19 boxes within 1.5 px.
+  - 19 whole pictures compared with Chromium (S8): edges within 1 px, brightness within 2 %.
+  - Removed the small countdown pill on top of the preview; React has none, the timer is in the picture.
+  - Checked in the real window: countdown and clock run and clear, the user's logo picture. 1146 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: moving video (step 9d), template cards, pictures on media cards; uncommitted.
+- **Why the Gap**: neither app has a control that sends a message, an alert or a prop, so only tests show those.
+- **Positives / What Went Well**: with boxes measured first, all placement tests passed on the first run.
+- **Next Steps**: user checks timers and the logo picture, then commit; step 3 (keyboard) follows.

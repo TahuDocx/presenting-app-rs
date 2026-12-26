@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use presenting_core::content::{DeckItemKind, Section, Slide};
-use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail};
+use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail, WallClock};
 use presenting_core::types::{
   BackgroundKind, BackgroundSource, BackgroundSpec, OutputState, Template, default_template,
 };
@@ -40,6 +40,7 @@ struct FakeStage(Rc<Log>);
 
 impl StageRenderHost for FakeStage {
   fn set_state(&mut self, _state: &OutputState) {}
+  fn set_clock(&mut self, _clock: WallClock) {}
   fn needs_frame(&self, _now_ms: i64) -> bool {
     false
   }

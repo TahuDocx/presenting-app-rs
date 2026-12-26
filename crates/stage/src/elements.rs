@@ -192,9 +192,18 @@ pub fn place_text(
   })
 }
 
-/// Draws `element` in the safe area, whose top left corner is the canvas origin.
-///
-/// shortcut: a timer element draws nothing yet; it comes with step 2c of the fix plan.
+/// The timer element `element` as a text element that says `text`; a timer never shrinks its text.
+#[must_use]
+pub fn with_timer_text(element: &LayoutElement, text: &str) -> LayoutElement {
+  let mut element = element.clone();
+  element.element_type = LayoutElementType::Text;
+  element.text = Some(text.to_string());
+  element.style.auto_shrink = None;
+  element
+}
+
+/// Draws `element` in the safe area, whose top left corner is the canvas origin. A timer element
+/// comes through `with_timer_text`; as it is, it draws nothing.
 ///
 /// # Side Effects
 /// Draws on `canvas`; its state is the same afterwards. Asks for pictures it does not have.

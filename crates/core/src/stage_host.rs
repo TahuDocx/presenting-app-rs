@@ -40,6 +40,17 @@ impl StageFrame {
   }
 }
 
+/// Time of day for timers and clocks on the stage.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WallClock {
+  /// Unix time in milliseconds.
+  pub epoch_ms: i64,
+  /// Local time minus UTC in minutes.
+  pub utc_offset_minutes: i32,
+  /// Clocks set to "Auto" show 12 hours.
+  pub uses_12h: bool,
+}
+
 /// A still picture of a state, for a slide card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thumbnail {
@@ -55,6 +66,8 @@ pub struct Thumbnail {
 pub trait StageRenderHost {
   /// Makes `state` the picture to show; layers that changed start their fade at the next render.
   fn set_state(&mut self, state: &OutputState);
+  /// Sets the time of day; call it several times a second while a frame is on screen.
+  fn set_clock(&mut self, clock: WallClock);
   /// Returns true when `render(now_ms)` would differ from the last rendered frame.
   fn needs_frame(&self, now_ms: i64) -> bool;
   /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.

@@ -80,10 +80,12 @@ M3-1 also names File > Import Song…. The React app does not have this item eit
   Media preview plays and scrubs the clip.
 - **Fixed in the live preview 2026-12-26 (step 2b), checked by the user**: background pictures, shapes, the logo
   picture, and the fades of backgrounds, text, Black and Logo.
+- **Fixed in the live preview 2026-12-26 (step 2c), checked by the user**: timers and clocks, messages, alerts and
+  props. Neither app has a control yet that sends a message, an alert or a prop.
 - **Actual**: a background video shows one still picture; it does not move. The Media preview shows a colour instead of
   the picture; its Play button and slider do not control a video.
 - **Cause**: there is no video decoder yet ([PLAN-wire.md](../wire/PLAN-wire.md)).
-- **Also not drawn** (from code): pictures on media cards, the template style on template cards, lower-third messages, alerts, timers and props.
+- **Also not drawn** (from code): pictures on media cards, and the template style on template cards.
 - **Blocks**: M6-2, M6-1 (fades, logo picture), M5-4 (video loop), and the playback parts of M5-1.
 
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
@@ -140,6 +142,4 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 
 ## Not built yet
 
-- **M0.1 dev harness** for `OutputStage`: part of the stage renderer ([PLAN-stage.md](../wire/PLAN-stage.md)).
-
-The M0.1 and M0.2 manual checks were removed from [TEST_CASES.md](TEST_CASES.md) on 2026-12-24 (user decision) because of I2, I4, I5 and the missing harness.
+The M0.1 and M0.2 manual checks were removed from [TEST_CASES.md](TEST_CASES.md) on 2026-12-24 (user decision) because of I2, I4, I5 and the missing dev harness. The live preview now does the harness's work (2026-12-26).

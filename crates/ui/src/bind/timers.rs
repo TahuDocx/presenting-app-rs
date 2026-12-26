@@ -22,7 +22,7 @@ use crate::state::control::timers::TimerConfigPatch;
 use crate::{ControlWindow, TimersBridge};
 
 /// shortcut: the OS clock style is not read, so "Auto" is 12 h; read the locale when it matters.
-const USES_12H: bool = true;
+pub(super) const USES_12H: bool = true;
 const KINDS: [TimerKind; 4] = [
   TimerKind::Countdown,
   TimerKind::CountdownTo,

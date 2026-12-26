@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use presenting_core::ports::Backend;
-use presenting_core::stage_host::StageRenderHost;
+use presenting_core::stage_host::{StageRenderHost, WallClock};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::ControlWindow;
@@ -172,6 +172,11 @@ impl Studio {
     };
     if let (Some(window), Some(stage)) = (self.window.upgrade(), stage.as_mut()) {
       let me = self.me.clone();
+      stage.host().set_clock(WallClock {
+        epoch_ms: (self.clock.get())(),
+        utc_offset_minutes: state.utc_offset_minutes,
+        uses_12h: timers::USES_12H,
+      });
       stage.show(&window, &state.output.output_state, move || {
         if let Some(studio) = me.upgrade() {
           studio.draw_stage();
@@ -239,7 +244,7 @@ impl Studio {
   /// Work that waits for time to pass; the window calls it four times a second.
   pub fn tick(self: &Rc<Self>) {
     self.collect_jobs();
-    self.draw_stage(); // a picture may have been loaded
+    self.draw_stage(); // a picture may have been loaded, or a timer shows another second
     self.refresh_cards();
     let now_ms = (self.clock.get())();
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {

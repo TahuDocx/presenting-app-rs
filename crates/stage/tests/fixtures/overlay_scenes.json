@@ -1,0 +1,1413 @@
+[
+ {
+  "name": "message",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "message",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "message": {
+    "text": "Welcome to the service",
+    "position": "bottom",
+    "mode": "static",
+    "visible": true
+   }
+  },
+  "boxes": [
+   {
+    "rect": [
+     0,
+     991,
+     1920,
+     89
+    ],
+    "text": "Welcome to the service",
+    "lines": [
+     [
+      733.03,
+      1011,
+      453.94,
+      49
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "message-long",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "message-long",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 10,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "message": {
+    "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock. The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "position": "top",
+    "mode": "static",
+    "visible": true
+   }
+  },
+  "boxes": [
+   {
+    "rect": [
+     192,
+     108,
+     1536,
+     285
+    ],
+    "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock. The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "lines": [
+     [
+      250.06,
+      128,
+      1419.88,
+      49
+     ],
+     [
+      314.33,
+      177,
+      1291.33,
+      49
+     ],
+     [
+      296.95,
+      226,
+      1326.09,
+      49
+     ],
+     [
+      247.53,
+      275,
+      1424.92,
+      49
+     ],
+     [
+      831.98,
+      324,
+      256.02,
+      49
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "alert",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "alert",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "alert": {
+    "text": "Parent of child 42",
+    "visible": true
+   }
+  },
+  "boxes": [
+   {
+    "rect": [
+     760.7,
+     36,
+     398.59,
+     78
+    ],
+    "text": "Parent of child 42",
+    "lines": [
+     [
+      796.7,
+      52,
+      326.59,
+      46
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "alert-long",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "alert-long",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "alert": {
+    "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "visible": true
+   }
+  },
+  "boxes": [
+   {
+    "rect": [
+     480,
+     36,
+     960,
+     216
+    ],
+    "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "lines": [
+     [
+      516,
+      52,
+      826.28,
+      46
+     ],
+     [
+      516,
+      98,
+      830.63,
+      46
+     ],
+     [
+      516,
+      144,
+      863.64,
+      46
+     ],
+     [
+      516,
+      190,
+      201.11,
+      46
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "timers",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "timers",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "a",
+     "label": "a",
+     "kind": "countdown",
+     "status": "idle",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": true,
+     "showOnStage": false
+    },
+    {
+     "id": "over",
+     "label": "over",
+     "kind": "countdownTo",
+     "status": "running",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": true,
+     "showOnStage": false,
+     "targetEpochMs": 1766730540000,
+     "startedAtEpochMs": 1766730005000,
+     "allowOverrun": true
+    },
+    {
+     "id": "hidden",
+     "label": "hidden",
+     "kind": "countdown",
+     "status": "idle",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": false,
+     "showOnStage": false
+    },
+    {
+     "id": "b",
+     "label": "b",
+     "kind": "countdown",
+     "status": "idle",
+     "durationMs": 300000,
+     "pausedRemainingMs": 3725000,
+     "showOnOutput": true,
+     "showOnStage": false,
+     "position": "top-left"
+    },
+    {
+     "id": "c",
+     "label": "c",
+     "kind": "clock",
+     "status": "running",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": true,
+     "showOnStage": false,
+     "position": "bottom-left",
+     "clockFormat": "12h"
+    },
+    {
+     "id": "d",
+     "label": "d",
+     "kind": "countdown",
+     "status": "running",
+     "durationMs": 300000,
+     "pausedRemainingMs": 0,
+     "showOnOutput": true,
+     "showOnStage": false,
+     "position": "bottom-right",
+     "startedAtEpochMs": 1766730205000,
+     "targetEpochMs": 1766730604000,
+     "endMessage": "Starting now"
+    },
+    {
+     "id": "late",
+     "label": "late",
+     "kind": "elapsed",
+     "status": "running",
+     "durationMs": 300000,
+     "pausedRemainingMs": 0,
+     "showOnOutput": true,
+     "showOnStage": false,
+     "startedAtEpochMs": 1766730515000,
+     "elapsedThresholdMs": 60000,
+     "position": "bottom-right"
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "boxes": [
+   {
+    "rect": [
+     1469.59,
+     36,
+     180,
+     82
+    ],
+    "text": "05:00",
+    "lines": [
+     [
+      1493.59,
+      48,
+      132,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     1665.59,
+     36,
+     206.41,
+     82
+    ],
+    "text": "-01:05",
+    "lines": [
+     [
+      1689.59,
+      48,
+      158.41,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     48,
+     36,
+     259.2,
+     82
+    ],
+    "text": "01:02:05",
+    "lines": [
+     [
+      72,
+      48,
+      211.2,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     48,
+     962,
+     338.41,
+     82
+    ],
+    "text": "01:30:05 PM",
+    "lines": [
+     [
+      72,
+      974,
+      290.41,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     1311.19,
+     962,
+     364.81,
+     82
+    ],
+    "text": "Starting now",
+    "lines": [
+     [
+      1335.19,
+      974,
+      316.81,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     1692,
+     962,
+     180,
+     82
+    ],
+    "text": "01:30",
+    "lines": [
+     [
+      1716,
+      974,
+      132,
+      58
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "prop-text",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "prop-text",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "props": [
+    {
+     "id": "1",
+     "label": "Label 1",
+     "visible": true,
+     "text": "Verse of the week"
+    },
+    {
+     "id": "2",
+     "label": "Label 2",
+     "visible": false
+    }
+   ]
+  },
+  "boxes": [
+   {
+    "rect": [
+     64,
+     963,
+     351.36,
+     69
+    ],
+    "text": "Verse of the week",
+    "lines": [
+     [
+      92,
+      977,
+      295.36,
+      41
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "prop-picture",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "prop-picture",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "props": [
+    {
+     "id": "1",
+     "label": "Label 1",
+     "visible": true,
+     "src": "media://picture"
+    }
+   ]
+  },
+  "boxes": [
+   {
+    "rect": [
+     64,
+     876,
+     206,
+     156
+    ],
+    "text": "",
+    "lines": [],
+    "picture": [
+     92,
+     890,
+     150,
+     120
+    ]
+   }
+  ]
+ },
+ {
+  "name": "props",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "props",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "props": [
+    {
+     "id": "1",
+     "label": "Label 1",
+     "visible": true,
+     "text": "A wide first prop that lies below"
+    },
+    {
+     "id": "2",
+     "label": "Label 2",
+     "visible": true
+    }
+   ]
+  },
+  "boxes": [
+   {
+    "rect": [
+     64,
+     963,
+     573.22,
+     69
+    ],
+    "text": "A wide first prop that lies below",
+    "lines": [
+     [
+      92,
+      977,
+      517.22,
+      41
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     64,
+     963,
+     174.72,
+     69
+    ],
+    "text": "Label 2",
+    "lines": [
+     [
+      92,
+      977,
+      118.72,
+      41
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "timer-element",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "timer-element",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "clock",
+      "type": "timer",
+      "x": 0.2,
+      "y": 0.7,
+      "w": 0.6,
+      "h": 0.2,
+      "z": 9,
+      "style": {
+       "fontSize": 120
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "a",
+     "label": "a",
+     "kind": "countdown",
+     "status": "idle",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": true,
+     "showOnStage": false
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "boxes": [
+   {
+    "rect": [
+     384,
+     756,
+     1152,
+     216
+    ],
+    "text": "05:00",
+    "lines": [
+     [
+      785.39,
+      791,
+      349.22,
+      145
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     1692,
+     36,
+     180,
+     82
+    ],
+    "text": "05:00",
+    "lines": [
+     [
+      1716,
+      48,
+      132,
+      58
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ },
+ {
+  "name": "logo",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "logo",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "logo",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "boxes": []
+ },
+ {
+  "name": "safe-shrink",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "safe-shrink",
+    "lines": [
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "top-half",
+    "name": "Top Half Centered",
+    "category": "song",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.04,
+      "w": 0.84,
+      "h": 0.42,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "stroke": "2px #000000",
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 10,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "boxes": []
+ },
+ {
+  "name": "all",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "all",
+    "lines": [
+     "Amazing grace, how sweet the sound",
+     "That saved a wretch like me"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "none",
+     "durationMs": 0
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "a",
+     "label": "a",
+     "kind": "countdown",
+     "status": "idle",
+     "durationMs": 300000,
+     "pausedRemainingMs": 300000,
+     "showOnOutput": true,
+     "showOnStage": false
+    }
+   ],
+   "safeAreaPct": 5,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "message": {
+    "text": "Welcome",
+    "position": "bottom",
+    "mode": "static",
+    "visible": true
+   },
+   "alert": {
+    "text": "Alert",
+    "visible": true
+   },
+   "props": [
+    {
+     "id": "1",
+     "label": "Label 1",
+     "visible": true,
+     "text": "Prop"
+    }
+   ]
+  },
+  "boxes": [
+   {
+    "rect": [
+     96,
+     937,
+     1728,
+     89
+    ],
+    "text": "Welcome",
+    "lines": [
+     [
+      869.88,
+      957,
+      180.23,
+      49
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     878.28,
+     90,
+     163.44,
+     78
+    ],
+    "text": "Alert",
+    "lines": [
+     [
+      914.28,
+      106,
+      91.44,
+      46
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     1596,
+     90,
+     180,
+     82
+    ],
+    "text": "05:00",
+    "lines": [
+     [
+      1620,
+      102,
+      132,
+      58
+     ]
+    ],
+    "picture": null
+   },
+   {
+    "rect": [
+     160,
+     909,
+     132.61,
+     69
+    ],
+    "text": "Prop",
+    "lines": [
+     [
+      188,
+      923,
+      76.61,
+      41
+     ]
+    ],
+    "picture": null
+   }
+  ]
+ }
+]

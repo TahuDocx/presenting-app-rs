@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail};
+use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail, WallClock};
 use presenting_core::types::OutputState;
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlWindow, PreviewBridge};
@@ -25,12 +25,17 @@ struct FakeStage {
   is_stale: bool,
   /// Frames a fade still needs.
   fading: Rc<Cell<u32>>,
+  clock: Rc<Cell<WallClock>>,
 }
 
 impl StageRenderHost for FakeStage {
   fn set_state(&mut self, state: &OutputState) {
     self.is_stale |= self.state.as_ref() != Some(state);
     self.state = Some(state.clone());
+  }
+
+  fn set_clock(&mut self, clock: WallClock) {
+    self.clock.set(clock);
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
@@ -76,11 +81,13 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   settle();
   let frames = Frames::default();
   let fading = Rc::new(Cell::new(0));
+  let clock = Rc::new(Cell::new(WallClock::default()));
   studio.set_stage(Box::new(FakeStage {
     frames: Rc::clone(&frames),
     state: None,
     is_stale: false,
     fading: Rc::clone(&fading),
+    clock: Rc::clone(&clock),
   }));
   assert_eq!(frames.take(), [(String::new(), 254)]);
 
@@ -113,6 +120,14 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   assert_eq!(frames.take(), [], "no timer runs while nothing moves");
   studio.tick();
   assert_eq!(frames.take().len(), 1);
+
+  // Every tick gives the renderer the time of day, for timers and clocks.
+  studio.dispatch(|state, _| state.utc_offset_minutes = 420);
+  studio.set_clock(|| 1_766_730_605_000);
+  studio.tick();
+  let now = clock.get();
+  assert_eq!(now.epoch_ms, 1_766_730_605_000);
+  assert_eq!(now.utc_offset_minutes, 420);
 }
 
 #[test]

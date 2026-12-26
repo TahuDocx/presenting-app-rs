@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (slide cards drawn by the stage renderer) — whole workspace: **1140 passed, 0 failed** over 167 test programs; clippy clean.
+Last run: 2026-12-26 (stage renderer, timers and overlays) — whole workspace: **1146 passed, 0 failed** over 168 test programs; clippy clean.
+
+Previous run: 2026-12-26 (slide cards drawn by the stage renderer) — whole workspace: **1140 passed, 0 failed** over 167 test programs; clippy clean.
 
 Previous run: 2026-12-26 (stage renderer, pictures and fades) — whole workspace: **1133 passed, 0 failed** over 166 test programs; clippy clean.
 

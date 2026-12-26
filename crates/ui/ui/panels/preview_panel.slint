@@ -109,7 +109,6 @@ component LayerTile inherits Rectangle {
 export global PreviewBridge {
   in property <bool> clear-active: false;
   in property <string> show-state: "program"; // program | black | logo
-  in property <string> countdown-text: "04:30"; // empty: no countdown pill
   in property <bool> has-slides: true; // React disables the transport without slides
   in property <image> frame; // the stage as the renderer draws it, `stage-width` wide
   in-out property <length> stage-width: 0px; // inside the border; Rust draws a new frame when it changes
@@ -261,30 +260,6 @@ export component PreviewPanel inherits Rectangle {
                 PreviewBridge.stage-width = self.shown-width;
                 PreviewBridge.stage-resized();
               }
-            }
-          }
-
-          // Countdown overlay pill (top-right, shown only when overlay layer is toggled on)
-          if PreviewBridge.show-state == "program" && root.layer-overlay && PreviewBridge.countdown-text != "": Rectangle {
-            x: parent.width - 52px;
-            y: 6px;
-            width: 44px;
-            height: 18px;
-            border-radius: Tokens.radius-sm;
-            background: #0D0B08CC;
-            border-width: 1px;
-            border-color: Tokens.display-accent;
-
-            Text {
-              text: PreviewBridge.countdown-text;
-              width: parent.width;
-              height: parent.height;
-              font-family: Tokens.font-mono;
-              font-size: 10px;
-              font-weight: 600;
-              color: Tokens.display-accent;
-              horizontal-alignment: center;
-              vertical-alignment: center;
             }
           }
 

@@ -8,6 +8,17 @@ pub const FADE_CLEANUP_PAD_MS: f64 = 30.0;
 /// CSS `ease-out`, `cubic-bezier(0, 0, 0.58, 1)`, for a time share `t` in 0..1.
 #[must_use]
 pub fn ease_out(t: f64) -> f32 {
+  bezier(0.0, t)
+}
+
+/// CSS `ease-in-out`, `cubic-bezier(0.42, 0, 0.58, 1)`, for a time share `t` in 0..1.
+#[must_use]
+pub fn ease_in_out(t: f64) -> f32 {
+  bezier(0.42, t)
+}
+
+/// CSS `cubic-bezier(x1, 0, 0.58, 1)`.
+fn bezier(x1: f64, t: f64) -> f32 {
   if t <= 0.0 {
     return 0.0;
   }
@@ -17,7 +28,7 @@ pub fn ease_out(t: f64) -> f32 {
   let (mut low, mut high) = (0.0_f64, 1.0_f64);
   for _ in 0..40 {
     let s = f64::midpoint(low, high);
-    let x = 3.0 * (1.0 - s) * s * s * 0.58 + s * s * s;
+    let x = 3.0 * (1.0 - s) * s * ((1.0 - s) * x1 + s * 0.58) + s * s * s;
     if x < t {
       low = s;
     } else {

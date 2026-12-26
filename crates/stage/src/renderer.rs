@@ -7,10 +7,12 @@ use std::sync::Arc;
 
 use presenting_core::output_diff::diff_output_state;
 use presenting_core::stage_host::{
-  STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost, Thumbnail,
+  STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost, Thumbnail, WallClock,
 };
+use presenting_core::timers::FormattedTimerDisplay;
 use presenting_core::types::{
-  BackgroundFit, BackgroundKind, BackgroundSpec, OutputState, TextAlign, TextStyle,
+  BackgroundFit, BackgroundKind, BackgroundSpec, LayoutElement, LayoutElementType, OutputState,
+  TextAlign, TextStyle,
 };
 use skia_safe::{
   AlphaType, Canvas, Color, Color4f, ColorType, Image, ImageInfo, Paint, RRect, Rect, surfaces,
@@ -18,11 +20,14 @@ use skia_safe::{
 
 use crate::background::{BackgroundFade, Cover};
 use crate::dissolve::{Dissolve, DissolveOptions};
-use crate::elements::{Tools, draw_element, draw_source, picture_of};
+use crate::elements::{Tools, draw_element, draw_source, picture_of, with_timer_text};
 use crate::layers::{
   LayerKeys, LayerPlan, fade_duration_ms, foreground_elements, is_covered, plan_layers, safe_area,
 };
 use crate::media::{PictureLoader, PictureStore};
+use crate::overlays::{
+  draw_overlays, place_message, place_overlays, prop_picture, timer_displays, timer_text,
+};
 use crate::surface::draw_on;
 use crate::text::{FontBook, TextLook, with_opacity};
 
@@ -45,6 +50,8 @@ struct Shown {
   keys: LayerKeys,
   background: BackgroundFade,
   content: Dissolve<Rc<OutputState>>,
+  message: Dissolve<Rc<OutputState>>,
+  overlays: Dissolve<Rc<OutputState>>,
   logo: Dissolve<Rc<OutputState>>,
   black: Dissolve<()>,
 }
@@ -57,6 +64,8 @@ impl Shown {
     Self {
       background: BackgroundFade::new(plan.background.map(|spec| (keys.background, spec))),
       content: Dissolve::new(plan.content.then_some(keys.content), &state),
+      message: Dissolve::new(plan.message.then_some(keys.message), &state),
+      overlays: Dissolve::new(plan.overlays.then_some(keys.overlays), &state),
       logo: Dissolve::new(plan.logo.then_some(0), &state),
       black: Dissolve::new(plan.black.then_some(0), &()),
       state,
@@ -81,6 +90,10 @@ impl Shown {
     self.background.set(desired, duration, cover);
     let content = plan.content.then_some(self.keys.content);
     self.content.set(content, &next, duration, under_cover);
+    let message = plan.message.then_some(self.keys.message);
+    self.message.set(message, &next, duration, under_cover);
+    let overlays = plan.overlays.then_some(self.keys.overlays);
+    self.overlays.set(overlays, &next, duration, under_cover);
     let plain = DissolveOptions::default();
     let logo = plan.logo.then_some(0);
     self.logo.set(logo, &next, duration, plain);
@@ -97,6 +110,8 @@ impl Shown {
       .is_none_or(|spec| pictures.is_decoded(&spec.src));
     self.background.advance(now_ms, is_decoded);
     self.content.advance(now_ms);
+    self.message.advance(now_ms);
+    self.overlays.advance(now_ms);
     self.logo.advance(now_ms);
     self.black.advance(now_ms);
   }
@@ -104,6 +119,8 @@ impl Shown {
   fn is_animating(&self) -> bool {
     self.background.is_animating()
       || self.content.is_animating()
+      || self.message.is_animating()
+      || self.overlays.is_animating()
       || self.logo.is_animating()
       || self.black.is_animating()
   }
@@ -111,14 +128,16 @@ impl Shown {
 
 /// The stage renderer.
 ///
-/// shortcut: messages, alerts, timers and props are not drawn yet; they come with step 2c of the fix
-/// plan. Videos show one still picture until the video plan.
+/// shortcut: videos show one still picture until the video plan.
 pub struct StageRenderer {
   tools: Tools,
   /// Small pictures for thumbnails, so a large grid never pushes out or delays a live picture.
   card_pictures: PictureStore,
   shown: Option<Shown>,
   content_layers: Vec<Drawn>,
+  clock: WallClock,
+  /// The timers of the shown state as they read now.
+  timers: Vec<FormattedTimerDisplay>,
   is_stale: bool,
 }
 
@@ -140,6 +159,8 @@ impl StageRenderer {
       },
       shown: None,
       content_layers: Vec::new(),
+      clock: WallClock::default(),
+      timers: Vec::new(),
       is_stale: false,
     }
   }
@@ -166,10 +187,16 @@ impl StageRenderer {
     let mut surface = surfaces::raster(&info, None, None)?;
     let scale = width as f32 / STAGE_WIDTH as f32;
     surface.canvas().scale((scale, scale));
-    draw_content(&mut self.tools, surface.canvas(), state);
+    draw_content(&mut self.tools, surface.canvas(), state, &self.clock);
     let image = surface.image_snapshot();
     self.content_layers.push((key, width, image.clone()));
     Some(image)
+  }
+
+  /// True while a timer on screen blinks.
+  fn is_blinking(&self) -> bool {
+    let shows = |shown: &Shown| plan_layers(&shown.state, false).overlays;
+    self.timers.iter().any(|timer| timer.is_blinking) && self.shown.as_ref().is_some_and(shows)
   }
 }
 
@@ -202,6 +229,7 @@ impl StageRenderHost for StageRenderer {
         // The slide changed in a way that does not fade, for example the safe area.
         let is_same = before.content == next.content
           && before.template == next.template
+          && before.timers == next.timers
           && before.safe_area_pct == next.safe_area_pct;
         if !is_same && shown.keys.content == keys.content {
           self
@@ -214,12 +242,31 @@ impl StageRenderHost for StageRenderer {
     for (src, kind) in pictures_of(&next, false) {
       self.tools.pictures.request(src, kind);
     }
+    self.timers = timer_displays(&next, &self.clock);
+  }
+
+  fn set_clock(&mut self, clock: WallClock) {
+    self.clock = clock;
+    let Some(shown) = &self.shown else {
+      return;
+    };
+    let timers = timer_displays(&shown.state, &clock);
+    if timers == self.timers {
+      return;
+    }
+    self.timers = timers;
+    self.is_stale = true;
+    let is_timer = |element: &&_| is_timer_element(element);
+    if foreground_elements(&shown.state).iter().any(is_timer) {
+      self.content_layers.clear();
+    }
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
     self.is_stale
       || self.tools.pictures.has_news()
       || self.shown.as_ref().is_some_and(Shown::is_animating)
+      || self.is_blinking()
   }
 
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
@@ -249,6 +296,7 @@ impl StageRenderHost for StageRenderer {
       .retain(|(key, w, _)| live.contains(&Some(*key)) && *w == frame.width);
 
     let tools = &mut self.tools;
+    let clock = self.clock;
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let drawn = draw_on(&mut frame, |canvas| {
       canvas.save();
@@ -264,12 +312,17 @@ impl StageRenderHost for StageRenderer {
         canvas.draw_image(image, (0, 0), Some(&paint));
       }
       canvas.scale((scale, scale));
-      let logo = shown.logo.view();
-      let logos = logo.outgoing.map(|(state, opacity)| (&**state, opacity));
-      let logos = logos
-        .into_iter()
-        .chain(logo.active.map(|o| (&*shown.state, o)));
-      for (state, opacity) in logos {
+      for (state, opacity) in pictures(&shown.message, &shown.state) {
+        with_opacity(canvas, opacity, || {
+          draw_message(tools, canvas, state, now_ms);
+        });
+      }
+      for (state, opacity) in pictures(&shown.overlays, &shown.state) {
+        with_opacity(canvas, opacity, || {
+          draw_overlay_layer(tools, canvas, state, &clock, now_ms);
+        });
+      }
+      for (state, opacity) in pictures(&shown.logo, &shown.state) {
         with_opacity(canvas, opacity, || draw_logo(tools, canvas, state));
       }
       let black = shown.black.view();
@@ -288,6 +341,7 @@ impl StageRenderHost for StageRenderer {
     let mut frame = StageFrame::black(width);
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let tools = &mut self.tools;
+    let clock = self.clock;
     let drawn = draw_on(&mut frame, |canvas| {
       canvas.scale((scale, scale));
       let plan: LayerPlan = plan_layers(state, true);
@@ -296,7 +350,13 @@ impl StageRenderHost for StageRenderer {
       }
       draw_slide_backgrounds(tools, canvas, state, true);
       if plan.content {
-        draw_content(tools, canvas, state);
+        draw_content(tools, canvas, state, &clock);
+      }
+      if plan.message {
+        draw_message(tools, canvas, state, 0);
+      }
+      if plan.overlays {
+        draw_overlay_layer(tools, canvas, state, &clock, 0);
       }
       if plan.logo {
         draw_logo(tools, canvas, state);
@@ -331,7 +391,28 @@ fn pictures_of(state: &OutputState, is_thumbnail: bool) -> Vec<(&str, Background
       .into_iter()
       .filter(|_| plan.content || !is_thumbnail),
   );
-  backgrounds.chain(elements.filter_map(picture_of)).collect()
+  let props = state.props.iter().flatten().filter(|prop| prop.visible);
+  let props = props.filter(|_| plan.overlays || !is_thumbnail);
+  let props = props.filter_map(prop_picture);
+  backgrounds
+    .chain(elements.filter_map(picture_of))
+    .chain(props.map(|src| (src, BackgroundKind::Image)))
+    .collect()
+}
+
+/// The pictures of a dissolving layer with their opacity: the outgoing state, then the current one.
+fn pictures<'a>(
+  layer: &'a Dissolve<Rc<OutputState>>,
+  current: &'a OutputState,
+) -> impl Iterator<Item = (&'a OutputState, f32)> {
+  let view = layer.view();
+  let outgoing = view.outgoing.map(|(state, opacity)| (&**state, opacity));
+  let active = view.active.map(|opacity| (current, opacity));
+  outgoing.into_iter().chain(active)
+}
+
+fn is_timer_element(element: &LayoutElement) -> bool {
+  element.element_type == LayoutElementType::Timer
 }
 
 fn log_failure(drawn: presenting_core::AppResult<()>) {
@@ -365,13 +446,43 @@ fn draw_slide_backgrounds(
   canvas.restore();
 }
 
-fn draw_content(tools: &mut Tools, canvas: &Canvas, state: &OutputState) {
+fn draw_content(tools: &mut Tools, canvas: &Canvas, state: &OutputState, clock: &WallClock) {
   let (left, top, width, height) = safe_area(state);
   canvas.save();
   canvas.translate((left, top));
   for element in foreground_elements(state) {
-    draw_element(tools, canvas, element, &state.content, width, height);
+    if is_timer_element(element) {
+      let element = with_timer_text(element, &timer_text(state, clock));
+      draw_element(tools, canvas, &element, &state.content, width, height);
+    } else {
+      draw_element(tools, canvas, element, &state.content, width, height);
+    }
   }
+  canvas.restore();
+}
+
+fn draw_message(tools: &mut Tools, canvas: &Canvas, state: &OutputState, now_ms: i64) {
+  let (left, top, width, height) = safe_area(state);
+  let message = place_message(tools, state, width, height);
+  canvas.save();
+  canvas.translate((left, top));
+  draw_overlays(tools, canvas, message.as_slice(), now_ms);
+  canvas.restore();
+}
+
+/// Alert, timers and props.
+fn draw_overlay_layer(
+  tools: &mut Tools,
+  canvas: &Canvas,
+  state: &OutputState,
+  clock: &WallClock,
+  now_ms: i64,
+) {
+  let (left, top, width, height) = safe_area(state);
+  let overlays = place_overlays(tools, state, clock, width, height);
+  canvas.save();
+  canvas.translate((left, top));
+  draw_overlays(tools, canvas, &overlays, now_ms);
   canvas.restore();
 }
 
