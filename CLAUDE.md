@@ -134,6 +134,10 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-23: No bare `cat` and no `python -` in a Bash call: both read stdin. Why: a stray `cat > /dev/null`
   hung a command until its 120 s limit. Repeated 2026-12-25: `python - </dev/null` opened no exit either and
   hung for 120 s; give quick read-only commands a 20 s timeout too.
+- 2026-12-26: A tool that runs test programs writes their output to a file, never a pipe
+  (`capture_output=True`), and kills the whole process tree at the time limit; give a background run a
+  time to look at it. Why: a suspended `reg.exe` left by a test kept the pipe open, so the 240 s limit
+  in `run_tests.py` never ended and a 5 min run stood still for 1 h 40 min until the user asked.
 - 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers
   to the drawn rows. Why: the first stage spike blended BGRA layers into an RGBA frame, full size: 52 fps
   instead of 96.
