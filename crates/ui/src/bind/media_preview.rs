@@ -16,7 +16,7 @@ use crate::state::output::PresentSlideOptions;
 use crate::{ControlWindow, MediaBridge, MediaPreview};
 
 /// The previewed item.
-fn previewed(state: &ControlState) -> Option<MediaItem> {
+pub(super) fn previewed(state: &ControlState) -> Option<MediaItem> {
   let id = state.preview_media_id.as_deref()?;
   state
     .media_items

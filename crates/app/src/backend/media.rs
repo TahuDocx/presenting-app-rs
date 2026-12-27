@@ -2,6 +2,7 @@
 //! Layer: app  Rank: 4 (services::media, services::bible)
 //! Invariant: `transcode_media` blocks until `FFmpeg` ends; call it from a worker thread.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -34,11 +35,16 @@ impl AppBackend {
     self.core.state().library.media_folder.clone()
   }
 
+  /// File behind a media address. `None` when it is not a part of the library. Reads `media.json`; call
+  /// it from a worker thread.
+  pub fn media_path(&self, url: &str) -> Option<PathBuf> {
+    media::resolve_media_url(&self.paths(), self.media_folder().as_deref(), url)
+  }
+
   /// Bytes of a stage picture: the file itself, or a still picture of it as PNG. `None` when the
   /// file is missing, unreadable or not a part of the library. Blocks; call it from a worker thread.
   pub fn read_stage_picture(&self, url: &str, source: PictureSource) -> Option<Vec<u8>> {
-    let folder = self.media_folder();
-    let path = media::resolve_media_url(&self.paths(), folder.as_deref(), url)?;
+    let path = self.media_path(url)?;
     let bytes = match source {
       PictureSource::File => std::fs::read(&path).map_err(|error| error.to_string()),
       PictureSource::Still => read_media_still(&path).map_err(|error| error.message),

@@ -56,6 +56,12 @@ export global MediaBridge {
     color-b: #14305e,
   };
 
+  // The preview pane's own sound, in seconds; the slider sets the position and calls `preview-scrubbed`.
+  in property <bool> preview-playing: false;
+  in-out property <float> preview-position: 0;
+  in property <float> preview-length: 1;
+  in property <string> preview-time: "0:00";
+
   callback sidebar-clicked(int);
   callback new-playlist-clicked();
   callback kind-clicked(int);
@@ -66,6 +72,8 @@ export global MediaBridge {
   callback import-clicked();
   callback click-mode-clicked();
   callback preview-closed();
+  callback preview-play-clicked();
+  callback preview-scrubbed(float);
   callback primary-clicked();
   callback add-clicked();
   callback copy-clicked();
@@ -507,7 +515,48 @@ export component BinMediaTab inherits HorizontalLayout {
         spacing: 6px;
         alignment: start; // keep natural heights; React stacks poster, info and buttons from the top
 
-        Rectangle {
+        // A sound has no picture: Play, time, slider and length (React .studio-media-preview-audio)
+        if MediaBridge.preview.kind == "audio": HorizontalLayout {
+          height: 34px;
+          spacing: 6px;
+          UiIconButton {
+            size: "md";
+            variant: "ghost";
+            label: MediaBridge.preview-playing ? "Pause Audio Preview" : "Play Audio Preview";
+            icon: MediaBridge.preview-playing
+              ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+              : @image-url("../../../../resources/icons/tabler/player-play.svg");
+            icon-size: 16px;
+            clicked => { MediaBridge.preview-play-clicked(); }
+          }
+          Text {
+            text: MediaBridge.preview-time;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            UiSlider {
+              width: parent.width;
+              y: (parent.height - self.height) / 2;
+              max: MediaBridge.preview-length;
+              value <=> MediaBridge.preview-position;
+              changed(seconds) => { MediaBridge.preview-scrubbed(seconds); }
+            }
+          }
+          Text {
+            text: MediaBridge.preview.duration;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+        }
+
+        if MediaBridge.preview.kind != "audio": Rectangle {
           // 16:9 poster across the pane, as React; shorter when a second button row or a warning
           // needs the room (React's pane scrolls instead).
           height: (parent.width) * 9 / 16

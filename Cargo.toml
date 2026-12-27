@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/infra", "crates/services", "crates/remote-server", "crates/stage", "crates/ui", "crates/app"]
+members = ["crates/core", "crates/infra", "crates/services", "crates/audio", "crates/remote-server", "crates/stage", "crates/ui", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,7 @@ license = "GPL-3.0-only"
 presenting-core = { path = "crates/core" }
 presenting-infra = { path = "crates/infra" }
 presenting-services = { path = "crates/services" }
+presenting-audio = { path = "crates/audio" }
 presenting-remote-server = { path = "crates/remote-server" }
 presenting-stage = { path = "crates/stage" }
 presenting-ui = { path = "crates/ui" }
@@ -42,6 +43,7 @@ i-slint-backend-testing = "=1.19.1"
 skia-safe = { version = "=0.157.0", features = ["gl"] }
 parley = { version = "=0.12.0", features = ["complex-scripts"] }
 rfd = "0.18" # wire card 219: native file and folder dialogs
+cpal = "0.18.2" # sends samples to the sound card; FFmpeg decodes them (approved 2026-12-26)
 ttf-parser = "0.25" # dev-only: checks bundled font family names (already in the tree via Slint)
 
 # `cargo run`: no debug info (symbol files took ~25 GB; set it back to true to use a debugger), and

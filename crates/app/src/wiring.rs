@@ -9,6 +9,7 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
+use presenting_audio::player::FfmpegPlayer;
 use presenting_core::AppResult;
 use presenting_core::content::DeckItem;
 use presenting_stage::renderer::StageRenderer;
@@ -21,6 +22,10 @@ use slint::winit_030::WinitWindowAccessor;
 use crate::FocusSlot;
 use crate::backend::desktop::NativeShell;
 use crate::backend::{AppBackend, BackendEvent, BackendOptions};
+
+/// How long the live sound fades when the operator stops, pauses or replaces it (user, 2026-12-26; React
+/// stops it at once).
+const LIVE_FADE_SEC: f64 = 1.0;
 
 /// Ends the backend session when the window that owns it is gone.
 struct EndSession(Arc<AppBackend>);
@@ -75,6 +80,12 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
     reader.upgrade()?.read_stage_picture(url, source)
   }));
   handle.studio().set_stage(Box::new(stage));
+  let [live, preview] = [LIVE_FADE_SEC, 0.0].map(|fade| {
+    let library = Arc::downgrade(&backend); // weak, as above
+    let find = Box::new(move |url: &str| library.upgrade()?.media_path(url));
+    Box::new(FfmpegPlayer::new(find).with_fade(fade))
+  });
+  handle.studio().set_sound(live, preview);
 
   let studio = Rc::clone(handle.studio());
   let session = EndSession(Arc::clone(&backend));

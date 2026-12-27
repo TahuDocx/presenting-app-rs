@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-26 (drag and drop) — whole workspace: **1197 passed, 0 failed** over 173 test programs; clippy clean.
+Last run: 2026-12-26 (sound) — whole workspace: **1228 passed, 0 failed** over 175 test programs; clippy clean.
+
+Previous run: 2026-12-26 (drag and drop) — whole workspace: **1197 passed, 0 failed** over 173 test programs; clippy clean.
 
 Previous run: 2026-12-26 (Song Properties dialog) — whole workspace: **1177 passed, 0 failed** over 171 test programs; clippy clean.
 

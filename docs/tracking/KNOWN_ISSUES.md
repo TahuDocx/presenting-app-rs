@@ -5,8 +5,8 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15 and I25 to I27 were checked by the user on
-2026-12-26.
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15, I20 and I25 to I27 were checked by the user on
+2026-12-26 and 2026-12-27.
 
 ## App
 
@@ -76,15 +76,6 @@ I19 to I24 come from the comparison of every manual test with the React code on 
   ([app.rs](../../crates/core/src/ports/app.rs) line 42). The windows are Phase 2 work
   ([PLAN-stage.md](../wire/PLAN-stage.md)).
 - **Blocks**: M1-3.
-
-### I20. No sound: audio does not play
-
-- **Steps**: right-click an audio item in Media > Play Audio, or present an audio item from the Service Plan.
-- **Expected**: the audio plays; it repeats when Loop Playback is on and stops at the end when it is off.
-- **Actual**: the item shows LIVE, but there is no sound. Without a loop it stays LIVE, because nothing reports the end.
-  The preview pane has no Play button and no slider for audio.
-- **Cause**: the app has no audio player. React plays the sound in `ControlRoot.tsx`.
-- **Blocks**: M5-4.
 
 ### I21. A video in the Service Plan has no player
 

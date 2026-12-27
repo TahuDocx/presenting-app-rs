@@ -1,6 +1,7 @@
 //! presenting_core -- Pure domain types, contracts, migrators, and diff logic.
 //! Layer: core  Rank: 0 (workspace leaf; no fs, db, gpu, or ui deps)
 
+pub mod audio;
 pub mod autofit;
 pub mod bible;
 pub mod blank_drafts;

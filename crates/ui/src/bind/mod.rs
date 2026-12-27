@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use presenting_core::audio::AudioPlayer;
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageRenderHost, WallClock};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -41,6 +42,7 @@ mod slides;
 mod slides_menu;
 mod song_dialogs;
 mod songs;
+mod sound;
 mod templates;
 mod timers;
 mod titlebar;
@@ -64,6 +66,7 @@ pub struct Studio {
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
   cards: RefCell<slide_pictures::SlidePictures>,
+  sound: RefCell<Option<sound::Sound>>, // `None` until `set_sound`
   me: Weak<Studio>,
 }
 
@@ -93,6 +96,7 @@ impl Studio {
       effects: RefCell::new(None),
       stage: RefCell::new(None),
       cards: RefCell::default(),
+      sound: RefCell::new(None),
       me: me.clone(),
     });
     wire(window, &studio);
@@ -118,6 +122,9 @@ impl Studio {
         effects.run(&mut state, self.backend.as_ref());
       }
     }
+    if let Some(sound) = self.sound.borrow_mut().as_mut() {
+      sound.follow(&state);
+    }
     if let Some(window) = self.window.upgrade() {
       refresh(&window, &state);
       if self.cards.borrow_mut().sync(&state) {
@@ -126,6 +133,43 @@ impl Studio {
     }
     drop(state);
     self.draw_stage();
+    self.show_sound();
+  }
+
+  /// Play sound from now on: `live` follows the output, `preview` belongs to the Media tab's pane.
+  ///
+  /// # Side Effects
+  /// Starts the sound that is live now.
+  pub fn set_sound(&self, live: Box<dyn AudioPlayer>, preview: Box<dyn AudioPlayer>) {
+    self.sound.replace(Some(sound::Sound::new(live, preview)));
+    self.dispatch(|_, _| {});
+  }
+
+  /// Change the preview sound, then show its place.
+  fn with_sound(&self, change: impl FnOnce(&mut sound::Sound)) {
+    if let Some(sound) = self.sound.borrow_mut().as_mut() {
+      change(sound);
+    }
+    self.show_sound();
+  }
+
+  fn show_sound(&self) {
+    if let (Some(window), Some(sound)) = (self.window.upgrade(), self.sound.borrow().as_ref()) {
+      sound.show(&window);
+    }
+  }
+
+  /// Hand over what the players reported, and move the preview's slider.
+  fn poll_sound(&self) {
+    let polled = self.sound.borrow_mut().as_mut().map(sound::Sound::poll);
+    let (live, preview_error) = polled.unwrap_or_default();
+    if let Some(event) = live {
+      self.dispatch(move |state, be| sound::finish_live(state, be, event));
+    }
+    if let Some((name, reason)) = preview_error {
+      self.dispatch(move |state, be| sound::report(state, be, &name, &reason));
+    }
+    self.show_sound();
   }
 
   /// Show the live preview and the slide cards with `host` from now on; without one they stay empty.
@@ -248,6 +292,7 @@ impl Studio {
   /// Work that waits for time to pass; the window calls it four times a second.
   pub fn tick(self: &Rc<Self>) {
     self.collect_jobs();
+    self.poll_sound();
     self.draw_stage(); // a picture may have been loaded, or a timer shows another second
     self.refresh_cards();
     let now_ms = (self.clock.get())();
@@ -381,6 +426,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   timers::wire(window, studio);
   templates::wire(window, studio);
   media_preview::wire(window, studio);
+  sound::wire(window, studio);
   titlebar::wire(window, studio);
 }
 

@@ -215,7 +215,7 @@ presenting-app-rs/
     core/                            # Rank 0: pure domain types, serde camelCase, migrate, lyrics, output_diff, geometry, autofit, group_colors, transpose
     infra/                           # Rank 1: error, paths, json, logging, db (rusqlite FTS5), config, watcher (notify), media_probe
     services/                        # Rank 2: storage, presentations, bible, search, media, templates, playlists, section_types, settings, backup
-    audio/                           # Rank 2: single Control-owned native audio engine (kira / cpal+symphonia)
+    audio/                           # Rank 2: Control-owned native audio engine (ffmpeg decodes, cpal plays; D30)
     stage/                           # Rank 2: shared 1920x1080 Skia frame renderer + text shaping; video frames and shaders later
     io/                              # Rank 2 (Phase 8): native NDI FFI, MIDI (midir), OSC (rosc)
     remote-server/                   # Rank 3: axum HTTP + WebSocket LAN server + PIN auth + QR

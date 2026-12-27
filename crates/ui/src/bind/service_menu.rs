@@ -1,12 +1,13 @@
 //! ui::bind::service_menu -- the row menu of the Service Plan panel (React `ServicePanel.tsx`).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
 //! Invariant: entries are React's, in React's order; a stale row gives no entry and does nothing.
+//! One difference: the row whose sound plays offers "Pause Audio" (React says "Present" and pauses).
 
 use presenting_core::media::{MediaItem, MediaKind};
 use presenting_core::ports::Backend;
 use presenting_core::service::{ServiceItem, ServiceItemKind};
 use presenting_core::service_plan::MoveDirection;
-use presenting_core::types::resolve_media_loop;
+use presenting_core::types::{AudioStatus, resolve_media_loop};
 use slint::{Image, ModelRc, VecModel};
 
 use super::RowMenu;
@@ -109,6 +110,16 @@ fn audio_of<'a>(state: &'a ControlState, item: &ServiceItem) -> Option<&'a Media
   (matched.record.kind == MediaKind::Audio).then_some(matched)
 }
 
+/// Whether the sound of `item` is the live audio, playing now.
+fn is_playing(state: &ControlState, item: &ServiceItem) -> bool {
+  let audio = &state.output.output_state.audio;
+  let src = match audio_of(state, item) {
+    Some(media) => Some(&media.media_url),
+    None => item.media_src.as_ref(),
+  };
+  audio.status == AudioStatus::Playing && src.is_some() && audio.src.as_ref() == src
+}
+
 fn is_looping(media: &MediaItem) -> bool {
   resolve_media_loop(media.record.kind, media.record.loop_playback)
 }
@@ -118,9 +129,13 @@ fn items(state: &ControlState, index: i32) -> Vec<UiContextMenuItem> {
     return Vec::new();
   };
   let count = state.active_playlist.as_ref().map(|list| list.items.len());
-  let mut entries = vec![UiContextMenuItem {
-    disabled: item.kind == ServiceItemKind::Note,
-    ..menu_item("svc-present", "Present", icon!("player-play"))
+  let mut entries = vec![if is_playing(state, item) {
+    menu_item("svc-pause", "Pause Audio", icon!("player-pause"))
+  } else {
+    UiContextMenuItem {
+      disabled: item.kind == ServiceItemKind::Note,
+      ..menu_item("svc-present", "Present", icon!("player-play"))
+    }
   }];
   if let Some(media) = audio_of(state, item) {
     // React shows a check box: here the icon is the check.
@@ -157,6 +172,8 @@ fn run(state: &mut ControlState, be: &dyn Backend, index: i32, id: &str) {
   };
   match id {
     "svc-present" => state.select_service_item(be, &item.id, true),
+    // Presenting the sound that plays pauses it; one that ended meanwhile must not start again.
+    "svc-pause" if is_playing(state, &item) => state.select_service_item(be, &item.id, true),
     "svc-loop" => {
       let found = audio_of(state, &item).map(|media| (media.record.id.clone(), is_looping(media)));
       if let Some((media_id, looping)) = found {

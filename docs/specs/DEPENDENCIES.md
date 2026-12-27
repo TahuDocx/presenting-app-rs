@@ -100,7 +100,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 | **4** | `services::presentations` | `services::search` *(declared one-way edge §7.2)* + `core::*`, `infra::{db, paths, json, error}` |
 
 ### 4.2 `crates/audio/` (Workspace Rank 2)
-- Depends on `core` + `infra`. Owns the single native audio playback engine (`kira` or `cpal` + `symphonia`), gain-ramp fades/crossfades (`M21`), and audio output device routing (`M34.1`). Owned exclusively by Control in `crates/app`.
+- Depends on `core` + `infra`. Owns the native audio playback engine: `ffmpeg` decodes every format to samples, `cpal` sends them to the default sound device (D30). `core::audio::AudioPlayer` is its contract, so `ui` needs no sound dependency. Also gain-ramp fades/crossfades (`M21`), and audio output device routing (`M34.1`). Owned exclusively by Control in `crates/app`.
 
 ### 4.3 `crates/stage/` (Workspace Rank 2)
 - Depends on `core` only. Owns the shared `1920×1080` fractional Skia frame renderer (`Preview == Output`, `skia-safe` on the CPU, `parley` text shaping; D29), video frames (decoder open, video plan), per-layer opacity transitions keyed on `core::output_diff`, `mute_media` (default `true`) & `is_thumbnail` static poster mode, keystone/warping shaders (`M31`), procedural motion shaders (`M32.1`), and GPU readback for NDI (`M34`).

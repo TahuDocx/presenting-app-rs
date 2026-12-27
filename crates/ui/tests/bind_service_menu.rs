@@ -6,8 +6,11 @@ mod support;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use i_slint_backend_testing::ElementHandle;
+use presenting_core::types::AudioStatus;
 use presenting_ui::ControlWindow;
 use presenting_ui::bind::Studio;
+use presenting_ui::state::output::ClearLayerTarget;
 use serde_json::json;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model};
@@ -25,7 +28,8 @@ fn open() -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
     json!({"schemaVersion": 1, "id": "p1", "name": "Sunday", "createdAt": "", "updatedAt": "",
     "items": [
       {"id": "a", "kind": "song", "title": "Grace", "songSlug": "grace"},
-      {"id": "b", "kind": "audio", "title": "Pad", "mediaId": "m1"},
+      {"id": "b", "kind": "audio", "title": "Pad", "mediaId": "m1",
+        "mediaSrc": "media://m1"},
       {"id": "c", "kind": "note", "title": "Cue"},
       {"id": "d", "kind": "media", "title": "Sky", "mediaKind": "image"}
     ]}),
@@ -85,15 +89,51 @@ fn svcmenu_entries_match_react() {
   assert!(menu(&window, -1).is_empty());
 }
 
+/// Right-click at `position`, as the mouse does.
+fn right_click(window: &ControlWindow, position: LogicalPosition) {
+  let button = PointerEventButton::Right;
+  let window = window.window();
+  window.dispatch_event(WindowEvent::PointerMoved { position });
+  window.dispatch_event(WindowEvent::PointerPressed { position, button });
+  window.dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
+/// React always says "Present", also when the click pauses.
+#[test]
+fn svcmenu_says_pause_on_the_row_that_plays() {
+  let (backend, window, studio) = open();
+  let status = || studio.state().output.output_state.audio.status;
+  let first = |index| menu(&window, index)[0].clone();
+  let row = ElementHandle::find_by_accessible_label(&window, "Pad").next();
+  let at = row.unwrap().absolute_position();
+  right_click(&window, LogicalPosition::new(at.x + 5.0, at.y + 5.0));
+  assert_eq!(window.get_context_menu_index(), 1);
+
+  assert_eq!(first(1), "+svc-present|Present");
+  window.invoke_menu_action("svc-present".into());
+  assert_eq!(status(), AudioStatus::Playing);
+  assert_eq!(first(0), "+svc-present|Present", "another row");
+
+  assert_eq!(first(1), "+svc-pause|Pause Audio");
+  window.invoke_menu_action("svc-pause".into());
+  assert_eq!(status(), AudioStatus::Paused);
+  assert_eq!(first(1), "+svc-present|Present");
+  window.invoke_menu_action("svc-present".into());
+  assert_eq!(status(), AudioStatus::Playing);
+
+  // The sound ends while the menu is open: "Pause Audio" does not start it again.
+  assert_eq!(first(1), "+svc-pause|Pause Audio");
+  studio.dispatch(|state, be| state.output.clear_layer(be, ClearLayerTarget::Audio));
+  let calls = backend.calls_to("broadcastOutput").len();
+  window.invoke_menu_action("svc-pause".into());
+  assert_eq!(status(), AudioStatus::Idle);
+  assert_eq!(backend.calls_to("broadcastOutput").len(), calls);
+}
+
 #[test]
 fn svcmenu_acts_on_the_clicked_row() {
   let (backend, window, _studio) = open();
-  let position = LogicalPosition::new(120.0, 150.0);
-  let button = PointerEventButton::Right;
-  let slint_window = window.window();
-  slint_window.dispatch_event(WindowEvent::PointerMoved { position });
-  slint_window.dispatch_event(WindowEvent::PointerPressed { position, button });
-  slint_window.dispatch_event(WindowEvent::PointerReleased { position, button });
+  right_click(&window, LogicalPosition::new(120.0, 150.0));
   assert_eq!(window.get_context_menu_kind(), "service");
   let row = usize::try_from(window.get_context_menu_index()).unwrap();
   let before = titles(&window);

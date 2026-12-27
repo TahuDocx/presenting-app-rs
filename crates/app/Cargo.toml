@@ -14,6 +14,7 @@ name = "presenting-app"
 path = "src/main.rs"
 
 [dependencies]
+presenting-audio.workspace = true
 presenting-core.workspace = true
 presenting-infra.workspace = true
 presenting-remote-server.workspace = true

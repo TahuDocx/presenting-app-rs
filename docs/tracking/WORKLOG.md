@@ -1507,3 +1507,25 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the arrangement editor is part of step 16; the rest waits for the user's check.
 - **Positives / What Went Well**: Slint's own drag areas work with ordinary mouse events, so the tests do real drags.
 - **Next Steps**: user checks M5-3 (dragging), M5-1 (drop) and M9.1-2, then commit; step 9c (sound) follows.
+
+## 2026-12-26 (Sound)
+- **Category**: Feature
+- **Feature / Function**: `presenting-audio` (`queue`, `decoder`, `output`, `player`), `core::audio`, `ui::bind::sound`, `bin_media.slint`
+- **Problem / Request**: User: step 9c of the fix plan (I20).
+- **Goal**: Audio items can be heard: live, and separately in the preview pane, as in React.
+- **Details**:
+  - FFmpeg reads the file, `cpal` plays it on the default sound device (D30). The window never waits for either.
+  - Live sound follows the output: play, pause, loop on and off while it plays, Clear Audio. At its end LIVE goes away.
+  - Stopped, paused or replaced live sound fades out in 1 s (user's wish; React stops it at once). LIVE goes away at once.
+    After a pause it goes on from where Pause was pressed. The preview does not fade.
+  - The Service Plan row whose sound plays offers `Pause Audio` in its menu (user's report; React says `Present` and pauses).
+  - The preview pane has Play/Pause, a slider and the time. It stops when the pane goes away; the live sound goes on.
+  - A sound that cannot be played gives one message with its name and the reason.
+  - Measured: start and seek ~0.1 s; 0 frames missed in 60 s with half of the cores busy. Opening the sound device takes
+    1.2 s here, so the app opens it once at its start.
+  - Checked in the real window by recording a 19 kHz tone: three loop rounds without a break while the window moved, end,
+    slider, both fades, and silence after leaving the tab. 1228 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: loops shorter than ~0.1 s would have gaps; a setting for the fade time (M21) and the choice of a device (M34.1); uncommitted.
+- **Why the Gap**: FFmpeg starts again for each round; the rest is planned for later milestones.
+- **Positives / What Went Well**: measuring first showed the slow start before anything was built on it.
+- **Next Steps**: user checks the audio part of M5-4, then commit; step 9d (moving video, media pictures) follows.

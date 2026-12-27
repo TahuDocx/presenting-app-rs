@@ -145,7 +145,7 @@ Regardless of which UI crate is chosen in the Pre-`M0` Gate, all business logic,
 | **Config, Paths, Logs, Watcher** | `directories`, `thiserror`, `tracing`, `tracing-appender`, `notify`, `zip` | 2-phase `DataPaths`, atomic JSON + self-write map, rotating logs, library watcher, `.zip` backups |
 | **Video Decode → `wgpu` (`crates/stage`)** | **`gstreamer-rs`** (recommended for A/V sync + hardware decode + deck playback) *or* **`ffmpeg-next`** (simpler static-ish bundling, DIY A/V clock sync) | Hardware-accelerated video playback (`MP4`, `MOV`, `ProRes`, `MKV`, `HEVC`), frame upload to `wgpu::Texture`, thumbnail poster extraction |
 | **Fallback Transcode (`M5`)** | System/bundled `ffmpeg` + `ffprobe` CLI or `ffmpeg-next` | Optional background transcode to H.264 MP4 for ultra-heavy ProRes/raw camera clips |
-| **Audio (`crates/audio`)** | `kira` (or `cpal` + `symphonia`) | Single Control-owned audio engine: gain-ramp fades, crossfades, output device routing (`M34.1`) |
+| **Audio (`crates/audio`)** | `cpal`, decoded by `ffmpeg` (chosen 2026-12-26, D30) | Single Control-owned audio engine: gain-ramp fades, crossfades, output device routing (`M34.1`) |
 | **LAN Remote (`crates/remote-server`)** | `axum` (HTTP + WebSocket), `tokio`, `qrcode` | PIN-gated LAN phone remote serving minimal static `remote-web/` SPA |
 | **Broadcast I/O (`crates/io`, Phase 8)** | NDI SDK FFI, `midir`, `rosc` | NDI output (`M34`), bi-directional MIDI/OSC (`M35`) |
 
