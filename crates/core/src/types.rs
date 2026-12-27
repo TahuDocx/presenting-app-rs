@@ -940,7 +940,7 @@ fn is_video_media_src(media_src: &str) -> bool {
 /// by `is_video_media_src`, `src` = the trimmed value, `fit` contain, `muted` true, `loop_playback` true.
 #[must_use]
 pub fn resolve_logo_media(logo_media: Option<&str>) -> Option<BackgroundSpec> {
-  let trimmed = logo_media?.trim();
+  let trimmed = crate::js_text::js_trim(logo_media?);
   if trimmed.is_empty() {
     return None;
   }
@@ -1673,5 +1673,16 @@ mod tests {
     assert_eq!(null_json.get("videoPlayback"), Some(&Value::Null));
     let parsed: OutputState = serde_json::from_value(null_json).unwrap();
     assert_eq!(parsed.video_playback, Some(None));
+  }
+
+  #[test]
+  fn trim231_logo_media_like_js() {
+    let logo = |src: &str| as_json(&resolve_logo_media(Some(src)));
+    assert_eq!(
+      logo("\u{feff}media:///logo.png\u{feff}"),
+      logo_json("image", "media:///logo.png")
+    );
+    assert_eq!(logo("\u{feff}"), Value::Null);
+    assert_eq!(logo("\u{85}"), logo_json("image", "\u{85}"));
   }
 }

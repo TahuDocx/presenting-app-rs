@@ -2,6 +2,7 @@
 //! Layer: core  Rank: 0  (pure; zero fs, db, or ui deps)
 //! Invariant: same lookup and fallbacks as presenting-app `render/group-colors.ts`.
 
+use crate::js_text::js_trim;
 use serde::{Deserialize, Serialize};
 
 use crate::content::{DeckItem, Section, Slide, Song};
@@ -71,7 +72,7 @@ pub fn resolve_section_type(type_id: &str, registry: &[SectionTypeDef]) -> Secti
   } else {
     registry
   };
-  let needle = type_id.trim().to_lowercase();
+  let needle = js_trim(type_id).to_lowercase();
   let named = |item: &&SectionTypeDef, name: &str| {
     item.id.to_lowercase() == name || item.label.to_lowercase() == name
   };
@@ -93,7 +94,7 @@ pub fn resolve_section_type(type_id: &str, registry: &[SectionTypeDef]) -> Secti
 #[must_use]
 pub fn section_color(type_id: &str, registry: &[SectionTypeDef]) -> SectionColor {
   let found = resolve_section_type(type_id, registry);
-  match found.custom_color.as_deref().map(str::trim) {
+  match found.custom_color.as_deref().map(js_trim) {
     Some(custom) if !custom.is_empty() => SectionColor::Custom(custom.to_string()),
     _ => SectionColor::Token(found.color_token),
   }
@@ -121,7 +122,7 @@ pub fn resolve_ordered_sections(deck: &DeckItem) -> Vec<&Section> {
   arrangement
     .iter()
     .filter_map(|entry| {
-      let wanted = entry.trim().to_lowercase();
+      let wanted = js_trim(entry).to_lowercase();
       deck
         .sections
         .iter()
@@ -1156,5 +1157,25 @@ mod tests {
     let snapshot =
       build_remote_deck_snapshot(Some(&presentation), &default_section_types(), Some(0)).unwrap();
     assert_eq!(snapshot.kind, crate::content::DeckItemKind::Presentation);
+  }
+
+  #[test]
+  fn trim231_section_types_like_js() {
+    let types = [
+      def("intro", "Intro", "--a", Some("\u{feff}#fff\u{feff}")),
+      def("other", "Other", "--b", Some("\u{85}")),
+    ];
+    assert_eq!(resolve_section_type("\u{feff}Intro", &types).id, "intro");
+    assert_eq!(resolve_section_type("\u{85}intro", &types).id, "other");
+    assert_eq!(section_color_css("intro", &types), "#fff");
+    assert_eq!(section_color_css("other", &types), "\u{85}");
+
+    let deck: DeckItem = serde_json::from_value(serde_json::json!({
+      "id": "d", "kind": "song", "title": "D",
+      "arrangement": ["\u{feff}verse 1", "\u{85}verse 1"],
+      "sections": [{"id": "s1", "type": "verse", "label": "Verse 1", "slides": []}]
+    }))
+    .unwrap();
+    assert_eq!(resolve_ordered_sections(&deck).len(), 1);
   }
 }

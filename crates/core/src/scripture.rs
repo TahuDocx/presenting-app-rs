@@ -4,6 +4,7 @@
 
 use crate::bible::BibleVerse;
 use crate::content::{DeckItem, DeckItemKind, Section, Slide};
+use crate::js_text::js_trim;
 use crate::types::VerseSpan;
 
 /// How verses are split into slides.
@@ -36,7 +37,7 @@ pub fn format_verse_range_ref(verses: &[BibleVerse], translation_abbr: Option<&s
   let (Some(first), Some(last)) = (verses.first(), verses.last()) else {
     return String::new();
   };
-  let suffix = match translation_abbr.map(str::trim) {
+  let suffix = match translation_abbr.map(js_trim) {
     Some(abbr) if !abbr.is_empty() => format!(" ({abbr})"),
     _ => String::new(),
   };
@@ -386,5 +387,14 @@ mod tests {
       format!("John 3:16\n16 {J16}")
     );
     assert_eq!(format_copy_passage_text(&[], Some("KJV")), "");
+  }
+
+  #[test]
+  fn trim230_scripture_abbreviation_like_js() {
+    let verses = [verse(43, "John", 3, 16)];
+    let label = |abbr: &str| format_verse_range_ref(&verses, Some(abbr));
+    assert_eq!(label("\u{feff}KJV\u{feff}"), "John 3:16 (KJV)");
+    assert_eq!(label("\u{feff}"), "John 3:16");
+    assert_eq!(label("\u{85}"), "John 3:16 (\u{85})");
   }
 }

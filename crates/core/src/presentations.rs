@@ -3,6 +3,7 @@
 //! Invariant: helpers never mutate their input; filtering and tag/collection matching are case-insensitive.
 
 use crate::content::{DeckItem, DeckItemKind, Presentation, PresentationSummary};
+use crate::js_text::js_trim;
 use crate::types::SlideContent;
 
 /// Title and body typed into the Quick Slide dialog.
@@ -35,11 +36,11 @@ pub fn presentation_to_deck_item(presentation: &Presentation) -> DeckItem {
 /// function stays pure; the id is `quick-slide-` plus `now_epoch_ms` in lowercase base 36.
 #[must_use]
 pub fn build_quick_slide_content(input: &QuickSlideInput<'_>, now_epoch_ms: u64) -> SlideContent {
-  let trimmed_title = input.title.trim();
+  let trimmed_title = js_trim(input.title);
   let body_lines: Vec<&str> = input
     .body
     .split('\n')
-    .map(str::trim)
+    .map(js_trim)
     .filter(|line| !line.is_empty())
     .collect();
   let mut lines: Vec<String> = Vec::with_capacity(body_lines.len() + 1);
@@ -113,7 +114,7 @@ pub fn collect_presentation_tags(presentations: &[PresentationSummary]) -> Vec<S
     .filter(|deck| deck.corrupt != Some(true))
   {
     for raw_tag in &deck.tags {
-      let trimmed = raw_tag.trim();
+      let trimmed = js_trim(raw_tag);
       if trimmed.is_empty() {
         continue;
       }
@@ -140,7 +141,7 @@ pub fn collect_presentation_collections(
   {
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for raw_col in &deck.collections {
-      let trimmed = raw_col.trim();
+      let trimmed = js_trim(raw_col);
       let key = trimmed.to_lowercase();
       if trimmed.is_empty() || !seen.insert(key.clone()) {
         continue;
@@ -169,14 +170,14 @@ pub fn filter_presentations(
   let target_col = filter
     .collection
     .as_deref()
-    .map(|value| value.trim().to_lowercase())
+    .map(|value| js_trim(value).to_lowercase())
     .filter(|value| !value.is_empty());
   let target_tag = filter
     .tag
     .as_deref()
-    .map(|value| value.trim().to_lowercase())
+    .map(|value| js_trim(value).to_lowercase())
     .filter(|value| !value.is_empty());
-  let query = filter.search.trim().to_lowercase();
+  let query = js_trim(&filter.search).to_lowercase();
   // Rank of each full-text hit; a repeated slug keeps its last index (JS `new Map(entries)`).
   let fts_order: Option<std::collections::HashMap<&str, usize>> = match &filter.matched_slugs {
     Some(slugs) if !query.is_empty() => Some(
@@ -409,5 +410,57 @@ mod tests {
     );
     assert_eq!(kept_fts(None, None, "zeb", None), "bad");
     assert_eq!(kept_fts(None, None, "john", Some(&["nope"])), "");
+  }
+
+  #[test]
+  fn trim230_presentations_like_js() {
+    let slide = quick("\u{feff}Hi\u{feff}", "\u{feff}a\u{feff}\n\u{feff}\nb", 36);
+    assert_eq!(slide["title"], "Hi");
+    assert_eq!(slide["lines"], json!(["Hi", "a", "b"]));
+    let slide = quick("\u{85}", "\u{85}a\n\u{85}", 36);
+    assert_eq!(slide["title"], "\u{85}");
+    assert_eq!(slide["lines"], json!(["\u{85}", "\u{85}a", "\u{85}"]));
+
+    let row = |slug: &str, tags: [&str; 2], collections: &[&str]| {
+      json!({"slug": slug, "title": slug, "tags": tags, "collections": collections,
+        "slideCount": 1, "updatedAt": "2026-01-01T00:00:00.000Z"})
+    };
+    let decks: Vec<PresentationSummary> = serde_json::from_value(json!([
+      row(
+        "one",
+        ["\u{feff}Hymn", "\u{feff}"],
+        &["\u{feff}Easter\u{feff}"]
+      ),
+      row("two", ["hymn", "\u{85}"], &["easter", "\u{85}"]),
+    ]))
+    .unwrap();
+    let mut tags = collect_presentation_tags(&decks);
+    tags.sort();
+    assert_eq!(tags, ["Hymn", "\u{85}"]);
+    let mut collections: Vec<(String, usize)> = collect_presentation_collections(&decks)
+      .into_iter()
+      .map(|entry| (entry.name, entry.count))
+      .collect();
+    collections.sort();
+    assert_eq!(
+      collections,
+      [("Easter".to_string(), 2), ("\u{85}".to_string(), 1)]
+    );
+    let slugs = |collection: Option<&str>, tag: Option<&str>, search: &str| -> Vec<String> {
+      let filter = PresentationFilterInput {
+        collection: collection.map(str::to_string),
+        tag: tag.map(str::to_string),
+        search: search.to_string(),
+        matched_slugs: None,
+      };
+      let found = filter_presentations(&decks, &filter);
+      found.into_iter().map(|deck| deck.slug).collect()
+    };
+    assert_eq!(slugs(Some("\u{feff}easter"), None, ""), ["two"]);
+    assert_eq!(slugs(Some("\u{85}"), None, ""), ["two"]);
+    assert_eq!(slugs(None, Some("hymn\u{feff}"), ""), ["two"]);
+    assert_eq!(slugs(None, Some("\u{85}"), ""), ["two"]);
+    assert_eq!(slugs(None, None, "\u{feff}two\u{feff}"), ["two"]);
+    assert!(slugs(None, None, "\u{85}two").is_empty());
   }
 }

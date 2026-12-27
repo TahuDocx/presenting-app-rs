@@ -2,6 +2,7 @@
 //! Layer: core  Rank: 0 (leaf; serde + thiserror only)
 //! Invariant: JSON shape matches `presenting-app` `AppError` (`code`, `message`, `detail`).
 
+use crate::js_text::js_trim;
 use serde::{Deserialize, Serialize};
 
 /// Stable error category sent across command, IPC, and LAN WebSocket boundaries.
@@ -116,12 +117,12 @@ pub fn format_app_error(err: &serde_json::Value, fallback_title: &str) -> Format
     let message = err
       .get("message")
       .and_then(serde_json::Value::as_str)
-      .unwrap_or_default()
-      .trim();
+      .map(js_trim)
+      .unwrap_or_default();
     let detail = err
       .get("detail")
       .and_then(serde_json::Value::as_str)
-      .map(str::trim)
+      .map(js_trim)
       .filter(|text| !text.is_empty());
     let title = if message.is_empty() {
       fallback_title
@@ -138,7 +139,7 @@ pub fn format_app_error(err: &serde_json::Value, fallback_title: &str) -> Format
     };
   }
   if let Some(text) = err.as_str() {
-    let trimmed = text.trim();
+    let trimmed = js_trim(text);
     let title = if trimmed.is_empty() {
       fallback_title
     } else {
@@ -282,5 +283,24 @@ mod tests {
       fmt(json!({"code": "NOPE", "message": "m"}), DEFAULT_ERROR_TITLE),
       ("Unexpected error".to_string(), None)
     );
+  }
+
+  #[test]
+  fn trim231_error_text_like_js() {
+    let shown = |value: serde_json::Value| {
+      let formatted = format_app_error(&value, "F");
+      (formatted.title, formatted.detail)
+    };
+    let app = |message: &str, detail: &str| serde_json::json!({"code": "NOT_FOUND", "message": message, "detail": detail});
+    assert_eq!(
+      shown(app("\u{feff}Gone\u{feff}", "\u{feff}")),
+      ("Gone".to_string(), Some("[NOT_FOUND]".to_string()))
+    );
+    assert_eq!(
+      shown(app("\u{85}", "\u{85}")),
+      ("\u{85}".to_string(), Some("[NOT_FOUND] \u{85}".to_string()))
+    );
+    assert_eq!(shown("\u{feff}".into()), ("F".to_string(), None));
+    assert_eq!(shown("\u{85}".into()), ("\u{85}".to_string(), None));
   }
 }

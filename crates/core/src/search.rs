@@ -250,7 +250,7 @@ pub fn extract_presentation_search_fields(
   for section in &presentation.sections {
     for slide in &section.slides {
       for line in &slide.lines {
-        if !line.trim().is_empty() {
+        if !js_trim(line).is_empty() {
           slide_texts.push(line.as_str());
         }
       }
@@ -598,5 +598,19 @@ mod tests {
       Some("\"grace\"* \"amazing\"*".to_string())
     );
     assert_eq!(fold_search_text("\u{feff}Grâce\u{feff}"), "grace");
+  }
+
+  #[test]
+  fn trim230_search_skips_blank_lines_like_js() {
+    let deck: Presentation = serde_json::from_value(serde_json::json!({
+      "schemaVersion": 1, "slug": "d", "title": "D", "tags": [], "collections": [], "createdAt": "", "updatedAt": "",
+      "sections": [{"id": "s", "type": "verse", "label": "V",
+        "slides": [{"id": "a", "lines": ["\u{feff}", "\u{85}", "x"]}]}]
+    }))
+    .unwrap();
+    assert_eq!(
+      extract_presentation_search_fields(&deck, "1:1").body,
+      "\u{85}\nx"
+    );
   }
 }
