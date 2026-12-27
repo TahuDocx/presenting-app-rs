@@ -70,6 +70,10 @@ pub trait StageRenderHost {
   fn set_clock(&mut self, clock: WallClock);
   /// Returns true when `render(now_ms)` would differ from the last rendered frame.
   fn needs_frame(&self, now_ms: i64) -> bool;
+  /// Returns true while a video plays: ask `needs_frame` again at every frame of the screen.
+  fn is_playing(&self) -> bool {
+    false
+  }
   /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame;
   /// Returns `state` as a still picture `width` pixels wide: no fades, videos as poster frames.

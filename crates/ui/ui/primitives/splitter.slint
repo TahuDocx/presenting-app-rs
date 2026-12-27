@@ -1,0 +1,55 @@
+// ui/primitives/splitter.slint -- A line between two panes that changes the size of one of them.
+// Layer: ui  Rank: 2 (focus.slint and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { UiFocus } from "./focus.slint";
+
+// It moves while it is dragged, so the pointer is measured from the window.
+export component UiSplitter inherits Rectangle {
+  in property <bool> horizontal: false; // true: a horizontal line that moves up and down
+  in property <length> size; // current size of the pane it changes
+  callback started();
+  callback dragged(start: length, delta: length); // pane size at the start, pointer distance since
+  callback finished();
+
+  private property <length> start-size;
+  private property <length> start-at;
+
+  background: touch.has-hover || touch.pressed ? Tokens.accent-default : Tokens.border-subtle;
+
+  // The arrow keys move the line 16 px, as in React.
+  UiFocus {
+    radius: 0px;
+    steps: true;
+    step-x: !root.horizontal;
+    step-y: root.horizontal;
+    stepped(direction) => {
+      root.started();
+      root.dragged(root.size, direction * 16px);
+      root.finished();
+    }
+  }
+
+  touch := TouchArea {
+    private property <length> at: root.horizontal
+      ? self.absolute-position.y + self.mouse-y
+      : self.absolute-position.x + self.mouse-x;
+
+    mouse-cursor: root.horizontal ? ns-resize : ew-resize;
+    pointer-event(event) => {
+      if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+        root.start-size = root.size;
+        root.start-at = self.at;
+        root.started();
+      }
+      if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+        root.finished();
+      }
+    }
+    moved => {
+      if (self.pressed) {
+        root.dragged(root.start-size, self.at - root.start-at);
+      }
+    }
+  }
+}

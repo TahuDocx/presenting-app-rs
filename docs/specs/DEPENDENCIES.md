@@ -74,6 +74,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 | **0** | `infra::error` | Re-exports `core::error` + `From` conversions for OS/IO/SQLite errors |
 | **1** | `infra::paths` | `infra::error`, `core::*`, `directories`, `std::path` (allow-listed root canonicalization) |
 | **1** | `infra::media_probe` | `infra::error`, `core::*`, `ffprobe` CLI or native probe API |
+| **2** | `infra::video_reader` | `infra::media_probe`, `core::video`, `ffmpeg` CLI (pictures of a video as RGBA through a pipe, D31) |
 | **2** | `infra::json` | `infra::error`, `core::migrate`, `std::fs` (atomic temp-write + rename; owns self-write map: path → expiry, ~2 s TTL) |
 | **2** | `infra::logging` | `infra::paths`, `infra::error`, `tracing`, `tracing-appender` |
 | **2** | `infra::db` | `infra::paths`, `infra::error`, `rusqlite` (bundled SQLite + `PRAGMA user_version` migrations + FTS5 `unicode61 remove_diacritics 2`) |
@@ -103,7 +104,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 - Depends on `core` + `infra`. Owns the native audio playback engine: `ffmpeg` decodes every format to samples, `cpal` sends them to the default sound device (D30). `core::audio::AudioPlayer` is its contract, so `ui` needs no sound dependency. Also gain-ramp fades/crossfades (`M21`), and audio output device routing (`M34.1`). Owned exclusively by Control in `crates/app`.
 
 ### 4.3 `crates/stage/` (Workspace Rank 2)
-- Depends on `core` only. Owns the shared `1920×1080` fractional Skia frame renderer (`Preview == Output`, `skia-safe` on the CPU, `parley` text shaping; D29), video frames (decoder open, video plan), per-layer opacity transitions keyed on `core::output_diff`, `mute_media` (default `true`) & `is_thumbnail` static poster mode, keystone/warping shaders (`M31`), procedural motion shaders (`M32.1`), and GPU readback for NDI (`M34`).
+- Depends on `core` only. Owns the shared `1920×1080` fractional Skia frame renderer (`Preview == Output`, `skia-safe` on the CPU, `parley` text shaping; D29), moving video on a clock of its own (`stage::video`; the reader comes from `app` through `core::video::VideoOpener`, D31), per-layer opacity transitions keyed on `core::output_diff`, `mute_media` (default `true`) & `is_thumbnail` static poster mode, keystone/warping shaders (`M31`), procedural motion shaders (`M32.1`), and GPU readback for NDI (`M34`).
 - **Stage Law**: `crates/stage` is purely state-driven (`render(&OutputState, ...)`). It never mutates app stores or queries `services`.
 
 ### 4.4 `crates/io/` (Workspace Rank 2, Phase 8)

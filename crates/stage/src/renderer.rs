@@ -14,6 +14,7 @@ use presenting_core::types::{
   BackgroundFit, BackgroundKind, BackgroundSpec, LayoutElement, LayoutElementType, OutputState,
   TextAlign, TextStyle,
 };
+use presenting_core::video::VideoOpener;
 use skia_safe::{
   AlphaType, Canvas, Color, Color4f, ColorType, Image, ImageInfo, Paint, RRect, Rect, surfaces,
 };
@@ -30,6 +31,7 @@ use crate::overlays::{
 };
 use crate::surface::draw_on;
 use crate::text::{FontBook, TextLook, with_opacity};
+use crate::video::VideoStore;
 
 /// React's logo cover, and the built-in card on it.
 const LOGO_BACKDROP: Color = Color::from_rgb(0x0D, 0x0B, 0x08);
@@ -103,17 +105,48 @@ impl Shown {
     self.state = next;
   }
 
-  fn advance(&mut self, now_ms: i64, pictures: &PictureStore) {
+  fn advance(&mut self, now_ms: i64, tools: &Tools) {
     let plan = plan_layers(&self.state, false);
-    let is_decoded = plan
-      .background
-      .is_none_or(|spec| pictures.is_decoded(&spec.src));
+    let is_decoded = plan.background.is_none_or(|spec| {
+      if spec.kind == BackgroundKind::Video && tools.videos.is_on() {
+        tools.videos.is_decoded(&spec.src)
+      } else {
+        tools.pictures.is_decoded(&spec.src)
+      }
+    });
     self.background.advance(now_ms, is_decoded);
     self.content.advance(now_ms);
     self.message.advance(now_ms);
     self.overlays.advance(now_ms);
     self.logo.advance(now_ms);
     self.black.advance(now_ms);
+  }
+
+  /// The elements of the slides on screen, also of one that fades out.
+  fn foreground(&self) -> Vec<&LayoutElement> {
+    let slides = pictures(&self.content, &self.state);
+    slides
+      .flat_map(|(state, _)| foreground_elements(state))
+      .collect()
+  }
+
+  /// Address and loop of every video on stage: the state's own and those that fade out.
+  fn videos(&self) -> Vec<(String, bool)> {
+    let backgrounds = self.background.view().map(|(spec, _)| spec);
+    let logos = pictures(&self.logo, &self.state).filter_map(|(state, _)| logo_picture(state));
+    let specs = backgrounds
+      .chain(logos)
+      .filter(|spec| spec.kind == BackgroundKind::Video)
+      .map(|spec| (spec.src.clone(), spec.loop_playback != Some(false)));
+    // React plays the videos of a slide in a loop.
+    let elements = plan_layers(&self.state, false).slide_backgrounds;
+    let elements = elements
+      .into_iter()
+      .chain(self.foreground())
+      .filter_map(picture_of)
+      .filter(|(_, kind)| *kind == BackgroundKind::Video)
+      .map(|(src, _)| (src.to_string(), true));
+    specs.chain(elements).collect()
   }
 
   fn is_animating(&self) -> bool {
@@ -128,7 +161,7 @@ impl Shown {
 
 /// The stage renderer.
 ///
-/// shortcut: videos show one still picture until the video plan.
+/// Without `with_videos`, a video shows one still picture.
 pub struct StageRenderer {
   tools: Tools,
   /// Small pictures for thumbnails, so a large grid never pushes out or delays a live picture.
@@ -156,6 +189,7 @@ impl StageRenderer {
       tools: Tools {
         fonts: FontBook::new(),
         pictures: PictureStore::new(loader, STAGE_WIDTH),
+        videos: VideoStore::default(),
       },
       shown: None,
       content_layers: Vec::new(),
@@ -165,10 +199,17 @@ impl StageRenderer {
     }
   }
 
-  /// True while a picture is still being read.
+  /// This renderer, but videos on stage move; `opener` reads them.
+  #[must_use]
+  pub fn with_videos(mut self, opener: VideoOpener) -> Self {
+    self.tools.videos = VideoStore::new(opener);
+    self
+  }
+
+  /// True while a picture, or the next pictures of a video, are still being read.
   #[must_use]
   pub fn is_loading(&self) -> bool {
-    self.tools.pictures.is_loading()
+    self.tools.pictures.is_loading() || self.tools.videos.is_loading()
   }
 
   /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
@@ -225,6 +266,7 @@ impl StageRenderHost for StageRenderer {
           && let Some(background) = &next.background
         {
           self.tools.pictures.retry_broken(&background.src);
+          self.tools.videos.retry_broken(&background.src);
         }
         // The slide changed in a way that does not fade, for example the safe area.
         let is_same = before.content == next.content
@@ -239,8 +281,12 @@ impl StageRenderHost for StageRenderer {
       }
     }
     // Ask now, so they are there when the layers are drawn.
+    // Videos open at the next frame, when its width is known.
+    let videos_move = self.tools.videos.is_on();
     for (src, kind) in pictures_of(&next, false) {
-      self.tools.pictures.request(src, kind);
+      if kind == BackgroundKind::Image || !videos_move {
+        self.tools.pictures.request(src, kind);
+      }
     }
     self.timers = timer_displays(&next, &self.clock);
   }
@@ -262,8 +308,13 @@ impl StageRenderHost for StageRenderer {
     }
   }
 
-  fn needs_frame(&self, _now_ms: i64) -> bool {
+  fn is_playing(&self) -> bool {
+    self.tools.videos.is_playing()
+  }
+
+  fn needs_frame(&self, now_ms: i64) -> bool {
     self.is_stale
+      || self.tools.videos.is_due(now_ms)
       || self.tools.pictures.has_news()
       || self.shown.as_ref().is_some_and(Shown::is_animating)
       || self.is_blinking()
@@ -278,7 +329,16 @@ impl StageRenderHost for StageRenderer {
     let Some(mut shown) = self.shown.take() else {
       return frame;
     };
-    shown.advance(now_ms, &self.tools.pictures);
+    if self.tools.videos.is_on() {
+      self.tools.videos.keep(&shown.videos(), frame.width);
+      let is_element =
+        |element| picture_of(element).is_some_and(|(_, kind)| kind == BackgroundKind::Video);
+      let has_new = self.tools.videos.advance(now_ms);
+      if has_new && shown.foreground().into_iter().any(is_element) {
+        self.content_layers.clear();
+      }
+    }
+    shown.advance(now_ms, &self.tools);
 
     // Draw the layers first: `draw_on` borrows the frame.
     let view = shown.content.view();
@@ -338,6 +398,7 @@ impl StageRenderHost for StageRenderer {
 
   fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> Thumbnail {
     std::mem::swap(&mut self.tools.pictures, &mut self.card_pictures);
+    let videos = std::mem::take(&mut self.tools.videos);
     let mut frame = StageFrame::black(width);
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let tools = &mut self.tools;
@@ -367,6 +428,7 @@ impl StageRenderHost for StageRenderer {
     });
     log_failure(drawn);
     std::mem::swap(&mut self.tools.pictures, &mut self.card_pictures);
+    self.tools.videos = videos;
     let is_complete = pictures_of(state, true)
       .into_iter()
       .all(|(src, _)| self.card_pictures.is_decoded(src));

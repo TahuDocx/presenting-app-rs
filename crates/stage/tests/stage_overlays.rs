@@ -63,6 +63,7 @@ fn assert_box(what: &str, got: [f32; 4], origin: (f32, f32), want: &Value) {
 #[test]
 fn stage_overlays_boxes_equal_react() {
   let mut tools = Tools {
+    videos: Default::default(),
     fonts: FontBook::new(),
     pictures: PictureStore::new(loader(), WIDTH),
   };

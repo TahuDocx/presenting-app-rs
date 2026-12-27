@@ -13,7 +13,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use presenting_core::audio::AudioPlayer;
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageRenderHost, WallClock};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use presenting_core::video::ClipPlayer;
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::ControlWindow;
 use crate::generated::UiContextMenuItem;
@@ -27,6 +28,7 @@ mod inspector;
 mod keys;
 mod layout;
 mod media;
+mod media_pictures;
 mod media_preview;
 mod menu_keys;
 mod notices;
@@ -66,7 +68,9 @@ pub struct Studio {
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
   cards: RefCell<slide_pictures::SlidePictures>,
+  media_pictures: RefCell<media_pictures::MediaPictures>,
   sound: RefCell<Option<sound::Sound>>, // `None` until `set_sound`
+  clip_timer: Timer,                    // runs only while the pane's clip moves
   me: Weak<Studio>,
 }
 
@@ -96,7 +100,9 @@ impl Studio {
       effects: RefCell::new(None),
       stage: RefCell::new(None),
       cards: RefCell::default(),
+      media_pictures: RefCell::default(),
       sound: RefCell::new(None),
+      clip_timer: Timer::default(),
       me: me.clone(),
     });
     wire(window, &studio);
@@ -145,6 +151,14 @@ impl Studio {
     self.dispatch(|_, _| {});
   }
 
+  /// Play the videos of the Media tab's pane with `clip` from now on. Call it after `set_sound`.
+  pub fn set_clip(&self, clip: Box<dyn ClipPlayer>) {
+    if let Some(sound) = self.sound.borrow_mut().as_mut() {
+      sound.set_clip(clip);
+    }
+    self.dispatch(|_, _| {});
+  }
+
   /// Change the preview sound, then show its place.
   fn with_sound(&self, change: impl FnOnce(&mut sound::Sound)) {
     if let Some(sound) = self.sound.borrow_mut().as_mut() {
@@ -154,8 +168,27 @@ impl Studio {
   }
 
   fn show_sound(&self) {
-    if let (Some(window), Some(sound)) = (self.window.upgrade(), self.sound.borrow().as_ref()) {
-      sound.show(&window);
+    let (Some(window), Ok(mut sound)) = (self.window.upgrade(), self.sound.try_borrow_mut()) else {
+      return;
+    };
+    let Some(sound) = sound.as_mut() else {
+      return;
+    };
+    sound.show(&window);
+    match (sound.is_moving(), self.clip_timer.running()) {
+      (true, false) => {
+        let me = self.me.clone();
+        let again = move || {
+          if let Some(studio) = me.upgrade() {
+            studio.show_sound();
+          }
+        };
+        self
+          .clip_timer
+          .start(TimerMode::Repeated, preview::FRAME_TIME, again);
+      }
+      (false, true) => self.clip_timer.stop(),
+      _ => {}
     }
   }
 
@@ -180,8 +213,10 @@ impl Studio {
     self.stage.replace(Some(preview::PreviewStage::new(host)));
     self.draw_stage();
     self.cards.borrow_mut().clear();
+    self.media_pictures.borrow_mut().clear();
     if let Some(window) = self.window.upgrade() {
       slide_pictures::show_again(&window);
+      media_pictures::show_again(&window);
     }
   }
 
@@ -198,18 +233,23 @@ impl Studio {
 
   /// Draw the cards again that waited for a media file, once one was loaded.
   fn refresh_cards(&self) {
-    let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
-    else {
+    let (Ok(mut stage), Some(window)) = (self.stage.try_borrow_mut(), self.window.upgrade()) else {
       return;
     };
     let is_new = stage
       .as_mut()
       .is_some_and(|stage| stage.host().thumbnails_changed());
-    if is_new
-      && cards.drop_incomplete()
-      && let Some(window) = self.window.upgrade()
-    {
+    drop(stage); // the pictures are asked for again
+    if !is_new {
+      return;
+    }
+    let has_waited = self.cards.borrow_mut().drop_incomplete();
+    if has_waited {
       slide_pictures::show_again(&window);
+    }
+    let has_waited = self.media_pictures.borrow_mut().drop_incomplete();
+    if has_waited {
+      media_pictures::show_again(&window);
     }
   }
 
@@ -425,6 +465,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bible::wire(window, studio);
   timers::wire(window, studio);
   templates::wire(window, studio);
+  media_pictures::wire(window, studio);
   media_preview::wire(window, studio);
   sound::wire(window, studio);
   titlebar::wire(window, studio);

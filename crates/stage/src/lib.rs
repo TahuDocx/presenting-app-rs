@@ -12,3 +12,4 @@ pub mod overlays;
 pub mod renderer;
 pub mod surface;
 pub mod text;
+pub mod video;

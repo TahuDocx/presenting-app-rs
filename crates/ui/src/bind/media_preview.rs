@@ -10,7 +10,7 @@ use presenting_core::types::resolve_media_loop;
 use slint::ComponentHandle;
 
 use super::Studio;
-use super::media::{format_duration, format_resolution, kind_name, start_transcode, thumb_color};
+use super::media::{format_duration, format_resolution, kind_name, start_transcode};
 use crate::state::control::ControlState;
 use crate::state::output::PresentSlideOptions;
 use crate::{ControlWindow, MediaBridge, MediaPreview};
@@ -118,7 +118,6 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     (_, true, _) => "Cancel",
     (_, false, true) => "Transcode MP4",
   };
-  let color = thumb_color(record.kind);
   let pane = MediaPreview {
     shown: true,
     name: record.name.as_str().into(),
@@ -133,8 +132,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     },
     can_copy: item.is_outside_media_folder,
     transcode_label: transcode_label.into(),
-    color_a: color,
-    color_b: color,
+    src: item.media_url.as_str().into(),
   };
   if bridge.get_preview() != pane {
     bridge.set_preview(pane);

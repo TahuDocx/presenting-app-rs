@@ -4,13 +4,15 @@
 
 mod support;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use i_slint_backend_testing::ElementHandle;
 use presenting_core::audio::{AudioEvent, AudioPlayer};
 use presenting_core::types::{AudioState, AudioStatus};
+use presenting_core::video::{ClipPlayer, VideoFrame};
 use presenting_core::workspace::{BottomBinTabId, StudioMode};
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlWindow, MediaBridge};
@@ -70,12 +72,55 @@ impl FakePlayer {
   }
 }
 
+/// A clip player: a sound player with one picture at a time.
+#[derive(Clone, Default)]
+struct FakeClip {
+  player: FakePlayer,
+  /// Width of the next picture, 0 for none.
+  picture: Rc<Cell<u32>>,
+  is_moving: Rc<Cell<bool>>,
+}
+
+impl AudioPlayer for FakeClip {
+  fn apply(&mut self, state: &AudioState) {
+    self.player.apply(state);
+  }
+
+  fn poll(&mut self) -> Option<AudioEvent> {
+    self.player.poll()
+  }
+
+  fn seek(&mut self, seconds: f64) {
+    self.player.seek(seconds);
+  }
+
+  fn position_sec(&self) -> f64 {
+    self.player.position_sec()
+  }
+}
+
+impl ClipPlayer for FakeClip {
+  fn take_picture(&mut self) -> Option<VideoFrame> {
+    let width = self.picture.take();
+    (width > 0).then(|| VideoFrame {
+      width,
+      height: 1,
+      rgba: [9, 9, 9, 255].repeat(width as usize),
+    })
+  }
+
+  fn is_moving(&self) -> bool {
+    self.is_moving.get()
+  }
+}
+
 struct Bench {
   backend: Arc<FakeBackend>,
   window: ControlWindow,
   studio: Rc<Studio>,
   live: FakePlayer,
   preview: FakePlayer,
+  clip: FakeClip,
 }
 
 fn item(id: &str, name: &str, kind: &str, seconds: f64) -> serde_json::Value {
@@ -103,6 +148,8 @@ fn open() -> Bench {
   let studio = Studio::new(&window, backend.clone());
   let (live, preview) = (FakePlayer::default(), FakePlayer::default());
   studio.set_sound(Box::new(live.clone()), Box::new(preview.clone()));
+  let clip = FakeClip::default();
+  studio.set_clip(Box::new(clip.clone()));
   studio.dispatch(|state, be| {
     state.set_bottom_tab(be, BottomBinTabId::Media);
     state.load_media(be);
@@ -114,6 +161,7 @@ fn open() -> Bench {
     studio,
     live,
     preview,
+    clip,
   }
 }
 
@@ -317,6 +365,73 @@ fn the_end_of_the_preview_shows_play_again() {
   assert!(!b.pane().0);
   assert_eq!(b.studio.state().toasts.toasts.len(), 1);
   assert_eq!(b.preview.status(), Idle, "the next Play tries again");
+}
+
+#[test]
+fn a_video_plays_and_seeks_in_the_pane() {
+  let b = open();
+  let shown = || b.bridge().get_preview_clip().size().width;
+  let frame = || i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+  b.bridge().invoke_card_clicked(2);
+  assert_eq!(b.pane(), (false, 0.0, "0:00".into()));
+  assert_eq!(b.bridge().get_preview_length(), 75.0);
+  assert_eq!(b.clip.player.status(), Idle, "selecting opens no file");
+
+  let calls = b.backend.calls_to("broadcastOutput").len();
+  b.clip.is_moving.set(true);
+  b.press("Play Video Preview");
+  let told = (Some("media://v".into()), Playing, true);
+  assert_eq!(
+    b.clip.player.told(),
+    told,
+    "videos loop unless told otherwise"
+  );
+  assert_eq!(b.preview.status(), Idle);
+  assert_eq!(shown(), 0);
+  // New pictures and the place show without waiting for the next tick.
+  b.clip.picture.set(7);
+  b.clip.player.0.borrow_mut().position = 3.0;
+  frame();
+  assert_eq!((shown(), b.pane()), (7, (true, 3.0, "0:03".into())));
+  frame();
+  assert_eq!(shown(), 7, "the last picture stays");
+
+  b.press("Pause Video Preview");
+  b.clip.is_moving.set(false);
+  frame();
+  b.clip.picture.set(8);
+  frame();
+  assert_eq!(shown(), 7, "no timer runs while nothing moves");
+  b.bridge().invoke_preview_scrubbed(40.0);
+  assert_eq!(b.clip.player.0.borrow().seeks, [40.0]);
+  assert_eq!(b.clip.player.status(), Paused);
+  assert_eq!((shown(), b.pane()), (8, (false, 40.0, "0:40".into())));
+  assert_eq!(b.backend.calls_to("broadcastOutput").len(), calls);
+
+  // Another item: the clip and its picture are gone, and the sound has its own player.
+  b.bridge().invoke_card_clicked(0);
+  assert_eq!((shown(), b.clip.player.status()), (0, Idle));
+  b.press("Play Audio Preview");
+  assert_eq!(b.preview.status(), Playing);
+  assert_eq!(b.clip.player.status(), Idle);
+  b.bridge().invoke_card_clicked(2);
+  assert_eq!(b.preview.status(), Idle);
+}
+
+#[test]
+fn a_video_that_fails_says_so_and_can_be_tried_again() {
+  let b = open();
+  b.bridge().invoke_card_clicked(2);
+  b.press("Play Video Preview");
+  let reason = "There is no picture in the file.".to_string();
+  b.clip.player.say(AudioEvent::Failed(reason));
+  b.studio.tick();
+  assert!(!b.pane().0);
+  assert_eq!(b.clip.player.status(), Idle);
+  let title = b.studio.state().toasts.toasts[0].title.clone();
+  assert_eq!(title, "Could not play \"Clip.mp4\"");
+  b.press("Play Video Preview");
+  assert_eq!(b.clip.player.status(), Playing);
 }
 
 #[test]

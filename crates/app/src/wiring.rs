@@ -12,7 +12,10 @@ use std::time::Duration;
 use presenting_audio::player::FfmpegPlayer;
 use presenting_core::AppResult;
 use presenting_core::content::DeckItem;
+use presenting_core::video::{VideoOpener, VideoRequest};
+use presenting_infra::video_reader::FfmpegVideo;
 use presenting_stage::renderer::StageRenderer;
+use presenting_stage::video::StageClip;
 use presenting_ui::bind::{SharedBackend, Studio};
 use presenting_ui::state::control::default_demo_deck;
 use presenting_ui::{ControlHandle, ControlWindow};
@@ -78,7 +81,8 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
   let reader = Arc::downgrade(&backend);
   let stage = StageRenderer::with_loader(Arc::new(move |url, source| {
     reader.upgrade()?.read_stage_picture(url, source)
-  }));
+  }))
+  .with_videos(video_opener(&backend));
   handle.studio().set_stage(Box::new(stage));
   let [live, preview] = [LIVE_FADE_SEC, 0.0].map(|fade| {
     let library = Arc::downgrade(&backend); // weak, as above
@@ -86,6 +90,8 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
     Box::new(FfmpegPlayer::new(find).with_fade(fade))
   });
   handle.studio().set_sound(live, preview);
+  let clip = StageClip::new(video_opener(&backend));
+  handle.studio().set_clip(Box::new(clip));
 
   let studio = Rc::clone(handle.studio());
   let session = EndSession(Arc::clone(&backend));
@@ -108,6 +114,19 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
     let _ = slint::spawn_local(read_displays_once_open(window, studio));
   });
   Ok(handle)
+}
+
+/// Opens the library's videos through `FFmpeg`. Holds the library weakly, as the readers above.
+fn video_opener(backend: &Arc<AppBackend>) -> VideoOpener {
+  let library = Arc::downgrade(backend);
+  Arc::new(move |asked: &VideoRequest| {
+    let path = library
+      .upgrade()
+      .and_then(|library| library.media_path(&asked.src))
+      .ok_or("The file is not a part of the library.")?;
+    let video = FfmpegVideo::open(&path, asked.start_sec, asked.width, asked.is_looping)?;
+    Ok(Box::new(video))
+  })
 }
 
 /// The system tells the displays only to an open window, which `start` does not wait for.

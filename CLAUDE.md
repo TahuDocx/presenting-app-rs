@@ -146,6 +146,11 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   it goes into code or a message; to check sound in the real app, record a tone that nothing else plays (19 kHz).
   Why: I named `center_mix_level` as the fix for quiet one-channel files, but it only changes surround files; and the
   first recording was full of the user's own music.
+- 2026-12-27: A test that waits for a worker thread polls a real "ready" signal with a time limit, never a fixed
+  `sleep`; run it in 16 parallel copies before the whole check. Why: 30 ms was enough alone, but two video tests
+  failed in the full run while the PC was busy.
+- 2026-12-27: Before `git add -f` on an ignored folder, print the list of new files and stop above ~10. Why: Windows had
+  emptied the temp folder; my rewritten `save_wire.sh` put 1,200 log files on the `wire` branch (local, redone).
 - 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers
   to the drawn rows. Why: the first stage spike blended BGRA layers into an RGBA frame, full size: 52 fps
   instead of 96.

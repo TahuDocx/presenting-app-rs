@@ -1,5 +1,5 @@
 //! ui::bind::sound -- the live sound (React's `<audio>` host in `ControlRoot.tsx`) and the separate
-//! preview sound of the Media tab (`MediaTab.tsx`).
+//! sound or silent clip in the preview pane of the Media tab (`MediaTab.tsx`).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
 //! Invariant: the preview never changes `OutputState`; the live sound does exactly what that says.
 
@@ -10,8 +10,9 @@ use presenting_core::error::{AppError, AppErrorCode};
 use presenting_core::media::{MediaItem, MediaKind};
 use presenting_core::ports::Backend;
 use presenting_core::types::{AudioState, AudioStatus, resolve_media_loop};
+use presenting_core::video::ClipPlayer;
 use presenting_core::workspace::StudioMode;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Image, SharedPixelBuffer};
 
 use super::Studio;
 use super::media::format_duration;
@@ -19,21 +20,22 @@ use super::media_preview::previewed;
 use crate::state::control::ControlState;
 use crate::{ControlWindow, MediaBridge};
 
-/// The two players and what the preview pane does with its own.
+/// The live player, and the pane's two players with what it does with them.
 pub(super) struct Sound {
   live: Box<dyn AudioPlayer>,
   preview: Box<dyn AudioPlayer>,
-  item: Option<MediaItem>, // the sound in the visible pane
-  status: AudioStatus,     // of the preview; `Idle` until Play or the slider is used
+  clip: Option<Box<dyn ClipPlayer>>, // `None` until `set_clip`
+  item: Option<MediaItem>,           // the sound or video in the visible pane
+  status: AudioStatus,               // of the preview; `Idle` until Play or the slider is used
 }
 
-/// The sound shown in the preview pane, while that pane is on screen: React removes its player with it.
+/// The sound or video shown in the preview pane, while that pane is on screen: React removes its player with it.
 fn preview_item(state: &ControlState) -> Option<MediaItem> {
   let layout = &state.settings.machine.workspace_layout;
   let is_visible = state.mode == StudioMode::Show
     && !layout.bottom_bin_collapsed
     && layout.active_bottom_tab == "media";
-  previewed(state).filter(|item| is_visible && item.record.kind == MediaKind::Audio)
+  previewed(state).filter(|item| is_visible && item.record.kind != MediaKind::Image)
 }
 
 impl Sound {
@@ -41,8 +43,29 @@ impl Sound {
     Self {
       live,
       preview,
+      clip: None,
       item: None,
       status: AudioStatus::Idle,
+    }
+  }
+
+  /// Play the videos of the pane with `clip`.
+  pub(super) fn set_clip(&mut self, clip: Box<dyn ClipPlayer>) {
+    self.clip = Some(clip);
+  }
+
+  fn is_video(&self) -> bool {
+    let kind = self.item.as_ref().map(|item| item.record.kind);
+    kind == Some(MediaKind::Video)
+  }
+
+  /// The player of the pane's item.
+  fn player(&mut self) -> &mut dyn AudioPlayer {
+    match &mut self.clip {
+      Some(clip) if self.item.as_ref().map(|item| item.record.kind) == Some(MediaKind::Video) => {
+        clip.as_mut()
+      }
+      _ => self.preview.as_mut(),
     }
   }
 
@@ -61,12 +84,27 @@ impl Sound {
   fn apply_preview(&mut self) {
     let looping =
       |item: &MediaItem| resolve_media_loop(item.record.kind, item.record.loop_playback);
-    self.preview.apply(&AudioState {
+    let state = AudioState {
       src: self.item.as_ref().map(|item| item.media_url.clone()),
       status: self.status,
       volume: 1.0,
       loop_playback: self.item.as_ref().map(looping),
-    });
+    };
+    let nothing = AudioState {
+      src: None,
+      status: AudioStatus::Idle,
+      ..state.clone()
+    };
+    let is_video = self.is_video();
+    self.preview.apply(if is_video { &nothing } else { &state });
+    if let Some(clip) = &mut self.clip {
+      clip.apply(if is_video { &state } else { &nothing });
+    }
+  }
+
+  /// Whether the pane's clip shows new pictures: call `show` at every frame of the screen.
+  pub(super) fn is_moving(&self) -> bool {
+    self.clip.as_ref().is_some_and(|clip| clip.is_moving())
   }
 
   fn toggle_preview(&mut self) {
@@ -89,20 +127,31 @@ impl Sound {
       self.status = AudioStatus::Paused;
       self.apply_preview();
     }
-    self.preview.seek(seconds);
+    self.player().seek(seconds);
   }
 
   fn position_sec(&self) -> f64 {
     if self.status == AudioStatus::Idle {
-      0.0
-    } else {
-      self.preview.position_sec()
+      return 0.0;
+    }
+    match &self.clip {
+      Some(clip) if self.is_video() => clip.position_sec(),
+      _ => self.preview.position_sec(),
     }
   }
 
-  /// Copy the preview's place to the pane.
-  pub(super) fn show(&self, window: &ControlWindow) {
+  /// Copy the preview's picture and place to the pane.
+  pub(super) fn show(&mut self, window: &ControlWindow) {
     let bridge = window.global::<MediaBridge>();
+    let frame = self.clip.as_mut().and_then(|clip| clip.take_picture());
+    if self.status == AudioStatus::Idle || !self.is_video() {
+      if bridge.get_preview_clip().size().width > 0 {
+        bridge.set_preview_clip(Image::default());
+      }
+    } else if let Some(frame) = frame {
+      let pixels = SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height);
+      bridge.set_preview_clip(Image::from_rgba8(pixels));
+    }
     let duration = self.item.as_ref().and_then(|item| item.record.duration_sec);
     let length = duration.unwrap_or(1.0).round().max(1.0);
     let position = self.position_sec();
@@ -114,7 +163,7 @@ impl Sound {
 
   /// What the live player reported; the preview's report is used up here and gives its error text.
   pub(super) fn poll(&mut self) -> (Option<AudioEvent>, Option<(String, String)>) {
-    let failed = match self.preview.poll() {
+    let failed = match self.player().poll() {
       None => None,
       Some(AudioEvent::Ended) => {
         self.status = AudioStatus::Paused;
@@ -164,7 +213,7 @@ pub(super) fn report(state: &mut ControlState, be: &dyn Backend, name: &str, rea
   state.toasts.report_app_error(be, &error, None, now_ms);
 }
 
-/// Connect the pane's Play button and slider.
+/// Connect the pane's Play buttons and sliders.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   let bridge = window.global::<MediaBridge>();
   let st = Rc::clone(studio);

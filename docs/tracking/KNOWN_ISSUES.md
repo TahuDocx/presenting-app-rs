@@ -49,20 +49,11 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 | Wireless Remote | title bar, Window menu | |
 
 
-### I18. Backgrounds, video and fades are not drawn
+### I18. Template cards do not show their template
 
-- **Seen** 2026-12-26 (user: not in the app). Details from code.
-- **Expected**: a background image or video shows behind the lyrics; backgrounds fade in and lyrics cross-dissolve; the
-  Media preview plays and scrubs the clip.
-- **Fixed in the live preview 2026-12-26 (step 2b), checked by the user**: background pictures, shapes, the logo
-  picture, and the fades of backgrounds, text, Black and Logo.
-- **Fixed in the live preview 2026-12-26 (step 2c), checked by the user**: timers and clocks, messages, alerts and
-  props. Neither app has a control yet that sends a message, an alert or a prop.
-- **Actual**: a background video shows one still picture; it does not move. The Media preview shows a colour instead of
-  the picture; its Play button and slider do not control a video.
-- **Cause**: there is no video decoder yet ([PLAN-wire.md](../wire/PLAN-wire.md)).
-- **Also not drawn** (from code): pictures on media cards, and the template style on template cards.
-- **Blocks**: M6-2, M6-1 (fades, logo picture), M5-4 (video loop), and the playback parts of M5-1.
+- **From code**: the cards in the Templates tab do not show the template's own style. Planned for step 13 of the fix plan.
+- Background pictures, videos and fades, and the pictures in Media were part of this entry; they are fixed and were checked
+  by the user on 2026-12-26 and 2026-12-27.
 
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
@@ -101,7 +92,6 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 
 ### I24. Small parts of the main window are missing
 
-- **Media**: the line between the cards and the preview pane cannot be dragged to change the width.
 - **Title bar**: no "Clicker blocked" / "Clicker ignored" badge when clicker rejection is on.
 
 ## Not built yet

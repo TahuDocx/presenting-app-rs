@@ -10,7 +10,7 @@ use presenting_core::media::{MediaCodecStatus, MediaItem, MediaKind};
 use presenting_core::ports::Backend;
 use presenting_core::settings::MediaClickBehavior;
 use presenting_core::types::{AudioStatus, resolve_media_loop};
-use slint::{Color, ComponentHandle, SharedString};
+use slint::{ComponentHandle, SharedString};
 
 use super::collections::{Choice, Target};
 use super::service_menu::{icon, menu_item, menu_separator};
@@ -325,15 +325,6 @@ pub(super) fn format_resolution(width: Option<u32>, height: Option<u32>) -> Stri
   }
 }
 
-/// Placeholder thumbnail colour of a kind (no thumbnails are decoded).
-pub(super) fn thumb_color(kind: MediaKind) -> Color {
-  match kind {
-    MediaKind::Video => Color::from_rgb_u8(20, 48, 94),
-    MediaKind::Image => Color::from_rgb_u8(87, 45, 57),
-    MediaKind::Audio => Color::from_rgb_u8(12, 63, 55),
-  }
-}
-
 pub(super) fn kind_name(kind: MediaKind) -> &'static str {
   match kind {
     MediaKind::Video => "video",
@@ -369,7 +360,6 @@ fn card(state: &ControlState, media: &MediaItem) -> (MediaCardData, MediaExtra) 
   let job = state.transcode_jobs.get(&record.id);
   let image = record.kind == MediaKind::Image;
   let percent = job.map(|job| format!("{}%", job.percent));
-  let color = thumb_color(record.kind);
   let data = MediaCardData {
     id: record.id.as_str().into(),
     name: record.name.as_str().into(),
@@ -393,12 +383,11 @@ fn card(state: &ControlState, media: &MediaItem) -> (MediaCardData, MediaExtra) 
     is_preview: state.preview_media_id.as_deref() == Some(record.id.as_str()) && !live,
     is_outside: media.is_outside_media_folder,
     transcode_pct: job.map_or(0, |job| job.percent.round() as i32),
-    bg_color_a: color,
-    bg_color_b: color,
   };
   let extra = MediaExtra {
     badge: type_label(media).into(),
     job: percent.unwrap_or_default().into(),
+    src: media.media_url.as_str().into(),
   };
   (data, extra)
 }

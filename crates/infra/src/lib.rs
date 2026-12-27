@@ -12,4 +12,5 @@ pub mod logging;
 pub mod media_probe;
 pub mod media_still;
 pub mod paths;
+pub mod video_reader;
 pub mod watcher;

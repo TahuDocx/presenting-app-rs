@@ -11,6 +11,7 @@ use skia_safe::{BlurStyle, Canvas, ClipOp, Color, Color4f, MaskFilter, Paint, Po
 use crate::css::{parse_color, parse_shadow};
 use crate::media::{PictureStore, draw_picture};
 use crate::text::{DEFAULT_SIZE, FontBook, Paragraph, TextLook, with_opacity};
+use crate::video::VideoStore;
 
 /// Width of an element's border in stage pixels.
 const BORDER: f32 = 2.0;
@@ -23,6 +24,8 @@ pub struct Tools {
   pub fonts: FontBook,
   /// Loaded pictures.
   pub pictures: PictureStore,
+  /// Videos that play; off for thumbnails.
+  pub videos: VideoStore,
 }
 
 /// Space between the paragraphs of a slide in stage pixels.
@@ -276,10 +279,15 @@ pub fn draw_source(
   area: Rect,
   fit: BackgroundFit,
 ) {
-  tools.pictures.request(src, kind);
-  if let Some(image) = tools.pictures.get(src) {
+  let (image, is_broken) = if kind == BackgroundKind::Video && tools.videos.is_on() {
+    (tools.videos.get(src), tools.videos.is_broken(src))
+  } else {
+    tools.pictures.request(src, kind);
+    (tools.pictures.get(src), tools.pictures.is_broken(src))
+  };
+  if let Some(image) = image {
     draw_picture(canvas, &image, area, fit);
-  } else if kind == BackgroundKind::Video && tools.pictures.is_broken(src) {
+  } else if kind == BackgroundKind::Video && is_broken {
     canvas.draw_rect(area, &Paint::new(Color4f::from(VIDEO_COLOR), None));
   }
 }

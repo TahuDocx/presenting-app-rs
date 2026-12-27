@@ -26,6 +26,8 @@ struct FakeStage {
   /// Frames a fade still needs.
   fading: Rc<Cell<u32>>,
   clock: Rc<Cell<WallClock>>,
+  /// A video plays.
+  playing: Rc<Cell<bool>>,
 }
 
 impl StageRenderHost for FakeStage {
@@ -40,6 +42,10 @@ impl StageRenderHost for FakeStage {
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
     self.is_stale || self.fading.get() > 0
+  }
+
+  fn is_playing(&self) -> bool {
+    self.playing.get()
   }
 
   fn render(&mut self, _now_ms: i64, width: u32) -> StageFrame {
@@ -82,12 +88,14 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   let frames = Frames::default();
   let fading = Rc::new(Cell::new(0));
   let clock = Rc::new(Cell::new(WallClock::default()));
+  let playing = Rc::new(Cell::new(false));
   studio.set_stage(Box::new(FakeStage {
     frames: Rc::clone(&frames),
     state: None,
     is_stale: false,
     fading: Rc::clone(&fading),
     clock: Rc::clone(&clock),
+    playing: Rc::clone(&playing),
   }));
   assert_eq!(frames.take(), [(String::new(), 254)]);
 
@@ -120,6 +128,21 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   assert_eq!(frames.take(), [], "no timer runs while nothing moves");
   studio.tick();
   assert_eq!(frames.take().len(), 1);
+
+  // While a video plays, the timer also runs between two of its pictures.
+  playing.set(true);
+  studio.dispatch(|_, _| {});
+  settle();
+  assert_eq!(frames.take(), [], "the same picture still shows");
+  fading.set(1);
+  settle();
+  assert_eq!(frames.take().len(), 1);
+  playing.set(false);
+  settle();
+  fading.set(1);
+  settle();
+  assert_eq!(frames.take(), [], "the timer has stopped");
+  fading.set(0);
 
   // Every tick gives the renderer the time of day, for timers and clocks.
   studio.dispatch(|state, _| state.utc_offset_minutes = 420);

@@ -1529,3 +1529,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: FFmpeg starts again for each round; the rest is planned for later milestones.
 - **Positives / What Went Well**: measuring first showed the slow start before anything was built on it.
 - **Next Steps**: user checks the audio part of M5-4, then commit; step 9d (moving video, media pictures) follows.
+
+## 2026-12-27 (Moving video and media pictures)
+- **Category**: Feature
+- **Feature / Function**: `core::video`, `infra::video_reader`, `stage::video`, `ui::bind::{media_pictures, sound, layout}`, `bin_media.slint`
+- **Problem / Request**: User: step 9d of the fix plan (I18, I24).
+- **Goal**: Background videos move, the Media preview plays a clip, and media cards show what is in the file, as in React.
+- **Details**:
+  - `ffmpeg.exe` decodes and sends pictures through a pipe (D31); no new crate. Plan: `docs/wire/PLAN-video.md`.
+  - A background video loops without a gap, goes on when the slide changes and behind Black, and is closed when it leaves the
+    stage. A new one waits for its first picture before it fades in.
+  - The preview pane plays a clip without sound, with Play, slider and time. A clip that cannot be played gives one message.
+  - Media cards show the picture or the video at 0.1 s; sounds show a note. The line beside the pane changes its width.
+  - Measured: 30.0 pictures per second under lyrics at 436 and at 1920 px, longest gap 46 ms, no black picture.
+  - Checked in the real window: fade-in, lyrics over a video, Black, play, pause, slider, portrait clip, picture, broken file, line,
+    loop off and on while live. 1250 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: a wide pane needs scrolling to reach its buttons (as in React); service videos with sound (step 24); uncommitted.
+- **Why the Gap**: the pane follows React; service videos are their own milestone.
+- **Positives / What Went Well**: measuring first proved that a pipe is fast enough for the Output window too.
+- **Next Steps**: user checks M5-1 and M5-4, then commit; step 10 (Keyboard Shortcuts dialog) follows.

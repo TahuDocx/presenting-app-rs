@@ -6,12 +6,13 @@ import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { MediaCardData } from "../models.slint";
 import {
-  FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiIconButton, UiListFocus, UiSlider, UiTextInput,
+  FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiIconButton, UiListFocus, UiSlider, UiSplitter,
+  UiTextInput, UiVScroll,
 } from "../primitives/mod.slint";
 import { SideRow } from "./bin_songs.slint";
 
-// Card texts that `MediaCardData` has no field for: type badge and transcode percent ("" = no job).
-export struct MediaExtra { badge: string, job: string }
+// What `MediaCardData` has no field for: type badge, transcode percent ("" = no job), address of the file.
+export struct MediaExtra { badge: string, job: string, src: string }
 
 // The preview pane's item.
 export struct MediaPreview {
@@ -24,8 +25,7 @@ export struct MediaPreview {
   primary-label: string,
   can-copy: bool,
   transcode-label: string, // "" hides the button
-  color-a: color,
-  color-b: color,
+  src: string, // address of the file
 }
 
 // Media tab <-> Rust. The defaults are the demo content.
@@ -52,15 +52,25 @@ export global MediaBridge {
     duration: "0:45",
     info: "H264 · 0:45 · Loop",
     primary-label: "Set Background",
-    color-a: #14305e,
-    color-b: #14305e,
   };
 
-  // The preview pane's own sound, in seconds; the slider sets the position and calls `preview-scrubbed`.
+  // The preview pane's own sound or clip, in seconds; the slider sets the position and calls `preview-scrubbed`.
   in property <bool> preview-playing: false;
   in-out property <float> preview-position: 0;
   in property <float> preview-length: 1;
   in property <string> preview-time: "0:00";
+  in property <image> preview-clip; // picture of the clip; empty until it is played or moved
+
+  // Pictures of the cards and of the pane. The last argument only makes Slint ask again when it changes.
+  pure callback card-picture(src: string, kind: string, width: length, revision: int) -> image;
+  pure callback pane-picture(src: string, kind: string, width: length, revision: int) -> image;
+  in-out property <int> picture-revision: 0;
+
+  // Width of the preview pane, changed with the line at its left side.
+  in-out property <length> preview-width: 220px;
+  in-out property <bool> preview-dragging: false;
+  pure callback resize-preview(start: float, delta: float, container: float) -> float;
+  callback preview-resized();
 
   callback sidebar-clicked(int);
   callback new-playlist-clicked();
@@ -82,8 +92,6 @@ export global MediaBridge {
 
 export component BinMediaTab inherits HorizontalLayout {
   in property <[MediaCardData]> media-items: [];
-  in-out property <bool> preview-playing: false;
-  in-out property <float> scrub-pos: 0.0; // React starts a fresh preview at 0:00
 
   callback media-clicked(int);
   callback item-context-menu(int, length, length);
@@ -314,10 +322,23 @@ export component BinMediaTab inherits HorizontalLayout {
           VerticalLayout {
             spacing: 0px;
 
-            // 16:9 thumbnail: flat tint, type or outside badge top-left, LIVE / PREVIEW top-right
+            // 16:9 picture (a sound has a note), type badge top-left, LIVE / PREVIEW / outside top-right
             Rectangle {
               height: thumb-h;
-              background: item.bg-color-a;
+              background: item.kind == "audio" ? Tokens.bg-base : Tokens.bg-canvas;
+
+              if item.kind == "audio": Image {
+                source: @image-url("../../../../resources/icons/tabler/music.svg");
+                width: 22px;
+                height: 22px;
+                colorize: Tokens.accent-text;
+              }
+              if item.kind != "audio" && idx < MediaBridge.extra.length && MediaBridge.extra[idx].src != "": Image {
+                width: parent.width;
+                height: parent.height;
+                image-fit: cover;
+                source: MediaBridge.card-picture(MediaBridge.extra[idx].src, item.kind, self.width, MediaBridge.picture-revision);
+              }
 
               HorizontalLayout {
                 x: 4px;
@@ -440,21 +461,34 @@ export component BinMediaTab inherits HorizontalLayout {
     }
   }
 
-  UiDivider { vertical: true; }
+  UiSplitter {
+    width: 4px;
+    size: MediaBridge.preview-width;
+    started => { MediaBridge.preview-dragging = true; }
+    dragged(start, delta) => {
+      MediaBridge.preview-width = MediaBridge.resize-preview(start / 1px, delta / 1px, root.width / 1px) * 1px;
+    }
+    finished => {
+      MediaBridge.preview-dragging = false;
+      MediaBridge.preview-resized();
+    }
+  }
 
-  // Right 222px dismissible PREVIEW · 1x pane (React persisted width; MediaTab.tsx lines 857-969)
+  // Right dismissible PREVIEW · 1x pane (MediaTab.tsx lines 857-969)
   Rectangle {
-    width: 222px;
+    width: MediaBridge.preview-width;
     background: Tokens.bg-base;
 
     VerticalLayout {
       padding: 8px;
       padding-top: 6px;
+      padding-right: 2px; // the scroll bar's place; what does not scroll keeps 8 px
       padding-bottom: 4px; // shorter header band, as React's .studio-media-preview-pane
       spacing: 6px;
 
       HorizontalLayout {
         height: 18px;
+        padding-right: 6px;
         Text {
           horizontal-stretch: 1;
           text: "PREVIEW · 1×";
@@ -479,182 +513,222 @@ export component BinMediaTab inherits HorizontalLayout {
       }
 
       // Empty state: 16:9 canvas box (React draws a dashed border; Slint has none, so a solid one is used)
-      if !MediaBridge.preview.shown: Rectangle {
-        height: (parent.width - 16px) * 9 / 16;
-        border-radius: Tokens.radius-sm;
-        border-width: 1px;
-        border-color: Tokens.border-default;
-        background: Tokens.bg-canvas;
+      if !MediaBridge.preview.shown: HorizontalLayout {
+        padding-right: 6px;
+        Rectangle {
+          height: self.width * 9 / 16;
+          border-radius: Tokens.radius-sm;
+          border-width: 1px;
+          border-color: Tokens.border-default;
+          background: Tokens.bg-canvas;
 
-        VerticalLayout {
-          alignment: center;
-          spacing: 6px;
-          HorizontalLayout {
+          VerticalLayout {
             alignment: center;
-            Image {
-              source: @image-url("../../../../resources/icons/tabler/photo.svg");
-              width: 20px;
-              height: 20px;
-              colorize: Tokens.text-muted;
+            spacing: 6px;
+            HorizontalLayout {
+              alignment: center;
+              Image {
+                source: @image-url("../../../../resources/icons/tabler/photo.svg");
+                width: 20px;
+                height: 20px;
+                colorize: Tokens.text-muted;
+              }
             }
-          }
-          Text {
-            text: "Select media to preview";
-            font-family: Tokens.font-ui;
-            font-size: Tokens.font-size-11;
-            color: Tokens.text-muted;
-            horizontal-alignment: center;
+            Text {
+              text: "Select media to preview";
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-11;
+              color: Tokens.text-muted;
+              horizontal-alignment: center;
+            }
           }
         }
       }
 
       if !MediaBridge.preview.shown: Rectangle { vertical-stretch: 1; }
 
-      if MediaBridge.preview.shown: VerticalLayout {
+      // A wide pane is higher than the bin: it scrolls, as in React.
+      if MediaBridge.preview.shown: UiVScroll {
         vertical-stretch: 1;
-        spacing: 6px;
-        alignment: start; // keep natural heights; React stacks poster, info and buttons from the top
+        drags: false;
+        content-h: column.preferred-height;
 
-        // A sound has no picture: Play, time, slider and length (React .studio-media-preview-audio)
-        if MediaBridge.preview.kind == "audio": HorizontalLayout {
-          height: 34px;
+        column := VerticalLayout {
+          x: 0px;
+          y: 0px;
+          width: MediaBridge.preview-width - 16px;
+          height: self.preferred-height;
           spacing: 6px;
-          UiIconButton {
-            size: "md";
-            variant: "ghost";
-            label: MediaBridge.preview-playing ? "Pause Audio Preview" : "Play Audio Preview";
-            icon: MediaBridge.preview-playing
-              ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
-              : @image-url("../../../../resources/icons/tabler/player-play.svg");
-            icon-size: 16px;
-            clicked => { MediaBridge.preview-play-clicked(); }
-          }
-          Text {
-            text: MediaBridge.preview-time;
-            font-family: Tokens.font-mono;
-            font-size: Tokens.font-size-11;
-            color: Tokens.text-muted;
-            vertical-alignment: center;
-          }
-          Rectangle {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            UiSlider {
-              width: parent.width;
-              y: (parent.height - self.height) / 2;
-              max: MediaBridge.preview-length;
-              value <=> MediaBridge.preview-position;
-              changed(seconds) => { MediaBridge.preview-scrubbed(seconds); }
+          alignment: start; // keep natural heights; React stacks poster, info and buttons from the top
+
+          // A sound has no picture: Play, time, slider and length (React .studio-media-preview-audio)
+          if MediaBridge.preview.kind == "audio": HorizontalLayout {
+            height: 34px;
+            spacing: 6px;
+            UiIconButton {
+              size: "md";
+              variant: "ghost";
+              label: MediaBridge.preview-playing ? "Pause Audio Preview" : "Play Audio Preview";
+              icon: MediaBridge.preview-playing
+                ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+                : @image-url("../../../../resources/icons/tabler/player-play.svg");
+              icon-size: 16px;
+              clicked => { MediaBridge.preview-play-clicked(); }
             }
-          }
-          Text {
-            text: MediaBridge.preview.duration;
-            font-family: Tokens.font-mono;
-            font-size: Tokens.font-size-11;
-            color: Tokens.text-muted;
-            vertical-alignment: center;
-          }
-        }
-
-        if MediaBridge.preview.kind != "audio": Rectangle {
-          // 16:9 poster across the pane, as React; shorter when a second button row or a warning
-          // needs the room (React's pane scrolls instead).
-          height: (parent.width) * 9 / 16
-            - (MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "" ? 36px : 0px)
-            - (MediaBridge.preview.warning != "" ? 30px : 0px);
-          border-radius: Tokens.radius-sm;
-          border-width: 1px;
-          border-color: Tokens.border-default;
-          background: @linear-gradient(135deg, MediaBridge.preview.color-a 0%, MediaBridge.preview.color-b 100%);
-          clip: true;
-
-          // Video scrub overlay bar
-          if MediaBridge.preview.kind == "video": Rectangle {
-            y: parent.height - 26px;
-            width: parent.width;
-            height: 26px;
-            background: #0D0B08CC;
-
-            HorizontalLayout {
-              padding-left: 4px;
-              padding-right: 6px;
-              spacing: 4px;
-              UiIconButton {
-                size: "sm";
-                variant: "ghost";
-                label: root.preview-playing ? "Pause" : "Play";
-                icon: root.preview-playing
-                  ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
-                  : @image-url("../../../../resources/icons/tabler/player-play.svg");
-                icon-size: 13px;
-                clicked => { root.preview-playing = !root.preview-playing; }
+            Text {
+              text: MediaBridge.preview-time;
+              font-family: Tokens.font-mono;
+              font-size: Tokens.font-size-11;
+              color: Tokens.text-muted;
+              vertical-alignment: center;
+            }
+            Rectangle {
+              horizontal-stretch: 1;
+              preferred-width: 0px;
+              UiSlider {
+                width: parent.width;
+                y: (parent.height - self.height) / 2;
+                max: MediaBridge.preview-length;
+                value <=> MediaBridge.preview-position;
+                changed(seconds) => { MediaBridge.preview-scrubbed(seconds); }
               }
-              Text { text: "0:00"; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text; vertical-alignment: center; }
-              UiSlider { horizontal-stretch: 1; y: 4px; value <=> root.scrub-pos; }
-              Text { text: MediaBridge.preview.duration; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text-muted; vertical-alignment: center; }
+            }
+            Text {
+              text: MediaBridge.preview.duration;
+              font-family: Tokens.font-mono;
+              font-size: Tokens.font-size-11;
+              color: Tokens.text-muted;
+              vertical-alignment: center;
             }
           }
-        }
 
-        // Title and quick information: 2 px apart (React .studio-media-preview-info gap), 12/600 title, 10 px mono info
-        VerticalLayout {
-          spacing: 2px;
-          alignment: start;
-          Text {
-            text: MediaBridge.preview.name;
-            font-family: Tokens.font-ui;
-            font-size: Tokens.font-size-12;
-            font-weight: 600;
-            color: Tokens.text-primary;
-            overflow: elide;
+          // A picture, or a clip with its controls over the bottom edge
+          if MediaBridge.preview.kind != "audio": Rectangle {
+            // 16:9 across the pane, as React; shorter when a second button row or a warning needs the
+            // room at the usual width.
+            height: self.width * 9 / 16
+              - (MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "" ? 36px : 0px)
+              - (MediaBridge.preview.warning != "" ? 30px : 0px);
+            border-radius: Tokens.radius-sm;
+            border-width: 1px;
+            border-color: Tokens.info-fg;
+            background: Tokens.display-bg;
+            clip: true;
+
+            Image {
+              x: 1px;
+              y: 1px;
+              width: parent.width - 2px;
+              height: parent.height - 2px;
+              image-fit: contain;
+              source: MediaBridge.preview.src != ""
+                ? MediaBridge.pane-picture(MediaBridge.preview.src, MediaBridge.preview.kind, self.width, MediaBridge.picture-revision)
+                : @image-url("");
+            }
+            // The clip's own picture once it was played or moved
+            Image {
+              x: 1px;
+              y: 1px;
+              width: parent.width - 2px;
+              height: parent.height - 2px;
+              image-fit: contain;
+              source: MediaBridge.preview-clip;
+            }
+
+            if MediaBridge.preview.kind == "video": Rectangle {
+              x: 1px;
+              y: parent.height - 27px;
+              width: parent.width - 2px;
+              height: 26px;
+              background: #0D0B08CC;
+
+              HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 6px;
+                spacing: 4px;
+                UiIconButton {
+                  size: "sm";
+                  variant: "ghost";
+                  label: MediaBridge.preview-playing ? "Pause Video Preview" : "Play Video Preview";
+                  icon: MediaBridge.preview-playing
+                    ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+                    : @image-url("../../../../resources/icons/tabler/player-play.svg");
+                  icon-size: 13px;
+                  clicked => { MediaBridge.preview-play-clicked(); }
+                }
+                Text { text: MediaBridge.preview-time; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text; vertical-alignment: center; }
+                UiSlider {
+                  horizontal-stretch: 1;
+                  y: 4px;
+                  max: MediaBridge.preview-length;
+                  value <=> MediaBridge.preview-position;
+                  changed(seconds) => { MediaBridge.preview-scrubbed(seconds); }
+                }
+                Text { text: MediaBridge.preview.duration; font-family: Tokens.font-mono; font-size: 9px; color: Tokens.display-text-muted; vertical-alignment: center; }
+              }
+            }
           }
 
-          Text {
-            text: MediaBridge.preview.info;
-            font-family: Tokens.font-mono;
-            font-size: 10px;
-            color: Tokens.text-muted;
-            height: 12px;
-          }
-          if MediaBridge.preview.warning != "": Text {
-            text: MediaBridge.preview.warning;
-            font-family: Tokens.font-ui;
-            font-size: Tokens.font-size-11;
-            color: Tokens.warning-fg;
-            wrap: word-wrap;
-          }
-        }
+          // Title and quick information: 2 px apart (React .studio-media-preview-info gap), 12/600 title, 10 px mono info
+          VerticalLayout {
+            spacing: 2px;
+            alignment: start;
+            Text {
+              text: MediaBridge.preview.name;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-12;
+              font-weight: 600;
+              color: Tokens.text-primary;
+              overflow: elide;
+            }
 
-        HorizontalLayout {
-          spacing: 6px;
-          UiButton {
-            horizontal-stretch: 1;
-            text: MediaBridge.preview.primary-label;
-            variant: "primary";
-            size: "sm";
-            clicked => { MediaBridge.primary-clicked(); }
+            Text {
+              text: MediaBridge.preview.info;
+              font-family: Tokens.font-mono;
+              font-size: 10px;
+              color: Tokens.text-muted;
+              height: 12px;
+            }
+            if MediaBridge.preview.warning != "": Text {
+              text: MediaBridge.preview.warning;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-11;
+              color: Tokens.warning-fg;
+              wrap: word-wrap;
+            }
           }
-          UiButton {
-            text: "+ Service";
-            variant: "secondary";
-            size: "sm";
-            clicked => { MediaBridge.add-clicked(); }
+
+          HorizontalLayout {
+            spacing: 6px;
+            UiButton {
+              horizontal-stretch: 1;
+              text: MediaBridge.preview.primary-label;
+              variant: "primary";
+              size: "sm";
+              clicked => { MediaBridge.primary-clicked(); }
+            }
+            UiButton {
+              text: "+ Service";
+              variant: "secondary";
+              size: "sm";
+              clicked => { MediaBridge.add-clicked(); }
+            }
           }
-        }
-        if MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "": HorizontalLayout {
-          spacing: 6px;
-          alignment: start;
-          if MediaBridge.preview.can-copy: UiButton {
-            text: "Copy In";
-            variant: "secondary";
-            size: "sm";
-            clicked => { MediaBridge.copy-clicked(); }
-          }
-          if MediaBridge.preview.transcode-label != "": UiButton {
-            text: MediaBridge.preview.transcode-label;
-            variant: "secondary";
-            size: "sm";
-            clicked => { MediaBridge.transcode-clicked(); }
+          if MediaBridge.preview.can-copy || MediaBridge.preview.transcode-label != "": HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            if MediaBridge.preview.can-copy: UiButton {
+              text: "Copy In";
+              variant: "secondary";
+              size: "sm";
+              clicked => { MediaBridge.copy-clicked(); }
+            }
+            if MediaBridge.preview.transcode-label != "": UiButton {
+              text: MediaBridge.preview.transcode-label;
+              variant: "secondary";
+              size: "sm";
+              clicked => { MediaBridge.transcode-clicked(); }
+            }
           }
         }
       }

@@ -93,8 +93,8 @@ pub(super) fn is_clear_active(state: &ControlState) -> bool {
     .unwrap_or(output.show_state == ShowState::Clear)
 }
 
-/// Time between two frames of a fade.
-const FRAME_TIME: Duration = Duration::from_millis(16);
+/// Time between two frames of a fade or a video.
+pub(super) const FRAME_TIME: Duration = Duration::from_millis(16);
 
 /// The renderer behind the preview picture and the width it drew last.
 pub(super) struct PreviewStage {
@@ -124,7 +124,7 @@ impl PreviewStage {
     again: impl FnMut() + 'static,
   ) {
     self.draw(window, output);
-    let is_moving = self.host.needs_frame(self.now_ms());
+    let is_moving = self.host.is_playing() || self.host.needs_frame(self.now_ms());
     match (is_moving, self.timer.running()) {
       (true, false) => self.timer.start(TimerMode::Repeated, FRAME_TIME, again),
       (false, true) => self.timer.stop(),

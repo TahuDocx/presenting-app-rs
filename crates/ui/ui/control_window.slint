@@ -25,6 +25,7 @@ import {
   UiMenuGroupData,
   UiMenuMark,
   UiModal,
+  UiSplitter,
   UiSubmenuItem,
   UiToastHost,
   UiToastItem,
@@ -79,56 +80,6 @@ export {
   UiMenuMark,
   UiSubmenuItem,
   UiToastItem,
-}
-
-// A line between two panes. It moves while it is dragged, so the pointer is measured from the window.
-component Splitter inherits Rectangle {
-  in property <bool> horizontal: false; // true: a horizontal line that moves up and down
-  in property <length> size; // current size of the pane it changes
-  callback started();
-  callback dragged(start: length, delta: length); // pane size at the start, pointer distance since
-  callback finished();
-
-  private property <length> start-size;
-  private property <length> start-at;
-
-  background: touch.has-hover || touch.pressed ? Tokens.accent-default : Tokens.border-subtle;
-
-  // The arrow keys move the line 16 px, as in React.
-  UiFocus {
-    radius: 0px;
-    steps: true;
-    step-x: !root.horizontal;
-    step-y: root.horizontal;
-    stepped(direction) => {
-      root.started();
-      root.dragged(root.size, direction * 16px);
-      root.finished();
-    }
-  }
-
-  touch := TouchArea {
-    private property <length> at: root.horizontal
-      ? self.absolute-position.y + self.mouse-y
-      : self.absolute-position.x + self.mouse-x;
-
-    mouse-cursor: root.horizontal ? ns-resize : ew-resize;
-    pointer-event(event) => {
-      if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-        root.start-size = root.size;
-        root.start-at = self.at;
-        root.started();
-      }
-      if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
-        root.finished();
-      }
-    }
-    moved => {
-      if (self.pressed) {
-        root.dragged(root.start-size, self.at - root.start-at);
-      }
-    }
-  }
 }
 
 export component ControlWindow inherits Window {
@@ -559,7 +510,7 @@ export component ControlWindow inherits Window {
             }
 
             // Left vertical splitter
-            Splitter {
+            UiSplitter {
               width: 4px;
               size: root.left-col-width;
               started => { root.layout-dragging = true; }
@@ -589,7 +540,7 @@ export component ControlWindow inherits Window {
             }
 
             // Right vertical splitter
-            Splitter {
+            UiSplitter {
               width: 4px;
               size: right-col.width;
               started => { root.layout-dragging = true; }
@@ -650,7 +601,7 @@ export component ControlWindow inherits Window {
           }
 
           // Horizontal BottomBin splitter (visible when expanded)
-          if !root.bottom-bin-collapsed: Splitter {
+          if !root.bottom-bin-collapsed: UiSplitter {
             height: 4px;
             horizontal: true;
             size: root.bottom-bin-height;

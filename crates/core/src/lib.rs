@@ -39,6 +39,7 @@ pub mod time;
 pub mod timer_names;
 pub mod timers;
 pub mod types;
+pub mod video;
 pub mod video_sync;
 pub mod workspace;
 
