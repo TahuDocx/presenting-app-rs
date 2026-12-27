@@ -41,7 +41,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
-| Keyboard Shortcuts | Edit > Keyboard Shortcuts… | M6-3 |
 | Quick Edit | right-click a song or slide | |
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
 | Settings | File > Settings…, `Ctrl+,` | |

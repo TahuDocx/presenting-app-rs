@@ -10,15 +10,15 @@ use presenting_core::workspace::BottomBinTabId;
 use slint::platform::Key;
 use slint::{ComponentHandle, SharedString};
 
-use super::Studio;
+use super::{Studio, shortcuts_dialog};
 use crate::shortcuts::{
   KeyChord, ShortcutOutcome, chord_to_event, resolve_chord_action, route_key,
 };
 use crate::state::control::{ControlState, SettingsTabId};
-use crate::{ControlWindow, SearchFocus};
+use crate::{ControlWindow, SearchFocus, ShortcutsBridge};
 
 /// Slint key characters and their DOM `KeyboardEvent.key` names.
-const NAMED_KEYS: [(Key, &str); 24] = [
+const NAMED_KEYS: [(Key, &str); 27] = [
   (Key::Escape, "Escape"),
   (Key::Return, "Enter"),
   (Key::Tab, "Tab"),
@@ -31,6 +31,9 @@ const NAMED_KEYS: [(Key, &str); 24] = [
   (Key::DownArrow, "ArrowDown"),
   (Key::PageUp, "PageUp"),
   (Key::PageDown, "PageDown"),
+  (Key::Home, "Home"),
+  (Key::End, "End"),
+  (Key::Insert, "Insert"),
   (Key::F1, "F1"),
   (Key::F2, "F2"),
   (Key::F3, "F3"),
@@ -60,6 +63,16 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   window.on_key_captured(move |text, ctrl, shift, alt, meta| {
     let chord = chord(&text, ctrl, shift, alt, meta);
     reject_clicker_key(&st, &chord, is_mac)
+  });
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  let dialog = window.global::<ShortcutsBridge>();
+  dialog.on_key_captured(move |text, ctrl, shift, alt, meta, is_repeat| {
+    let chord = chord(&text, ctrl, shift, alt, meta);
+    reject_clicker_key(&st, &chord, is_mac)
+      || weak
+        .upgrade()
+        .is_some_and(|window| shortcuts_dialog::record(&window, &st, &chord, is_repeat, is_mac))
   });
   let st = Rc::clone(studio);
   let weak = window.as_weak();

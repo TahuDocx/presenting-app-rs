@@ -60,7 +60,8 @@ fn dialog_text(pending: &DangerConfirmRequest) -> String {
   let mut parts = vec![pending.description.as_str()];
   parts.extend(pending.detail.as_deref());
   if !pending.always_prompt {
-    parts.push("You can turn off delete prompts in Settings ▸ General.");
+    // React writes the arrow \u{25b8}, which Inter does not have: it came out as an empty box.
+    parts.push("You can turn off delete prompts in Settings \u{203a} General.");
   }
   parts.retain(|part| !part.is_empty());
   parts.join("\n\n")

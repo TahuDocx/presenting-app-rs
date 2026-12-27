@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-27 (moving video) — whole workspace: **1250 passed, 0 failed** over 177 test programs; clippy clean.
+Last run: 2026-12-27 (Keyboard Shortcuts dialog) — whole workspace: **1258 passed, 0 failed** over 178 test programs; clippy clean.
+
+Previous run: 2026-12-27 (moving video) — whole workspace: **1250 passed, 0 failed** over 177 test programs; clippy clean.
 
 Previous run: 2026-12-26 (sound) — whole workspace: **1228 passed, 0 failed** over 175 test programs; clippy clean.
 
@@ -131,12 +133,12 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M5-4** Right-click a video and an audio item in `Media` (and in `Service Plan`), toggle `Loop Playback` on/off: confirm badge updates (`LOOP` ⇄ `VID`, `AUD` ⇄ `AUD · LOOP`), live playing video/audio updates without restarting, non-looping video/audio stops at end, still images omit `Loop Playback`, and the choice persists across restart.
 
 ### M6 — Show States, Per-Layer Fade Transitions & Rebindable Keyboard Shortcuts `[manual]`
-- [ ] **M6-1** Present lyrics over a background, then toggle `Ctrl+B` Black, `Ctrl+L` Logo (after Media `Set as Logo` on an image), `Clear`, and `Ctrl+K` Clear All: each state switches and restores cleanly with fades and no black dip; Preview right-click `Clear Logo Media` falls back to the built-in LOGO badge.
-- [ ] **M6-2** Step slides and swap backgrounds: the background fades in on top of the old one (old removed only once the new is solid) while lyrics cross-dissolve independently; both look smooth and distinct.
-- [ ] **M6-3** Open `Edit ▸ Keyboard Shortcuts…`: record a second binding for an action, remove one, switch `Prev / Next arrows` to `Up / Down`, `Reset Defaults`, restart and confirm persistence; confirm shortcuts never fire while typing in search/text fields or while recording.
+- [x] **M6-1** Present lyrics over a background, then toggle `Ctrl+B` Black, `Ctrl+L` Logo (after Media `Set as Logo` on an image), `Clear`, and `Ctrl+K` Clear All: each state switches and restores cleanly with fades and no black dip; Preview right-click `Clear Logo Media` falls back to the built-in LOGO badge.
+- [x] **M6-2** Step slides and swap backgrounds: the background fades in on top of the old one (old removed only once the new is solid) while lyrics cross-dissolve independently; both look smooth and distinct.
+- [x] **M6-3** Open `Edit ▸ Keyboard Shortcuts…`: record a second binding for an action, remove one, switch `Prev / Next arrows` to `Up / Down`, `Reset Defaults`, restart and confirm persistence; confirm shortcuts never fire while typing in search/text fields or while recording.
 
 ### M6.1 — Library Organization & Folder Watcher `[manual]`
-- [ ] **M6.1-1** Add tags (Song Properties) and collections (row right-click `Collections ▸`, `New Collection…`), then use the `All · Recent · Flagged · <tag>` pills and the Collections list; present a song and confirm it appears first under `Recent`, also after a restart.
+- [x] **M6.1-1** Add tags (Song Properties) and collections (row right-click `Collections ▸`, `New Collection…`), then use the `All · Recent · Flagged · <tag>` pills and the Collections list; present a song and confirm it appears first under `Recent`, also after a restart.
 - [x] **M6.1-2** With a song open (and live), edit its `lyrics.txt` in an external text editor and save: the library and the open deck update within about a second, Output keeps the projected slide until you present again, and saving inside the app does not trigger an extra reload.
 
 ---

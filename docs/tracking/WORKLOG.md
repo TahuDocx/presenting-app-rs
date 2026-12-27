@@ -1548,3 +1548,21 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the pane follows React; service videos are their own milestone.
 - **Positives / What Went Well**: measuring first proved that a pipe is fast enough for the Output window too.
 - **Next Steps**: user checks M5-1 and M5-4, then commit; step 10 (Keyboard Shortcuts dialog) follows.
+
+## 2026-12-27 (Keyboard Shortcuts dialog)
+- **Category**: Feature
+- **Feature / Function**: `shortcuts_dialog.slint` (`ShortcutsBridge`, `ShortcutEditor`), `ui::bind::shortcuts_dialog`, `ui::shortcuts`
+- **Problem / Request**: User: step 10 of the fix plan (I17, first dialog).
+- **Goal**: Edit > Keyboard Shortcuts… opens the dialog, and shortcuts can be added, removed and reset, as in React.
+- **Details**:
+  - `+ Add` waits for the next key; Escape or a second click stops. A key of another action moves to the new one.
+  - While it waits, and while the dialog is open, no shortcut runs. A held Return is not recorded.
+  - Shift with a number, Home, End and Insert can be shortcuts now (US keyboard for Shift with a number).
+  - Reset Defaults asks first. A change that cannot be saved is not shown and gives a message.
+  - The question about deleting showed an empty box for an arrow the font does not have; it shows `›` now.
+  - Checked in the real window: open, record, restart, 9 shortcuts on one action, Up / Down, reset question.
+    1258 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: Shift with a number on other keyboards than US; Tab cannot be a shortcut; uncommitted.
+- **Why the Gap**: Slint gives the typed sign, not the key; Tab moves the focus.
+- **Positives / What Went Well**: breaking the code on purpose showed a missing test (held Return).
+- **Next Steps**: user checks M6-1 to M6-3, then commit; step 11 (library, no code) follows.

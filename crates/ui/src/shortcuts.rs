@@ -72,12 +72,31 @@ pub fn route_key(chord: &KeyChord, is_macos: bool) -> ShortcutOutcome {
   ShortcutOutcome::Unhandled
 }
 
-/// The chord as a core keyboard event. `code` is empty: the event layer gives no physical key.
+/// The signs of Shift with 1 to 9 and 0 on a US keyboard.
+const SHIFTED_DIGITS: [(&str, &str); 10] = [
+  ("!", "Digit1"),
+  ("@", "Digit2"),
+  ("#", "Digit3"),
+  ("$", "Digit4"),
+  ("%", "Digit5"),
+  ("^", "Digit6"),
+  ("&", "Digit7"),
+  ("*", "Digit8"),
+  ("(", "Digit9"),
+  (")", "Digit0"),
+];
+
+/// The chord as a core keyboard event. The event layer gives no physical key, so `code` is only known for
+/// Shift with a number.
+///
+/// shortcut: US keyboards only; other layouts need the scan code from winit.
 #[must_use]
 pub fn chord_to_event(chord: &KeyChord) -> ShortcutEventLike<'_> {
+  let mut digits = SHIFTED_DIGITS.into_iter();
+  let digit = digits.find(|(sign, _)| chord.shift && chord.key == *sign);
   ShortcutEventLike {
     key: &chord.key,
-    code: "",
+    code: digit.map_or("", |(_, code)| code),
     ctrl_key: chord.ctrl,
     meta_key: chord.meta,
     alt_key: chord.alt,

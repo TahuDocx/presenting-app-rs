@@ -456,6 +456,8 @@ export component UiModal inherits Rectangle {
   in property <bool> confirm-disabled: false;
   in property <length> dialog-width: 460px;
   in property <bool> has-confirm: true; // false: only the cancel button, for a dialog that just shows something
+  in property <string> extra-label: ""; // a third button in front of the others; "" hides it
+  callback extra-clicked();
   callback confirmed();
   callback cancelled();
 
@@ -588,6 +590,12 @@ export component UiModal inherits Rectangle {
         spacing: Tokens.space-8;
         alignment: end;
 
+        if root.extra-label != "": UiButton {
+          text: root.extra-label;
+          variant: "ghost";
+          size: "sm";
+          clicked => { root.extra-clicked(); }
+        }
         cancel-button := UiButton {
           text: root.cancel-label;
           variant: "secondary";

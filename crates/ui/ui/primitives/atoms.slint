@@ -27,6 +27,7 @@ export component UiButton inherits Rectangle {
   in property <length> pad-x: -1px;
   in property <length> gap: -1px;
   in property <length> label-px: -1px; // label font size override (< 0 keeps the size default)
+  out property <bool> has-focus: focus-scope.has-focus;
   callback clicked();
 
   private property <bool> hovered: touch.has-hover && !root.disabled;

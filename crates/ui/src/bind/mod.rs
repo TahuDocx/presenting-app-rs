@@ -39,6 +39,7 @@ mod preview_menu;
 mod service;
 mod service_dialogs;
 mod service_menu;
+mod shortcuts_dialog;
 mod slide_pictures;
 mod slides;
 mod slides_menu;
@@ -454,6 +455,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   overlays::wire(window, studio);
   service::wire(window, studio);
   service_dialogs::wire(window, studio);
+  shortcuts_dialog::wire(window, studio);
   slides::wire(window, studio);
   slide_pictures::wire(window, studio);
   preview::wire(window, studio);
@@ -479,6 +481,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   overlays::refresh(window, state);
   service::refresh(window, state);
   service_dialogs::refresh(window);
+  shortcuts_dialog::refresh(window, state);
   slides::refresh(window, state);
   preview::refresh(window, state);
   inspector::refresh(window, state);

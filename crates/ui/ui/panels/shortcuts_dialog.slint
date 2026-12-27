@@ -1,0 +1,230 @@
+// ui/panels/shortcuts_dialog.slint -- Keyboard Shortcuts dialog (React ShortcutsModal.tsx, ShortcutEditorBody.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::shortcuts_dialog` connects it to the state)
+// Invariant: it only shows what Rust sets; the next key while `recording` is taken in Rust, before any control.
+
+import { Tokens } from "../tokens.slint";
+import { UiButton, UiDivider, UiFocus, UiModal, UiRadio, UiVScroll } from "../primitives/mod.slint";
+
+// One action. `heading` is the group's name on its first row, "" on the others.
+export struct ShortcutRow { heading: string, label: string, bindings: [string] }
+
+export global ShortcutsBridge {
+  in property <bool> open: false;
+  in property <int> preset: 0; // 0 = Left / Right, 1 = Up / Down
+  in property <[ShortcutRow]> rows: [];
+  in property <int> recording: -1; // the row that waits for a key
+
+  callback preset-clicked(int);
+  callback record-clicked(int);
+  callback binding-removed(int, int); // row, binding
+  callback reset-clicked();
+  callback closed();
+  // True when the key was used up: it became a shortcut, or the clicker filter ignores it.
+  callback key-captured(text: string, ctrl: bool, shift: bool, alt: bool, meta: bool, repeat: bool) -> bool;
+}
+
+// A key combination with a button that removes it (React Chip: 24 px high, 12 px mono text).
+component KeyChip inherits Rectangle {
+  in property <string> text;
+  in property <string> action;
+  callback removed();
+
+  width: row.preferred-width;
+  height: 24px;
+  border-radius: Tokens.radius-full;
+  border-width: 1px;
+  border-color: Tokens.border-default;
+  background: Tokens.bg-surface;
+
+  row := HorizontalLayout {
+    padding-left: 8px;
+    padding-right: 4px;
+    spacing: 4px;
+
+    Text {
+      text: root.text;
+      font-family: Tokens.font-mono;
+      font-size: Tokens.font-size-12;
+      font-weight: 500;
+      color: Tokens.text-secondary;
+      vertical-alignment: center;
+    }
+
+    Rectangle {
+      width: 16px;
+      Rectangle {
+        height: 16px;
+        border-radius: Tokens.radius-full;
+        background: touch.has-hover ? Tokens.bg-active : transparent;
+        accessible-role: button;
+        accessible-label: "Remove " + root.text + " from " + root.action;
+        Image {
+          source: @image-url("../../../../resources/icons/tabler/x.svg");
+          width: 11px;
+          height: 11px;
+          colorize: touch.has-hover ? Tokens.text-primary : Tokens.text-muted;
+        }
+        UiFocus {
+          radius: 8px;
+          inside: true;
+          activated => { root.removed(); }
+        }
+        touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { root.removed(); }
+        }
+      }
+    }
+  }
+}
+
+// The arrow choice and the list of actions; the Settings dialog shows it too.
+export component ShortcutEditor inherits VerticalLayout {
+  spacing: 10px;
+
+  HorizontalLayout {
+    spacing: 12px;
+    Text {
+      horizontal-stretch: 1;
+      text: "Prev / Next arrows";
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-11;
+      color: Tokens.text-muted;
+      vertical-alignment: center;
+    }
+    HorizontalLayout {
+      alignment: end;
+      spacing: 12px;
+      for option[idx] in ["Left / Right (← / →)", "Up / Down (↑ / ↓)"]: UiRadio {
+        label: option;
+        selected: ShortcutsBridge.preset == idx;
+        clicked => { ShortcutsBridge.preset-clicked(idx); }
+      }
+    }
+  }
+
+  UiDivider {}
+
+  scroll := UiVScroll {
+    height: min(420px, list.preferred-height);
+    content-h: list.preferred-height;
+    drags: false;
+
+    list := VerticalLayout {
+      x: 0px;
+      y: 0px;
+      width: scroll.width - 6px; // the scroll bar's place
+      height: self.preferred-height;
+
+      for row[idx] in ShortcutsBridge.rows: action := VerticalLayout {
+        if row.heading != "": Text {
+          height: idx == 0 ? 18px : 30px; // 12 px between two groups
+          text: row.heading;
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          font-weight: 600;
+          letter-spacing: 0.66px; // 0.06em
+          color: Tokens.text-muted;
+          vertical-alignment: bottom;
+        }
+        if row.heading != "": Rectangle { height: 4px; }
+
+        Rectangle {
+          min-height: 34px;
+          border-radius: Tokens.radius-sm;
+          background: hover.has-hover ? Tokens.bg-hover : transparent;
+          hover := TouchArea {}
+
+          HorizontalLayout {
+            padding: 4px;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 4px;
+            Text {
+              text: row.label;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-12;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+            }
+            // Many shortcuts go on in a second line.
+            FlexboxLayout {
+              horizontal-stretch: 1;
+              alignment: end;
+              cross-axis-alignment: center;
+              spacing: 4px;
+              for binding[at] in row.bindings: KeyChip {
+                text: binding;
+                action: row.label;
+                removed => {
+                  add.focus(); // the chip is gone in a moment
+                  ShortcutsBridge.binding-removed(idx, at);
+                }
+              }
+              add := UiButton {
+                size: "sm";
+                variant: ShortcutsBridge.recording == idx ? "primary" : "secondary";
+                text: ShortcutsBridge.recording == idx ? "Press keys…" : "+ Add";
+                clicked => {
+                  self.focus();
+                  ShortcutsBridge.record-clicked(idx);
+                }
+                changed has-focus => {
+                  if (self.has-focus) {
+                    scroll.reveal(action.y, action.height);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+component ShortcutsForm inherits Rectangle {
+  in property <bool> covered; // the question about a reset is open above it
+
+  init => { modal.focus(); }
+  changed covered => {
+    if (!root.covered) {
+      modal.focus();
+    }
+  }
+
+  // Every key passes here before the control with the focus. The dialog is not inside the window's key area.
+  FocusScope {
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    capture-key-pressed(event) => {
+      return ShortcutsBridge.key-captured(event.text, event.modifiers.control, event.modifiers.shift,
+                                          event.modifiers.alt, event.modifiers.meta, event.repeat)
+        ? accept : reject;
+    }
+
+    modal := UiModal {
+      open: true;
+      dialog-width: 520px;
+      title: "Keyboard Shortcuts";
+      description: "Add several shortcuts per action. Shortcuts never fire while typing in a text field.";
+      has-confirm: false;
+      cancel-label: "Done";
+      extra-label: "Reset Defaults";
+      extra-clicked => { ShortcutsBridge.reset-clicked(); }
+      cancelled => { ShortcutsBridge.closed(); }
+
+      ShortcutEditor {}
+    }
+  }
+}
+
+export component ShortcutsDialog inherits Rectangle {
+  in property <bool> covered;
+
+  if ShortcutsBridge.open: ShortcutsForm {
+    width: root.width;
+    height: root.height;
+    covered: root.covered;
+  }
+}
