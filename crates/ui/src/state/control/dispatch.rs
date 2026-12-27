@@ -30,9 +30,37 @@ impl ControlState {
     self.history.finish(true)
   }
 
+  /// Undo or redo of a Stage mode draft edit: put the layout and the selection back and mark the
+  /// draft dirty. Nothing happens without a draft.
+  pub(super) fn apply_stage_history(
+    &mut self,
+    layout: &presenting_core::types::StageLayout,
+    selected_id: Option<String>,
+  ) {
+    if let Some(draft) = self.stage_draft.as_mut() {
+      draft.layout = layout.clone();
+      draft.selected_id = selected_id;
+      draft.dirty = true;
+    }
+  }
+
   /// Runs a single history action payload against `self` and `be`.
   pub fn apply_history_action(&mut self, be: &dyn Backend, action: &HistoryAction) {
     match action {
+      HistoryAction::SlideDraft {
+        snapshot,
+        selected_id,
+      } => self.apply_slide_history(snapshot, selected_id.as_deref()),
+      HistoryAction::TemplateDraft {
+        template,
+        selected_id,
+      } => self.apply_template_history(template, selected_id.as_deref()),
+      HistoryAction::StageDraft {
+        layout,
+        selected_id,
+      } => {
+        self.apply_stage_history(layout, selected_id.clone());
+      }
       HistoryAction::Playlist {
         playlist,
         item_id,
@@ -59,6 +87,7 @@ impl ControlState {
   /// # Side Effects
   /// Saves the presentation through the backend; toasts on failure.
   pub fn reset_slide_to_template(&mut self, be: &dyn Backend, slide_id: &str) {
+    self.reset_slide_draft(slide_id);
     if self.library_lock.read_only {
       return;
     }

@@ -34,6 +34,7 @@ use crate::state::toasts::ToastsState;
 mod backup_recovery;
 mod bible;
 mod dispatch;
+mod edit_draft;
 mod init_shortcuts;
 mod live_deck;
 mod media;
@@ -45,8 +46,12 @@ mod service_plan;
 mod settings_lock;
 mod shell;
 mod shortcut_dispatch;
+mod slide_draft;
 mod song_edit;
 mod songs;
+mod stage_draft;
+mod stage_items;
+mod template_draft;
 mod templates_stage;
 /// Timer run and configuration actions.
 pub mod timers;
@@ -54,8 +59,16 @@ mod video;
 mod windows;
 
 pub use bible::BibleDisplayPatch;
+pub use edit_draft::{
+  EDIT_HISTORY_SCOPE, ElementPatch, SLIDE_HISTORY_SCOPE, SlideDraft, SlideSnapshot, StylePatch,
+  TemplateDraft, apply_element_patch, apply_style_patch,
+};
 pub use playlist_save::{
   PLAYLIST_HISTORY_SCOPE, PlaylistMutationOptions, PlaylistRuntime, sync_playlist_summary_in_list,
+};
+pub use stage_draft::{
+  PaletteEntry, STAGE_HISTORY_SCOPE, STAGE_PALETTE, StageItemPatch, stage_accent_hex,
+  stage_kind_name, stage_kind_title,
 };
 
 /// Slides panel layout (`viewMode`).
@@ -195,9 +208,59 @@ pub struct DangerConfirmRequest {
   pub action: DangerAction,
 }
 
+/// The Stage mode view state (React `StageMode`: `draft`, `selected_id`, `is_dirty`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StageDraft {
+  /// The layout the draft was copied from (React `source_layout`).
+  pub source: StageLayout,
+  /// The layout being edited.
+  pub layout: StageLayout,
+  /// Selected item id.
+  pub selected_id: Option<String>,
+  /// Edited since it was loaded or saved.
+  pub dirty: bool,
+  /// Edits made so far; makes history ids unique.
+  pub edit_count: u32,
+}
+
+impl StageDraft {
+  /// A fresh draft of `source` with its first item selected.
+  #[must_use]
+  pub fn load(source: &StageLayout) -> Self {
+    Self {
+      source: source.clone(),
+      layout: source.clone(),
+      selected_id: source.items.first().map(|item| item.id.clone()),
+      dirty: false,
+      edit_count: 0,
+    }
+  }
+}
+
 /// One undo/redo direction payload (React history closures, by kind).
 #[derive(Debug, Clone, PartialEq)]
 pub enum HistoryAction {
+  /// Put the Stage mode draft back (`pushStageHistory`, both directions).
+  StageDraft {
+    /// Draft layout to restore.
+    layout: Box<StageLayout>,
+    /// Item to select.
+    selected_id: Option<String>,
+  },
+  /// Put a Slide editor draft back (`pushSlideHistory`: undo and redo both restore a snapshot).
+  SlideDraft {
+    /// Draft content to restore.
+    snapshot: Box<SlideSnapshot>,
+    /// Layer to select.
+    selected_id: Option<String>,
+  },
+  /// Put a Template editor draft back (`pushEditHistory`).
+  TemplateDraft {
+    /// Draft template to restore.
+    template: Box<Template>,
+    /// Layer to select.
+    selected_id: Option<String>,
+  },
   /// Apply a playlist snapshot (`applyPlaylistMutation`).
   Playlist {
     /// Playlist to make active.
@@ -255,6 +318,10 @@ pub struct ControlState {
   pub toasts: ToastsState,
   /// Undo/redo stacks (`useHistoryStore`).
   pub history: HistoryState<HistoryAction>,
+  /// Unsaved Slide editor draft (`useState` of `SlideEditor`).
+  pub slide_draft: SlideDraft,
+  /// Unsaved Template editor draft (`useState` of `EditMode`).
+  pub template_draft: TemplateDraft,
   /// Machine + library settings (`useSettingsStore`).
   pub settings: SettingsState,
   /// Output state broadcast to windows (`useOutputStore`).
@@ -381,6 +448,8 @@ pub struct ControlState {
   pub stage_layouts: Vec<StageLayout>,
   /// `activeStageLayoutId`.
   pub active_stage_layout_id: String,
+  /// Stage mode draft (view state of React `StageMode`); `None` until the mode is shown.
+  pub stage_draft: Option<StageDraft>,
   /// `timers`.
   pub timers: Vec<TimerState>,
   /// `selectedTimerId`.
@@ -410,6 +479,8 @@ impl ControlState {
       utc_offset_minutes: 0,
       toasts: ToastsState::new(),
       history: HistoryState::new(),
+      slide_draft: SlideDraft::default(),
+      template_draft: TemplateDraft::default(),
       settings: SettingsState::new(),
       output: OutputStore::new(),
       mode: StudioMode::Show,
@@ -487,6 +558,7 @@ impl ControlState {
       editing_slide_id: None,
       active_template_override_id: None,
       active_stage_layout_id: stage_layout.id.clone(),
+      stage_draft: None,
       stage_layouts: vec![stage_layout],
       timers: create_default_timers(),
       selected_timer_id: "timer-countdown".to_string(),
@@ -509,7 +581,113 @@ impl Default for ControlState {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
+  #[test]
+  fn control_stage_history_puts_a_draft_back() {
+    let mut s = ControlState::new();
+    s.apply_stage_history(&default_stage_layout(), None);
+    assert!(s.stage_draft.is_none());
+    s.stage_draft = Some(StageDraft::load(&default_stage_layout()));
+    let renamed = StageLayout {
+      name: "Edited".to_string(),
+      ..default_stage_layout()
+    };
+    let action = HistoryAction::StageDraft {
+      layout: Box::new(renamed),
+      selected_id: Some("stage-next".to_string()),
+    };
+    let HistoryAction::StageDraft {
+      layout,
+      selected_id,
+    } = action
+    else {
+      return;
+    };
+    s.apply_stage_history(&layout, selected_id);
+    let draft = s.stage_draft.unwrap();
+    assert_eq!(draft.layout.name, "Edited");
+    assert_eq!(draft.selected_id.as_deref(), Some("stage-next"));
+    assert!(draft.dirty);
+    assert_eq!(draft.source, default_stage_layout());
+  }
+
   use super::*;
+
+  #[test]
+  fn control_draft_history_undo_redo() {
+    use crate::state::history::HistoryCommand;
+    use presenting_core::ports::{
+      app::AppPort, backup::BackupPort, bible::BiblePort, layouts::LayoutsPort,
+      library::LibraryPort, media::MediaPort, output::OutputPort, playlists::PlaylistsPort,
+      presentations::PresentationsPort, remote::RemotePort, settings::SettingsPort,
+      songs::SongsPort, templates::TemplatesPort,
+    };
+    struct Quiet;
+    impl AppPort for Quiet {}
+    impl BackupPort for Quiet {}
+    impl BiblePort for Quiet {}
+    impl LayoutsPort for Quiet {}
+    impl LibraryPort for Quiet {}
+    impl MediaPort for Quiet {}
+    impl OutputPort for Quiet {}
+    impl PlaylistsPort for Quiet {}
+    impl PresentationsPort for Quiet {}
+    impl RemotePort for Quiet {}
+    impl SettingsPort for Quiet {}
+    impl SongsPort for Quiet {}
+    impl TemplatesPort for Quiet {}
+
+    let be = Quiet;
+    let mut s = ControlState::new();
+    let snap = |line: &str| SlideSnapshot {
+      lines: vec![line.to_string()],
+      ..SlideSnapshot::default()
+    };
+    s.slide_draft.snapshot = snap("after");
+    s.history.push(HistoryCommand {
+      id: "s1".to_string(),
+      label: "Edit layer properties".to_string(),
+      scope: Some(SLIDE_HISTORY_SCOPE.to_string()),
+      undo: HistoryAction::SlideDraft {
+        snapshot: Box::new(snap("before")),
+        selected_id: Some("p".to_string()),
+      },
+      redo: HistoryAction::SlideDraft {
+        snapshot: Box::new(snap("after")),
+        selected_id: None,
+      },
+    });
+    assert!(s.undo(&be));
+    assert_eq!(s.slide_draft.snapshot, snap("before"));
+    assert_eq!(s.slide_draft.selected_id.as_deref(), Some("p"));
+    assert!(s.slide_draft.is_dirty);
+    assert!(s.redo(&be));
+    assert_eq!(s.slide_draft.snapshot, snap("after"));
+    assert_eq!(s.slide_draft.selected_id, None);
+
+    let mut named = default_template();
+    named.name = "Named".to_string();
+    s.history.push(HistoryCommand {
+      id: "t1".to_string(),
+      label: "Rename template".to_string(),
+      scope: Some(EDIT_HISTORY_SCOPE.to_string()),
+      undo: HistoryAction::TemplateDraft {
+        template: Box::new(default_template()),
+        selected_id: Some("q".to_string()),
+      },
+      redo: HistoryAction::TemplateDraft {
+        template: Box::new(named.clone()),
+        selected_id: None,
+      },
+    });
+    s.template_draft.template = named;
+    assert!(s.undo(&be));
+    assert_eq!(s.template_draft.template.name, "Default Center");
+    assert_eq!(s.template_draft.selected_id.as_deref(), Some("q"));
+    s.history.clear_scope(EDIT_HISTORY_SCOPE);
+    assert_eq!(s.history.undo_label(), Some("Edit layer properties"));
+    s.history.clear_scope(SLIDE_HISTORY_SCOPE);
+    assert!(!s.history.can_undo() && !s.history.can_redo());
+  }
 
   #[test]
   fn control_fields_initial_values() {

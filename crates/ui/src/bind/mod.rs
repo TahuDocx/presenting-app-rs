@@ -23,6 +23,10 @@ use crate::state::control::ControlState;
 mod bible;
 mod collections;
 mod drag;
+mod edit_inspector;
+mod edit_menu;
+mod edit_mode;
+mod edit_template;
 mod effects;
 mod inspector;
 mod keys;
@@ -46,6 +50,8 @@ mod slides_menu;
 mod song_dialogs;
 mod songs;
 mod sound;
+mod stage_menu;
+mod stage_mode;
 mod templates;
 mod timers;
 mod titlebar;
@@ -124,6 +130,7 @@ impl Studio {
     };
     while let Some(next) = self.next_waiting() {
       state.now_ms = (self.clock.get())();
+      state.sync_stage_draft();
       next(&mut state, self.backend.as_ref());
       if let Some(effects) = self.effects.borrow_mut().as_mut() {
         effects.run(&mut state, self.backend.as_ref());
@@ -132,6 +139,7 @@ impl Studio {
     if let Some(sound) = self.sound.borrow_mut().as_mut() {
       sound.follow(&state);
     }
+    state.sync_edit_drafts();
     if let Some(window) = self.window.upgrade() {
       refresh(&window, &state);
       if self.cards.borrow_mut().sync(&state) {
@@ -339,6 +347,7 @@ impl Studio {
     let now_ms = (self.clock.get())();
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
+      stage_mode::tick(&window, &state, now_ms);
     }
     let due = self.state.try_borrow().is_ok_and(|state| {
       let effects = self.effects.borrow();
@@ -405,6 +414,12 @@ struct RowMenu {
 /// Menus of the bound panels; the index is the row under the pointer, -1 for none.
 const ROW_MENUS: &[RowMenu] = &[
   // One `<panel>::MENU,` line per panel.
+  stage_menu::MENU,
+  timers::MENU,
+  edit_menu::SLIDE_LAYER,
+  edit_menu::TEMPLATE_LAYER,
+  edit_menu::SLIDE_THUMB,
+  edit_menu::ADD_ELEMENT,
   bible::MENU,
   preview_menu::MENU,
   slides_menu::MENU,
@@ -470,6 +485,10 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   media_pictures::wire(window, studio);
   media_preview::wire(window, studio);
   sound::wire(window, studio);
+  edit_inspector::wire(window, studio);
+  edit_mode::wire(window, studio);
+  edit_template::wire(window, studio);
+  stage_mode::wire(window, studio);
   titlebar::wire(window, studio);
 }
 
@@ -493,5 +512,9 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   timers::refresh(window, state);
   templates::refresh(window, state);
   media_preview::refresh(window, state);
+  edit_inspector::refresh(window, state);
+  edit_mode::refresh(window, state);
+  edit_template::refresh(window, state);
+  stage_mode::refresh(window, state);
   titlebar::refresh(window, state);
 }

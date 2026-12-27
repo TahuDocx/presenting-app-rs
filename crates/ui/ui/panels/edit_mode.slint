@@ -19,35 +19,67 @@ import {
   UiVScroll,
 } from "../primitives/mod.slint";
 
-export component EditModePanel inherits HorizontalLayout {
-  in property <[SlideCardData]> slides: [];
+// A layer row of the layer lists, sorted top first.
+export struct EditLayerData {
+  title: string,
+  kind: string,
+  z: int,
+  locked: bool,
+  hidden: bool,
+}
+
+// A slide card of the filmstrip.
+export struct EditThumbData {
+  number: string,
+  title: string,
+  body: string,
+  overridden: bool,
+}
+
+// A layer on the canvas; x, y, w and h are fractions of the stage frame, `size` is in design pixels (1920 wide).
+export struct EditBoxData {
+  x: float,
+  y: float,
+  w: float,
+  h: float,
+  selected: bool,
+  handles: bool,
+  text: string,
+  size: float,
+  weight: int,
+  color: color,
+  fill: color,
+  radius: float,
+  align: int,
+}
+
+// What the Edit mode panel shows and reports; `ui::bind::edit_mode` connects it to the state.
+// Every default is the demo content the panel showed before it was bound.
+export global EditBridge {
+  in property <bool> bound: false; // true once Rust fills the panel: the demo canvas and the demo tab swap stop
+  in property <bool> read-only: false;
   in-out property <int> edit-target: 0; // 0=Slide, 1=Template
   in-out property <int> selected-layer: 0;
-  in-out property <int> slide-layer: 1; // selected layer in Slide mode (React demo: SERMON NOTES)
-  in property <bool> slide-has-override: false; // React: Reset Slide to Template is enabled only for an override
+  in-out property <int> slide-layer: 1;
   in-out property <int> selected-slide: 0;
   in-out property <int> selected-template: 0;
   in-out property <string> template-name: "Default Center";
-  in-out property <bool> snap-enabled: true;
-  in-out property <bool> show-safe-area: false; // React starts with Safe Area off
   in-out property <int> safe-area-pct: 5;
-  // React toolbar: Template mode always shows the Safe % stepper (taller 43 px bar); Slide mode only while Safe Area is on
-  private property <bool> bar-tall: root.show-safe-area || root.edit-target == 1;
   in-out property <int> font-size-pt: 40;
   in-out property <int> min-size-pt: 16;
   in-out property <int> text-align: 1; // 0=Left, 1=Center, 2=Right
   in-out property <bool> auto-shrink: true;
   in-out property <bool> uppercase: true;
   in-out property <string> slide-lines-draft: "Sermon: Grace Abounds\nEphesians 2:8–9";
-  in-out property <string> element-text-draft: "SERMON NOTES"; // text of the selected element (React inspector `Text`)
+  in-out property <string> element-text-draft: "SERMON NOTES";
   in-out property <string> text-color-draft: "#F2BB2D";
   in-out property <string> text-stroke-draft: "";
   in-out property <string> text-shadow-draft: "";
   in-out property <int> transition-type: 0;
   in-out property <int> transition-ms: 300;
-  in-out property <int> font-idx: 2; // Montserrat
-  in-out property <int> weight-idx: 3; // Bold (700)
-  in-out property <int> default-for-idx: 1; // 0=None, 1=Song, 2=Scripture, 3=Presentation, 4=Media
+  in-out property <int> font-idx: 2;
+  in-out property <int> weight-idx: 3;
+  in-out property <int> default-for-idx: 1;
   in-out property <int> pos-x-pct: 10;
   in-out property <int> pos-y-pct: 18;
   in-out property <int> pos-w-pct: 80;
@@ -56,12 +88,138 @@ export component EditModePanel inherits HorizontalLayout {
   in-out property <int> rotation-deg: 0;
   in-out property <int> line-height-pct: 115;
 
+  // Slide target
+  in property <[EditLayerData]> slide-layers: [
+    { title: "Slide Content", kind: "content", z: 2, locked: false, hidden: false },
+    { title: "SERMON NOTES", kind: "text", z: 1, locked: false, hidden: false },
+  ];
+  in property <string> override-text; // empty: the panel's own demo sentence
+  in property <bool> can-reset: false;
+  in property <bool> layer-actions-disabled: false; // Bring Up / Send Down / Duplicate
+  in property <int> slide-count: 10;
+  in property <[EditThumbData]> filmstrip: [
+    { number: "01", title: "SERMON NOTES", body: "Sermon: Grace Abounds\nEphesians 2:8–9", overridden: false },
+    { number: "02", title: "SERMON NOTES", body: "Point 1", overridden: false },
+    { number: "03", title: "SERMON NOTES", body: "Point 2", overridden: false },
+    { number: "04", title: "SERMON NOTES", body: "Point 3", overridden: false },
+    { number: "05", title: "SERMON NOTES", body: "Point 4", overridden: false },
+    { number: "06", title: "SERMON NOTES", body: "Point 5", overridden: false },
+    { number: "07", title: "SERMON NOTES", body: "Point 6", overridden: false },
+    { number: "08", title: "SERMON NOTES", body: "Point 7", overridden: false },
+    { number: "09", title: "SERMON NOTES", body: "Point 8", overridden: false },
+    { number: "10", title: "SERMON NOTES", body: "Point 9", overridden: false },
+  ];
+
+  // Template target
+  in property <[string]> template-options: ["Default Center", "Top Half Centered", "Lower Third", "Scripture Classic", "Title Card"];
+  in property <[EditLayerData]> template-layers: [
+    { title: "Lyric Content", kind: "content", z: 1, locked: false, hidden: false },
+  ];
+
+  // Canvas (bound only)
+  in property <[EditBoxData]> canvas-boxes: [];
+
+  // Inspector
+  in property <bool> has-element: true;
+  in property <string> kind-label; // header badge; empty hides it while bound
+  in property <string> banner-text; // live banner; empty: the panel's own demo sentence
+  in property <[string]> font-options: ["Inter", "Noto Sans", "Montserrat", "Lora", "Playfair Display", "Bebas Neue"];
+  in property <[string]> transition-options: ["Fade", "None"];
+  in property <bool> typography-visible: true;
+  in property <bool> text-field-visible: true;
+  in property <string> text-label: "Text";
+  in property <bool> color-visible: true;
+  in property <string> color-label: "Text Color";
+  in property <string> stroke-label: "Text Stroke";
+  in property <string> stroke-placeholder: "2px #000000";
+  in property <string> shadow-label: "Text Shadow";
+  in property <string> shadow-placeholder: "0 4px 20px rgba(0, 0, 0, 0.75)";
+  in property <string> save-label; // empty: the panel's own label
+  in property <bool> save-disabled: false;
+
+  callback target-selected(int);
+  callback layer-clicked(int); // row of the layer list of the open target
+  callback layer-visibility-clicked(int);
+  callback layer-lock-clicked(int);
+  callback add-element(string); // text, shape, image, media, timer, copyright
+  callback bring-up();
+  callback send-down();
+  callback duplicate-layer();
+  callback reset-slide-clicked();
+  callback slide-clicked(int);
+  callback add-slide-clicked();
+  callback new-template-clicked();
+  callback copy-template-clicked();
+  callback template-picked(int);
+  callback template-renamed(string);
+  callback default-for-picked(int);
+  callback safe-area-changed(int);
+  callback align-clicked(string); // left, centerH, right, top, centerV, bottom
+  callback value-edited(string, int); // x y w h rotation font-size line-height min-size opacity font weight align auto-shrink uppercase transition-type transition-ms
+  callback text-edited(string, string); // text color stroke shadow
+  callback save-clicked();
+  callback apply-live-clicked();
+}
+
+// The 8 resize handles of a selected layer: 10 px, 2 px accent border, 2 px radius, centred on the box edge.
+component EditHandles inherits Rectangle {
+  Rectangle { x: -3px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: (parent.width - 10px) / 2; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: parent.width - 7px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: parent.width - 7px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: parent.width - 7px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+  Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+}
+
+export component EditModePanel inherits HorizontalLayout {
+  in property <[SlideCardData]> slides: [];
+  in-out property <int> edit-target <=> EditBridge.edit-target; // 0=Slide, 1=Template
+  in-out property <int> selected-layer <=> EditBridge.selected-layer;
+  in-out property <int> slide-layer <=> EditBridge.slide-layer; // selected layer row in Slide mode (React demo: SERMON NOTES)
+  in property <bool> slide-has-override: false; // React: Reset Slide to Template is enabled only for an override
+  in-out property <int> selected-slide <=> EditBridge.selected-slide;
+  in-out property <int> selected-template <=> EditBridge.selected-template;
+  in-out property <string> template-name <=> EditBridge.template-name;
+  in-out property <bool> snap-enabled: true;
+  in-out property <bool> show-safe-area: false; // React starts with Safe Area off
+  in-out property <int> safe-area-pct <=> EditBridge.safe-area-pct;
+  // React toolbar: Template mode always shows the Safe % stepper (taller 43 px bar); Slide mode only while Safe Area is on
+  private property <bool> bar-tall: root.show-safe-area || root.edit-target == 1;
+  in-out property <int> font-size-pt <=> EditBridge.font-size-pt;
+  in-out property <int> min-size-pt <=> EditBridge.min-size-pt;
+  in-out property <int> text-align <=> EditBridge.text-align; // 0=Left, 1=Center, 2=Right
+  in-out property <bool> auto-shrink <=> EditBridge.auto-shrink;
+  in-out property <bool> uppercase <=> EditBridge.uppercase;
+  in-out property <string> slide-lines-draft <=> EditBridge.slide-lines-draft;
+  in-out property <string> element-text-draft <=> EditBridge.element-text-draft; // text of the selected element (React inspector `Text`)
+  in-out property <string> text-color-draft <=> EditBridge.text-color-draft;
+  in-out property <string> text-stroke-draft <=> EditBridge.text-stroke-draft;
+  in-out property <string> text-shadow-draft <=> EditBridge.text-shadow-draft;
+  in-out property <int> transition-type <=> EditBridge.transition-type;
+  in-out property <int> transition-ms <=> EditBridge.transition-ms;
+  in-out property <int> font-idx <=> EditBridge.font-idx; // Montserrat
+  in-out property <int> weight-idx <=> EditBridge.weight-idx; // Bold (700)
+  in-out property <int> default-for-idx <=> EditBridge.default-for-idx; // 0=None, 1=Song, 2=Scripture, 3=Presentation, 4=Media
+  in-out property <int> pos-x-pct <=> EditBridge.pos-x-pct;
+  in-out property <int> pos-y-pct <=> EditBridge.pos-y-pct;
+  in-out property <int> pos-w-pct <=> EditBridge.pos-w-pct;
+  in-out property <int> pos-h-pct <=> EditBridge.pos-h-pct;
+  in-out property <int> opacity-pct <=> EditBridge.opacity-pct;
+  in-out property <int> rotation-deg <=> EditBridge.rotation-deg;
+  in-out property <int> line-height-pct <=> EditBridge.line-height-pct;
+
   callback layer-context-menu(int, length, length);
   callback slide-thumb-context-menu(int, length, length);
   callback input-context-menu(length, length);
+  callback add-menu-requested(length, length);
 
   // One inspector serves both tabs: swap the element values with the tab (React: Slide = SERMON NOTES text box, Template = Lyric Content)
   changed edit-target => {
+    if (EditBridge.bound) {
+      return;
+    }
     if (root.edit-target == 1) {
       root.pos-x-pct = 8;
       root.pos-y-pct = 14;
@@ -111,6 +269,7 @@ export component EditModePanel inherits HorizontalLayout {
             y: 7px;
             items: ["Slide", "Template"];
             active-index <=> root.edit-target;
+            tab-selected(index) => { EditBridge.target-selected(index); }
             variant: "pill";
             compact: true;
           }
@@ -146,6 +305,8 @@ export component EditModePanel inherits HorizontalLayout {
               has-icon: true;
               icon-trailing: true;
               icon: @image-url("../../../../resources/icons/tabler/chevron-down.svg");
+              disabled: EditBridge.read-only;
+              clicked => { root.add-menu-requested(self.absolute-position.x, self.absolute-position.y + self.height); }
             }
           }
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
@@ -158,15 +319,26 @@ export component EditModePanel inherits HorizontalLayout {
             spacing: 4px;
             alignment: start;
 
-            for layer[idx] in [
-              { title: "Slide Content", kind: "content", z: 2, locked: false, hidden: false },
-              { title: "SERMON NOTES", kind: "text", z: 1, locked: false, hidden: false },
-            ]: Rectangle {
+            for layer[idx] in EditBridge.slide-layers: Rectangle {
               height: 44px;
               border-radius: Tokens.radius-md;
               border-width: 1px;
               background: idx == root.slide-layer ? Tokens.select-bg : (lt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
               border-color: idx == root.slide-layer ? Tokens.select-border : Tokens.border-subtle;
+
+              // Under the row's content, so the eye and lock buttons keep their own clicks.
+              lt := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                  root.slide-layer = idx;
+                  EditBridge.layer-clicked(idx);
+                }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                }
+              }
 
               HorizontalLayout {
                 padding-left: 8px;
@@ -178,7 +350,7 @@ export component EditModePanel inherits HorizontalLayout {
                   alignment: center;
                   spacing: 1px;
                   Text { text: layer.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
-                  Text { text: "z: " + layer.z + " · " + layer.kind + (layer.locked ? " · Locked" : (idx == root.slide-layer ? " · Selected" : "")); font-family: Tokens.font-mono; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+                  Text { text: "z: " + layer.z + " · " + layer.kind + (layer.hidden ? " · Hidden" : (layer.locked ? " · Locked" : (idx == root.slide-layer ? " · Selected" : ""))); font-family: Tokens.font-mono; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
                 }
 
                 UiIconButton {
@@ -186,8 +358,12 @@ export component EditModePanel inherits HorizontalLayout {
                   size: "sm";
                   variant: "ghost";
                   label: "Toggle Visibility";
-                  icon: @image-url("../../../../resources/icons/tabler/eye.svg");
+                  icon: layer.hidden
+                    ? @image-url("../../../../resources/icons/tabler/eye-off.svg")
+                    : @image-url("../../../../resources/icons/tabler/eye.svg");
                   icon-size: 14px;
+                  disabled: EditBridge.read-only;
+                  clicked => { EditBridge.layer-visibility-clicked(idx); }
                 }
                 UiIconButton {
                   y: 9px;
@@ -198,16 +374,8 @@ export component EditModePanel inherits HorizontalLayout {
                     ? @image-url("../../../../resources/icons/tabler/lock.svg")
                     : @image-url("../../../../resources/icons/tabler/lock-open.svg");
                   icon-size: 14px;
-                }
-              }
-
-              lt := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.slide-layer = idx; }
-                pointer-event(event) => {
-                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                    root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                  }
+                  disabled: EditBridge.read-only;
+                  clicked => { EditBridge.layer-lock-clicked(idx); }
                 }
               }
             }
@@ -222,9 +390,9 @@ export component EditModePanel inherits HorizontalLayout {
           padding-top: 10px;
           padding-bottom: 10px;
           spacing: 6px;
-          UiButton { horizontal-stretch: 1; text: "Bring Up"; variant: "secondary"; size: "sm"; }
-          UiButton { horizontal-stretch: 1; text: "Send Down"; variant: "secondary"; size: "sm"; }
-          UiButton { horizontal-stretch: 1; text: "Duplicate"; variant: "secondary"; size: "sm"; }
+          UiButton { horizontal-stretch: 1; text: "Bring Up"; variant: "secondary"; size: "sm"; disabled: EditBridge.layer-actions-disabled; clicked => { EditBridge.bring-up(); } }
+          UiButton { horizontal-stretch: 1; text: "Send Down"; variant: "secondary"; size: "sm"; disabled: EditBridge.layer-actions-disabled; clicked => { EditBridge.send-down(); } }
+          UiButton { horizontal-stretch: 1; text: "Duplicate"; variant: "secondary"; size: "sm"; disabled: EditBridge.layer-actions-disabled; clicked => { EditBridge.duplicate-layer(); } }
         }
 
         // Per-Slide Override card (React .studio-edit-override-card: surface band, border-top, padding 10/12, gap 8)
@@ -240,15 +408,21 @@ export component EditModePanel inherits HorizontalLayout {
             spacing: 8px;
             Text { text: "PER-SLIDE OVERRIDE"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
             Text {
-              text: root.slide-has-override
+              text: EditBridge.override-text != "" ? EditBridge.override-text : (root.slide-has-override
                 ? "Slide " + (root.selected-slide + 1) + " overrides Title + Subtitle."
-                : "Slide " + (root.selected-slide + 1) + " inherits Title + Subtitle.";
+                : "Slide " + (root.selected-slide + 1) + " inherits Title + Subtitle.");
               font-family: Tokens.font-ui;
               font-size: 11px;
               color: Tokens.text-secondary;
               wrap: word-wrap;
             }
-            UiButton { text: "Reset Slide to Template"; variant: "secondary"; size: "sm"; disabled: !root.slide-has-override; }
+            UiButton {
+              text: "Reset Slide to Template";
+              variant: "secondary";
+              size: "sm";
+              disabled: EditBridge.bound ? !EditBridge.can-reset : !root.slide-has-override;
+              clicked => { EditBridge.reset-slide-clicked(); }
+            }
           }
         }
       }
@@ -266,8 +440,8 @@ export component EditModePanel inherits HorizontalLayout {
             padding-right: 12px;
             spacing: 8px;
             Text { horizontal-stretch: 1; text: "TEMPLATE"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
-            UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; }
-            UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; }
+            UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only; clicked => { EditBridge.new-template-clicked(); } }
+            UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; disabled: EditBridge.read-only; clicked => { EditBridge.copy-template-clicked(); } }
           }
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
         }
@@ -280,8 +454,9 @@ export component EditModePanel inherits HorizontalLayout {
           padding-bottom: 10px;
           spacing: 8px;
           UiSelect {
-            options: ["Default Center", "Top Half Centered", "Lower Third", "Scripture Classic", "Title Card"];
+            options: EditBridge.template-options;
             selected-index <=> root.selected-template;
+            changed(index) => { EditBridge.template-picked(index); }
             compact: false;
             text-px: 13px;
             pad-x: 11px;
@@ -289,6 +464,7 @@ export component EditModePanel inherits HorizontalLayout {
           UiTextInput {
             label: "Template Name";
             text <=> root.template-name;
+            edited(value) => { EditBridge.template-renamed(value); }
             field-height: 32px;
             text-px: 13px;
             pad-x: 11px;
@@ -298,6 +474,7 @@ export component EditModePanel inherits HorizontalLayout {
           UiSelect {
             options: ["None", "Song", "Scripture", "Presentation", "Media"];
             selected-index <=> root.default-for-idx;
+            changed(index) => { EditBridge.default-for-picked(index); }
             compact: false;
             text-px: 13px;
             pad-x: 11px;
@@ -307,7 +484,7 @@ export component EditModePanel inherits HorizontalLayout {
 
         Rectangle {
           height: 35px; // pane header without buttons (React: border at y 329)
-          Text { x: 12px; height: parent.height; text: "LAYERS (1)"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+          Text { x: 12px; height: parent.height; text: "LAYERS (" + EditBridge.template-layers.length + ")"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
         }
 
@@ -317,13 +494,13 @@ export component EditModePanel inherits HorizontalLayout {
           spacing: 4px;
           alignment: start;
 
-          // The one layer of the demo template (React data): Lyric Content, z 1, content, selected
-          Rectangle {
+          // Demo content: the one layer of the demo template (React data): Lyric Content, z 1, content, selected
+          for layer[idx] in EditBridge.template-layers: Rectangle {
             height: 44px;
             border-radius: Tokens.radius-md;
             border-width: 1px;
-            background: Tokens.select-bg;
-            border-color: Tokens.select-border;
+            background: idx == root.selected-layer ? Tokens.select-bg : (tl.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
+            border-color: idx == root.selected-layer ? Tokens.select-border : Tokens.border-subtle;
             HorizontalLayout {
               padding-left: 10px;
               padding-right: 10px;
@@ -331,17 +508,20 @@ export component EditModePanel inherits HorizontalLayout {
               VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                Text { text: "Lyric Content"; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
-                Text { text: "z: 1 · content"; font-family: Tokens.font-ui; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+                Text { text: layer.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
+                Text { text: "z: " + layer.z + " · " + layer.kind; font-family: Tokens.font-ui; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
               }
-              UiBadge { y: 12px; text: "Selected"; tone: "neutral"; }
+              if idx == root.selected-layer: UiBadge { y: 12px; text: "Selected"; tone: "neutral"; }
             }
-            TouchArea {
+            tl := TouchArea {
               mouse-cursor: pointer;
-              clicked => { root.selected-layer = 0; }
+              clicked => {
+                root.selected-layer = idx;
+                EditBridge.layer-clicked(idx);
+              }
               pointer-event(event) => {
                 if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                  root.layer-context-menu(0, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                 }
               }
             }
@@ -356,8 +536,8 @@ export component EditModePanel inherits HorizontalLayout {
           padding-top: 10px;
           padding-bottom: 10px;
           spacing: 6px;
-          UiButton { width: (parent.width - 30px) / 2; text: "Bring Up"; variant: "secondary"; size: "sm"; }
-          UiButton { width: (parent.width - 30px) / 2; text: "Send Down"; variant: "secondary"; size: "sm"; }
+          UiButton { width: (parent.width - 30px) / 2; text: "Bring Up"; variant: "secondary"; size: "sm"; disabled: EditBridge.layer-actions-disabled; clicked => { EditBridge.bring-up(); } }
+          UiButton { width: (parent.width - 30px) / 2; text: "Send Down"; variant: "secondary"; size: "sm"; disabled: EditBridge.layer-actions-disabled; clicked => { EditBridge.send-down(); } }
         }
       }
     }
@@ -385,14 +565,14 @@ export component EditModePanel inherits HorizontalLayout {
           padding-right: root.edit-target == 0 ? 14px : 11px;
           spacing: 4px;
 
-          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Text"; variant: "secondary"; size: "sm"; }
-          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 7.5px; label-px: 11px; text: "+ Shape"; variant: "secondary"; size: "sm"; }
-          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Image"; variant: "secondary"; size: "sm"; }
-          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Media"; variant: "secondary"; size: "sm"; }
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Text"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only && root.edit-target == 0; clicked => { EditBridge.add-element("text"); } }
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 7.5px; label-px: 11px; text: "+ Shape"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only && root.edit-target == 0; clicked => { EditBridge.add-element("shape"); } }
+          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Image"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only; clicked => { EditBridge.add-element("image"); } }
+          if root.edit-target == 0: UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Media"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only; clicked => { EditBridge.add-element("media"); } }
           // React: slide editor order is Timer, Copyright; template editor order is Copyright, Timer
-          if root.edit-target == 0: UiButton { y: 6px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; }
-          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Copyright"; variant: "secondary"; size: "sm"; }
-          if root.edit-target == 1: UiButton { y: 8px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; }
+          if root.edit-target == 0: UiButton { y: 6px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only; clicked => { EditBridge.add-element("timer"); } }
+          UiButton { y: root.bar-tall ? 8px : 6px; pad-x: 8px; label-px: 11px; text: "+ Copyright"; variant: "secondary"; size: "sm"; disabled: EditBridge.read-only && root.edit-target == 0; clicked => { EditBridge.add-element("copyright"); } }
+          if root.edit-target == 1: UiButton { y: 8px; pad-x: 7.5px; label-px: 11px; text: "+ Timer"; variant: "secondary"; size: "sm"; clicked => { EditBridge.add-element("timer"); } }
 
           Rectangle { horizontal-stretch: 1; }
 
@@ -426,6 +606,7 @@ export component EditModePanel inherits HorizontalLayout {
             height: 30px;
             field-height: 30px;
             value <=> root.safe-area-pct;
+            changed(value) => { EditBridge.safe-area-changed(value); }
             min: 0;
             max: 15;
             step: 1;
@@ -437,7 +618,7 @@ export component EditModePanel inherits HorizontalLayout {
             counter := Text {
               x: root.edit-target == 1 ? -5px : 0px;
               width: self.preferred-width;
-              text: root.edit-target == 0 ? ("Slide " + (root.selected-slide + 1) + " / 10 · 1920×1080") : "1920×1080";
+              text: root.edit-target == 0 ? ("Slide " + (root.selected-slide + 1) + " / " + EditBridge.slide-count + " · 1920×1080") : "1920×1080";
               font-family: Tokens.font-mono;
               font-size: root.edit-target == 0 ? 11px : 13px; // React template counter is 13 px
               color: Tokens.text-muted;
@@ -475,7 +656,7 @@ export component EditModePanel inherits HorizontalLayout {
           clip: true;
 
           // Slide mode: the two elements of template Title + Subtitle (header selected, body below)
-          if root.edit-target == 0: Rectangle {
+          if !EditBridge.bound && root.edit-target == 0: Rectangle {
             Text {
               x: parent.width * 0.1;
               y: parent.height * 0.36 - 4px;
@@ -526,8 +707,37 @@ export component EditModePanel inherits HorizontalLayout {
             }
           }
 
+          // Bound: the layers of the open slide or template, in stacking order (React draws OutputView under the boxes).
+          if EditBridge.bound: Rectangle {
+            for box in EditBridge.canvas-boxes: Rectangle {
+              x: 1px + (parent.width - 2px) * box.x;
+              y: 1px + (parent.height - 2px) * box.y;
+              width: (parent.width - 2px) * box.w;
+              height: (parent.height - 2px) * box.h;
+              background: box.fill;
+              border-radius: box.radius * design-scale * 1px;
+              border-width: box.selected ? 2px : 0px;
+              border-color: Tokens.accent-default;
+
+              Text {
+                width: parent.width;
+                height: parent.height;
+                text: box.text;
+                font-family: Tokens.font-ui;
+                font-size: box.size * design-scale * 1px;
+                font-weight: box.weight;
+                color: box.color;
+                horizontal-alignment: box.align == 0 ? left : (box.align == 2 ? right : center);
+                vertical-alignment: center;
+                wrap: word-wrap;
+              }
+
+              if box.handles: EditHandles { width: parent.width; height: parent.height; }
+            }
+          }
+
           // Template mode: Lyric Content element inside the safe inset (React content_inset), Inter 600 at 64 pt scaled
-          if root.edit-target == 1: elem-box := Rectangle {
+          if !EditBridge.bound && root.edit-target == 1: elem-box := Rectangle {
             // React lays the element out inside the frame's 1 px border: 1 px offset, (size - 2 px) basis
             x: 1px + (parent.width - 2px) * (root.safe-area-pct / 100 + 0.08 * (1 - 2 * root.safe-area-pct / 100));
             y: 1px + (parent.height - 2px) * (root.safe-area-pct / 100 + 0.14 * (1 - 2 * root.safe-area-pct / 100));
@@ -606,17 +816,17 @@ export component EditModePanel inherits HorizontalLayout {
           y: 1px;
           width: parent.width;
           height: parent.height - 1px;
-          content-w: 1492px;
+          content-w: 28px + (EditBridge.filmstrip.length + 1) * 124px + EditBridge.filmstrip.length * 10px;
 
           HorizontalLayout {
-            width: 1492px;
+            width: 28px + (EditBridge.filmstrip.length + 1) * 124px + EditBridge.filmstrip.length * 10px;
             padding-left: 14px;
             padding-right: 14px;
             padding-top: 10px;
             spacing: 10px;
             alignment: start;
 
-            for i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
+            for thumb[i] in EditBridge.filmstrip: Rectangle {
               width: 124px;
               height: 74px;
               border-radius: Tokens.radius-sm;
@@ -637,7 +847,7 @@ export component EditModePanel inherits HorizontalLayout {
                   y: parent.height * 0.18;
                   width: parent.width;
                   height: parent.height * 0.16;
-                  text: "SERMON NOTES";
+                  text: thumb.title;
                   font-family: "Montserrat";
                   font-size: 40px * 124 / 1920;
                   font-weight: 700;
@@ -649,7 +859,7 @@ export component EditModePanel inherits HorizontalLayout {
                   y: parent.height * 0.36;
                   width: parent.width;
                   height: parent.height * 0.48;
-                  text: i == 0 ? "Sermon: Grace Abounds\nEphesians 2:8–9" : ("Point " + i);
+                  text: thumb.body;
                   font-family: "Montserrat";
                   font-size: 56px * 124 / 1920;
                   font-weight: 600;
@@ -663,12 +873,12 @@ export component EditModePanel inherits HorizontalLayout {
               Text {
                 x: 7px;
                 y: 5px;
-                text: i < 9 ? ("0" + (i + 1)) : "10";
+                text: thumb.number;
                 font-family: Tokens.font-mono;
                 font-size: 9px;
                 color: Tokens.text-secondary;
               }
-              if i == root.selected-slide && root.slide-has-override: Rectangle {
+              if thumb.overridden || (i == root.selected-slide && root.slide-has-override): Rectangle {
                 x: parent.width - 34px;
                 y: 4px;
                 width: 28px;
@@ -691,7 +901,10 @@ export component EditModePanel inherits HorizontalLayout {
 
               TouchArea {
                 mouse-cursor: pointer;
-                clicked => { root.selected-slide = i; }
+                clicked => {
+                  root.selected-slide = i;
+                  EditBridge.slide-clicked(i);
+                }
                 pointer-event(event) => {
                   if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
                     root.slide-thumb-context-menu(i, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -719,7 +932,11 @@ export component EditModePanel inherits HorizontalLayout {
                 }
                 Text { text: "Slide"; font-family: Tokens.font-ui; font-size: 12px; font-weight: 500; color: Tokens.text-primary; horizontal-alignment: center; }
               }
-              add-touch := TouchArea { mouse-cursor: pointer; }
+              add-touch := TouchArea {
+                mouse-cursor: pointer;
+                enabled: !EditBridge.read-only;
+                clicked => { EditBridge.add-slide-clicked(); }
+              }
             }
           }
         }
@@ -744,7 +961,13 @@ export component EditModePanel inherits HorizontalLayout {
           padding-left: 12px;
           padding-right: 12px;
           Text { horizontal-stretch: 1; text: "ELEMENT INSPECTOR"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
-          UiBadge { y: 9px; text: root.edit-target == 0 ? "Text Box" : "Lyric Content"; tone: "neutral"; pad-x: root.edit-target == 0 ? 6px : 7px; }
+          UiBadge {
+            y: 9px;
+            visible: !EditBridge.bound || EditBridge.kind-label != "";
+            text: EditBridge.bound ? EditBridge.kind-label : (root.edit-target == 0 ? "Text Box" : "Lyric Content");
+            tone: "neutral";
+            pad-x: root.edit-target == 0 ? 6px : 7px;
+          }
         }
         Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
       }
@@ -768,7 +991,7 @@ export component EditModePanel inherits HorizontalLayout {
             Rectangle { width: 7px; height: 7px; y: (parent.height - self.height) / 2; border-radius: Tokens.radius-full; background: Tokens.accent-default; }
             Text {
               horizontal-stretch: 1;
-              text: root.edit-target == 0 ? "Applies to output on re-select" : "Live template — updates output on Save";
+              text: EditBridge.banner-text != "" ? EditBridge.banner-text : (root.edit-target == 0 ? "Applies to output on re-select" : "Live template — updates output on Save");
               font-family: Tokens.font-ui;
               font-size: 11px;
               font-weight: 500;
@@ -788,8 +1011,24 @@ export component EditModePanel inherits HorizontalLayout {
           width: parent.inner-width;
           alignment: start;
 
+          // Without a selected layer React shows only a hint instead of sections 1 to 3.
+          if !EditBridge.has-element: Rectangle {
+            height: 56px; // fixed: a wrapping Text here would make the scroll height depend on its own width
+            Text {
+              x: 12px;
+              y: 10px;
+              width: parent.width - 24px;
+              height: 36px;
+              text: "Select a layer on the canvas to edit its properties.";
+              font-family: Tokens.font-ui;
+              font-size: 12px;
+              color: Tokens.text-muted;
+              wrap: word-wrap;
+            }
+          }
+
           // Section 1: Position & Size (percent, label inline, 30 px fields), align bar, Rotation
-          VerticalLayout {
+          if EditBridge.has-element: VerticalLayout {
             padding: 10px;
             padding-left: 12px;
             padding-right: 12px;
@@ -798,13 +1037,13 @@ export component EditModePanel inherits HorizontalLayout {
             Text { text: "POSITION & SIZE"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value <=> root.pos-x-pct; min: 0; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value <=> root.pos-y-pct; min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value <=> root.pos-x-pct; changed(value) => { EditBridge.value-edited("x", value); } min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value <=> root.pos-y-pct; changed(value) => { EditBridge.value-edited("y", value); } min: 0; max: 100; step: 1; suffix: "%"; }
             }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value <=> root.pos-w-pct; min: 4; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value <=> root.pos-h-pct; min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value <=> root.pos-w-pct; changed(value) => { EditBridge.value-edited("w", value); } min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value <=> root.pos-h-pct; changed(value) => { EditBridge.value-edited("h", value); } min: 4; max: 100; step: 1; suffix: "%"; }
             }
             // 6 buttons over the full width, 12 px between the horizontal and the vertical group
             HorizontalLayout {
@@ -812,16 +1051,16 @@ export component EditModePanel inherits HorizontalLayout {
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); clicked => { EditBridge.align-clicked("left"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); clicked => { EditBridge.align-clicked("centerH"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); clicked => { EditBridge.align-clicked("right"); } } }
               }
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); clicked => { EditBridge.align-clicked("top"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); clicked => { EditBridge.align-clicked("centerV"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); clicked => { EditBridge.align-clicked("bottom"); } } }
               }
             }
             HorizontalLayout {
@@ -831,28 +1070,29 @@ export component EditModePanel inherits HorizontalLayout {
                 width: (parent.width - 8px) / 2; // one grid column, like React's .studio-edit-grid-2
                 spacing: 4px;
                 Text { text: "Rotation (°)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.rotation-deg; min: -180; max: 180; step: 1; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.rotation-deg; changed(value) => { EditBridge.value-edited("rotation", value); } min: -180; max: 180; step: 1; }
               }
               Rectangle { horizontal-stretch: 1; }
             }
           }
 
-          Rectangle { height: 1px; background: Tokens.border-subtle; }
+          if EditBridge.has-element && EditBridge.typography-visible: Rectangle { height: 1px; background: Tokens.border-subtle; }
 
           // Section 2: Typography & Auto-Fit
-          VerticalLayout {
+          if EditBridge.has-element && EditBridge.typography-visible: VerticalLayout {
             padding: 10px;
             padding-left: 12px;
             padding-right: 12px;
             spacing: 8px;
 
             Text { text: "TYPOGRAPHY & AUTO-FIT"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
-            if root.edit-target == 0: UiTextarea {
-              label: "Text";
+            if EditBridge.bound ? EditBridge.text-field-visible : root.edit-target == 0: UiTextarea {
+              label: EditBridge.text-label;
               text-px: 13px;
               pad-x: 11px;
               pad-y: 10px;
               text <=> root.element-text-draft;
+              edited(value) => { EditBridge.text-edited("text", value); }
               box-height: 60px;
               context-menu-requested(x, y) => { root.input-context-menu(x, y); }
             }
@@ -860,8 +1100,9 @@ export component EditModePanel inherits HorizontalLayout {
               spacing: 6px;
               UiSelect {
                 horizontal-stretch: 1;
-                options: ["Inter", "Noto Sans", "Montserrat", "Lora", "Playfair Display", "Bebas Neue"];
+                options: EditBridge.font-options;
                 selected-index <=> root.font-idx;
+                changed(index) => { EditBridge.value-edited("font", index); }
                 text-px: 13px;
                 pad-x: 10px;
                 compact: true;
@@ -870,6 +1111,7 @@ export component EditModePanel inherits HorizontalLayout {
                 width: 112px;
                 options: ["Regular (400)", "Medium (500)", "SemiBold (600)", "Bold (700)"];
                 selected-index <=> root.weight-idx;
+                changed(index) => { EditBridge.value-edited("weight", index); }
                 text-px: 13px;
                 pad-x: 10px;
                 compact: true;
@@ -881,13 +1123,13 @@ export component EditModePanel inherits HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
                 Text { text: "Size (pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.font-size-pt; min: 12; max: 160; step: 2; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.font-size-pt; changed(value) => { EditBridge.value-edited("font-size", value); } min: 12; max: 160; step: 2; }
               }
               VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
                 Text { text: "Line Height"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.line-height-pct; min: 90; max: 220; step: 5; divisor: 100; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.line-height-pct; changed(value) => { EditBridge.value-edited("line-height", value); } min: 90; max: 220; step: 5; divisor: 100; }
               }
             }
             // Auto-Shrink: label left, toggle right
@@ -895,25 +1137,25 @@ export component EditModePanel inherits HorizontalLayout {
               height: 18px;
               Text { text: "Auto-Shrink (min " + root.min-size-pt + "pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
               Rectangle { horizontal-stretch: 1; }
-              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.auto-shrink; }
+              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.auto-shrink; toggled(on) => { EditBridge.value-edited("auto-shrink", on ? 1 : 0); } }
             }
-            if root.auto-shrink: UiNumberInput { field-height: 30px; label: "Min Size (pt)"; value <=> root.min-size-pt; min: 8; max: 72; step: 1; }
+            if root.auto-shrink: UiNumberInput { field-height: 30px; label: "Min Size (pt)"; value <=> root.min-size-pt; changed(value) => { EditBridge.value-edited("min-size", value); } min: 8; max: 72; step: 1; }
             HorizontalLayout {
               spacing: 4px;
-              UiButton { horizontal-stretch: 1; text: "Left"; variant: root.text-align == 0 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 0; } }
-              UiButton { horizontal-stretch: 1; text: "Center"; variant: root.text-align == 1 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 1; } }
-              UiButton { horizontal-stretch: 1; text: "Right"; variant: root.text-align == 2 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 2; } }
+              UiButton { horizontal-stretch: 1; text: "Left"; variant: root.text-align == 0 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 0; EditBridge.value-edited("align", 0); } }
+              UiButton { horizontal-stretch: 1; text: "Center"; variant: root.text-align == 1 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 1; EditBridge.value-edited("align", 1); } }
+              UiButton { horizontal-stretch: 1; text: "Right"; variant: root.text-align == 2 ? "primary" : "secondary"; size: "sm"; clicked => { root.text-align = 2; EditBridge.value-edited("align", 2); } }
             }
             // Uppercase: label left, toggle right
             HorizontalLayout {
               height: 18px;
               Text { text: "Uppercase"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
               Rectangle { horizontal-stretch: 1; }
-              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.uppercase; }
+              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> root.uppercase; toggled(on) => { EditBridge.value-edited("uppercase", on ? 1 : 0); } }
             }
           }
 
-          Rectangle { height: 1px; background: Tokens.border-subtle; }
+          if EditBridge.has-element: Rectangle { height: 1px; background: Tokens.border-subtle; }
 
           // Section 3: Fill - Stroke - Shadow, Opacity at the end
           VerticalLayout {
@@ -922,18 +1164,18 @@ export component EditModePanel inherits HorizontalLayout {
             padding-right: 12px;
             spacing: 8px;
 
-            Text { text: "FILL · STROKE · SHADOW"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
-            UiTextInput { label: "Text Color"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-color-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
-            UiTextInput { label: "Text Stroke"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-stroke-draft; placeholder: "2px #000000"; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
-            UiTextInput { label: "Text Shadow"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-shadow-draft; placeholder: "0 4px 20px rgba(0, 0, 0, 0.75)"; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
-            HorizontalLayout {
+            if EditBridge.has-element: Text { text: "FILL · STROKE · SHADOW"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
+            if EditBridge.has-element && EditBridge.color-visible: UiTextInput { label: EditBridge.color-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-color-draft; edited(value) => { EditBridge.text-edited("color", value); } context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            if EditBridge.has-element: UiTextInput { label: EditBridge.stroke-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-stroke-draft; edited(value) => { EditBridge.text-edited("stroke", value); } placeholder: EditBridge.stroke-placeholder; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            if EditBridge.has-element: UiTextInput { label: EditBridge.shadow-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-shadow-draft; edited(value) => { EditBridge.text-edited("shadow", value); } placeholder: EditBridge.shadow-placeholder; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            if EditBridge.has-element: HorizontalLayout {
               spacing: 8px;
               VerticalLayout {
                 horizontal-stretch: 0;
                 width: (parent.width - 8px) / 2; // one grid column, like React's .studio-edit-grid-2
                 spacing: 4px;
                 Text { text: "Opacity"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.opacity-pct; min: 5; max: 100; step: 5; divisor: 100; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> root.opacity-pct; changed(value) => { EditBridge.value-edited("opacity", value); } min: 5; max: 100; step: 5; divisor: 100; }
               }
               Rectangle { horizontal-stretch: 1; }
             }
@@ -944,8 +1186,8 @@ export component EditModePanel inherits HorizontalLayout {
               Text { text: "TEMPLATE TRANSITION"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
               HorizontalLayout {
                 spacing: 6px;
-                UiSelect { horizontal-stretch: 1; options: ["Fade", "None"]; selected-index <=> root.transition-type; compact: true; }
-                UiNumberInput { value <=> root.transition-ms; min: 0; max: 3000; step: 50; suffix: "ms"; }
+                UiSelect { horizontal-stretch: 1; options: EditBridge.transition-options; selected-index <=> root.transition-type; changed(index) => { EditBridge.value-edited("transition-type", index); } compact: true; }
+                UiNumberInput { value <=> root.transition-ms; changed(value) => { EditBridge.value-edited("transition-ms", value); } min: 0; max: 3000; step: 50; suffix: "ms"; }
               }
             }
           }
@@ -959,14 +1201,17 @@ export component EditModePanel inherits HorizontalLayout {
         padding: 10px;
         spacing: 6px;
         UiButton {
-          text: root.edit-target == 0 ? "Save Slide Override" : "Save Template";
+          text: EditBridge.save-label != "" ? EditBridge.save-label : (root.edit-target == 0 ? "Save Slide Override" : "Save Template");
           variant: "primary";
           size: "md";
+          disabled: EditBridge.save-disabled;
+          clicked => { EditBridge.save-clicked(); }
         }
         if root.edit-target == 1: UiButton {
           text: "Apply to Live Output";
           variant: "secondary";
           size: "sm";
+          clicked => { EditBridge.apply-live-clicked(); }
         }
       }
     }

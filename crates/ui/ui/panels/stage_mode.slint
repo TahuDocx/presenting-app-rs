@@ -1,6 +1,7 @@
 // ui/panels/stage_mode.slint -- Stage Layout Editor & Countdown Engine (1:1 Electron StageMode.tsx).
 // Layer: ui  Rank: 5 (composes primitives/* and Tokens; pure frontend UI, zero backend logic)
 // Round 24: columns 260 / 310, left column and canvas follow React, inspector follows the round 22 Element Inspector.
+// Card 273: the content and the clicks go through `StageBridge`; the defaults draw the former demo.
 
 import { Tokens } from "../tokens.slint";
 import {
@@ -14,11 +15,100 @@ import {
   UiVScroll,
 } from "../primitives/mod.slint";
 
-// One item box of the stage canvas (React .studio-stage-box): fill, 8 px radius, 1 px border in the item colour at 53 %,
+// One item box of the canvas. `kind`: 0 current, 1 next, 2 clock, 3 countdown, 4 message, 5 elapsed, 6 text.
+// `x`, `y`, `w`, `h` are fractions of the stage; `label` is already upper case (React CSS does it).
+export struct StageBoxData {
+  kind: int,
+  label: string,
+  body: string,
+  x: float,
+  y: float,
+  w: float,
+  h: float,
+  fill: color,
+  accent: color,
+  radius: length,
+  selected: bool,
+  overrun: bool, // the elapsed timer passed its limit: red text (React data-overrun)
+}
+
+// One palette row: title, "Active on canvas" or "+ Add to canvas", selected when its item is.
+export struct StagePaletteData {
+  title: string,
+  active: bool,
+  selected: bool,
+}
+
+// What Rust shows in the Stage mode panel and what the panel reports. Defaults: the former demo.
+export global StageBridge {
+  in property <[string]> layout-names: ["Default Stage", "Worship Band", "Preacher Notes"];
+  in-out property <int> layout-index: 0;
+  in-out property <string> layout-name: "Default Stage";
+  in property <[StagePaletteData]> palette: [
+    { title: "Current Slide", active: true, selected: true },
+    { title: "Next Slide", active: true, selected: false },
+    { title: "Clock (OS Locale)", active: true, selected: false },
+    { title: "Countdown Timer", active: true, selected: false },
+    { title: "Speaker Message", active: true, selected: false },
+    { title: "Elapsed Timer", active: true, selected: false },
+    { title: "Custom Text", active: false, selected: false },
+  ];
+  in property <[StageBoxData]> boxes: [
+    { kind: 0, label: "CURRENT SLIDE", body: "Amazing grace, how sweet the sound\nThat saved a wretch like me", x: 0.025, y: 0.037, w: 0.608, h: 0.563, fill: #14120E, accent: #EC9C14, radius: 8px, selected: true },
+    { kind: 1, label: "NEXT SLIDE", body: "My chains are gone,\nI’ve been set free", x: 0.654, y: 0.037, w: 0.321, h: 0.563, fill: #14120E, accent: #4284EF, radius: 8px, selected: false },
+    { kind: 2, label: "CLOCK", body: "03:09:28 PM", x: 0.025, y: 0.637, w: 0.296, h: 0.193, fill: #14120E, accent: #06B6D4, radius: 8px, selected: false },
+    { kind: 3, label: "COUNTDOWN", body: "05:00", x: 0.342, y: 0.637, w: 0.291, h: 0.193, fill: #14120E, accent: #F59E0B, radius: 8px, selected: false },
+    { kind: 5, label: "ELAPSED TIMER", body: "00:00", x: 0.654, y: 0.637, w: 0.321, h: 0.193, fill: #14120E, accent: #29BE60, radius: 8px, selected: false },
+    { kind: 4, label: "SPEAKER CUE", body: "Speaker cue / message bar", x: 0.025, y: 0.863, w: 0.95, h: 0.10, fill: #14120E, accent: #A855F7, radius: 8px, selected: false },
+  ];
+  // Inspector: the selected item (percent values as React shows them).
+  in property <bool> has-selection: true;
+  in property <string> selected-title: "Current Slide";
+  in-out property <int> sel-x: 3;
+  in-out property <int> sel-y: 4;
+  in-out property <int> sel-w: 61;
+  in-out property <int> sel-h: 56;
+  in-out property <string> header-label: ""; // React: empty, the box shows its kind title
+  in-out property <string> card-fill: "#14120E";
+  in-out property <string> border-color: "#EC9C14";
+  in-out property <int> radius-px: 8;
+  in-out property <int> font-pt: 64;
+  // Stage Behavior rows.
+  in property <string> behavior-clock: "Auto · 12h (03:09:28 PM)";
+  in property <string> behavior-cross-item: "Show Next Item";
+  in property <string> behavior-monitor: "Automatic (next free display)";
+  // Buttons.
+  in property <bool> read-only: false;
+  in property <bool> dirty: false;
+  in property <bool> delete-layout-disabled: true;
+  in property <bool> remove-item-disabled: false;
+
+  callback layout-selected(int);
+  callback layout-name-edited(string);
+  callback new-clicked();
+  callback copy-clicked();
+  callback delete-layout-clicked();
+  callback remove-item-clicked();
+  callback save-clicked();
+  callback palette-clicked(int);
+  callback box-clicked(int);
+  callback canvas-clicked();
+  callback bounds-changed(int, int); // field (0 x, 1 y, 2 w, 3 h), percent
+  callback align-clicked(int); // 0 left, 1 centre horizontally, 2 right, 3 top, 4 centre vertically, 5 bottom
+  callback header-label-edited(string);
+  callback card-fill-edited(string);
+  callback border-color-edited(string);
+  callback radius-changed(int);
+  callback font-changed(int);
+}
+
+// One item box of the stage canvas (React .studio-stage-box): fill, radius, 1 px border in the item colour at 53 %,
 // 3 px solid accent border + 8 resize handles when selected. The body is placed by the caller (@children).
 component StageBox inherits Rectangle {
   in property <string> label;
   in property <color> accent;
+  in property <color> fill: #14120E;
+  in property <length> radius: 8px;
   in property <bool> selected: false;
   callback clicked();
   callback context-menu(length, length);
@@ -26,8 +116,8 @@ component StageBox inherits Rectangle {
   // border width: React 1 px, 3 px when selected
   out property <length> bw: root.selected ? 3px : 1px;
 
-  background: #14120E;
-  border-radius: 8px;
+  background: root.fill;
+  border-radius: root.radius;
   clip: true; // React .studio-stage-box has overflow: hidden, so the resize handles are cut at the box edge
   border-width: root.bw;
   border-color: root.selected ? Tokens.accent-default : root.accent.with-alpha(0.53);
@@ -67,22 +157,7 @@ component StageBox inherits Rectangle {
 }
 
 export component StageModePanel inherits HorizontalLayout {
-  in-out property <int> selected-layout: 0;
-  in-out property <string> layout-name: "Default Stage";
-  in-out property <int> selected-item: 0; // 0=Current, 1=Next, 2=Clock, 3=Countdown, 4=Elapsed, 5=Speaker Cue, 6=Custom Text
   in-out property <bool> snap-enabled: true;
-  in-out property <string> header-label-draft: ""; // React: empty, the box shows its kind title
-  in-out property <string> card-fill-draft: "#14120E";
-  in-out property <string> border-color-draft: "#EC9C14";
-  in-out property <int> radius-px: 8;
-  in-out property <int> font-pt: 64;
-
-  // Bounds of the selected item in percent (React shows Math.round(fraction * 100)), per item index
-  private property <[int]> item-x: [3, 65, 3, 34, 65, 3, 40];
-  private property <[int]> item-y: [4, 4, 64, 64, 64, 86, 40];
-  private property <[int]> item-w: [61, 32, 30, 29, 32, 95, 20];
-  private property <[int]> item-h: [56, 56, 19, 19, 19, 10, 10];
-  private property <[string]> item-kind: ["Current Slide", "Next Slide", "Clock (OS Locale)", "Countdown Timer", "Elapsed Timer", "Speaker Message", "Custom Text"];
 
   callback item-context-menu(int, length, length);
   callback input-context-menu(length, length);
@@ -122,8 +197,8 @@ export component StageModePanel inherits HorizontalLayout {
             color: Tokens.text-secondary;
             vertical-alignment: center;
           }
-          UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; }
-          UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; }
+          UiButton { y: 10px; text: "+ New"; variant: "secondary"; size: "sm"; disabled: StageBridge.read-only; clicked => { StageBridge.new-clicked(); } }
+          UiButton { y: 10px; text: "Copy"; variant: "ghost"; size: "sm"; disabled: StageBridge.read-only; clicked => { StageBridge.copy-clicked(); } }
         }
         Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
       }
@@ -136,18 +211,20 @@ export component StageModePanel inherits HorizontalLayout {
         padding-bottom: 10px;
         spacing: 8px;
         UiSelect {
-          options: ["Default Stage", "Worship Band", "Preacher Notes"];
-          selected-index <=> root.selected-layout;
+          options: StageBridge.layout-names;
+          selected-index <=> StageBridge.layout-index;
           compact: false;
           text-px: 13px;
           pad-x: 11px;
+          changed(index) => { StageBridge.layout-selected(index); }
         }
         UiTextInput {
           label: "Layout Name";
-          text <=> root.layout-name;
+          text <=> StageBridge.layout-name;
           field-height: 32px;
           text-px: 13px;
           pad-x: 11px;
+          edited(text) => { StageBridge.layout-name-edited(text); }
           context-menu-requested(x, y) => { root.input-context-menu(x, y); }
         }
       }
@@ -159,20 +236,12 @@ export component StageModePanel inherits HorizontalLayout {
         spacing: 4px;
         alignment: start;
 
-        for entry in [
-          { id: 0, title: "Current Slide", active: true },
-          { id: 1, title: "Next Slide", active: true },
-          { id: 2, title: "Clock (OS Locale)", active: true },
-          { id: 3, title: "Countdown Timer", active: true },
-          { id: 5, title: "Speaker Message", active: true },
-          { id: 4, title: "Elapsed Timer", active: true },
-          { id: 6, title: "Custom Text", active: false },
-        ]: Rectangle {
+        for entry[index] in StageBridge.palette: Rectangle {
           height: 44px;
           border-radius: Tokens.radius-md;
           border-width: 1px;
-          background: entry.id == root.selected-item ? Tokens.select-bg : (pt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
-          border-color: entry.id == root.selected-item ? Tokens.select-border : Tokens.border-subtle;
+          background: entry.selected ? Tokens.select-bg : (pt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
+          border-color: entry.selected ? Tokens.select-border : Tokens.border-subtle;
 
           VerticalLayout {
             padding-left: 10px;
@@ -184,17 +253,12 @@ export component StageModePanel inherits HorizontalLayout {
 
           pt := TouchArea {
             mouse-cursor: pointer;
-            clicked => { root.selected-item = entry.id; }
-            pointer-event(event) => {
-              if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                root.item-context-menu(entry.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-              }
-            }
+            clicked => { StageBridge.palette-clicked(index); }
           }
         }
       }
 
-      // Delete Layout | Remove Item (React .studio-edit-left-actions: padding 10/12, gap 6, border-top; Delete Layout is disabled)
+      // Delete Layout | Remove Item (React .studio-edit-left-actions: padding 10/12, gap 6, border-top)
       Rectangle { height: 1px; background: Tokens.border-subtle; }
       HorizontalLayout {
         padding-left: 12px;
@@ -202,8 +266,8 @@ export component StageModePanel inherits HorizontalLayout {
         padding-top: 10px;
         padding-bottom: 10px;
         spacing: 6px;
-        UiButton { width: (parent.width - 30px) / 2; text: "Delete Layout"; variant: "danger"; size: "sm"; disabled: true; }
-        UiButton { width: (parent.width - 30px) / 2; text: "Remove Item"; variant: "secondary"; size: "sm"; }
+        UiButton { width: (parent.width - 30px) / 2; text: "Delete Layout"; variant: "danger"; size: "sm"; disabled: StageBridge.delete-layout-disabled; clicked => { StageBridge.delete-layout-clicked(); } }
+        UiButton { width: (parent.width - 30px) / 2; text: "Remove Item"; variant: "secondary"; size: "sm"; disabled: StageBridge.remove-item-disabled; clicked => { StageBridge.remove-item-clicked(); } }
       }
     }
   }
@@ -246,12 +310,12 @@ export component StageModePanel inherits HorizontalLayout {
             size: "sm";
             clicked => { root.snap-enabled = !root.snap-enabled; }
           }
-          UiButton { y: 6px; pad-x: 7px; label-px: 11px; text: "Save Layout"; variant: "primary"; size: "sm"; }
+          UiButton { y: 6px; pad-x: 7px; label-px: 11px; text: StageBridge.dirty ? "Save Layout *" : "Save Layout"; variant: "primary"; size: "sm"; disabled: StageBridge.read-only; clicked => { StageBridge.save-clicked(); } }
         }
         Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
       }
 
-      // 16:9 Stage Layout Canvas (DEFAULT_STAGE_LAYOUT boxes)
+      // 16:9 Stage Layout Canvas
       Rectangle {
         vertical-stretch: 1;
         background: Tokens.bg-canvas;
@@ -274,25 +338,30 @@ export component StageModePanel inherits HorizontalLayout {
           drop-shadow-color: #00000073;
           clip: true;
 
+          // The empty canvas deselects (React onPointerDown on the frame); the boxes lie above it.
+          TouchArea { clicked => { StageBridge.canvas-clicked(); } }
+
           // React lays the boxes out inside the frame's 1 px border: 1 px offset, (size - 2 px) basis
+          for item[index] in StageBridge.boxes: StageBox {
+            x: snap(1px + (parent.width - 2px) * item.x);
+            y: snap(1px + (parent.height - 2px) * item.y);
+            width: snap((parent.width - 2px) * item.w);
+            height: snap((parent.height - 2px) * item.h);
+            label: item.label;
+            accent: item.accent;
+            fill: item.fill;
+            radius: item.radius;
+            selected: item.selected;
+            clicked => { StageBridge.box-clicked(index); }
+            context-menu(x, y) => { root.item-context-menu(index, x, y); }
 
-          // Current Slide (x 0.025, y 0.037, w 0.608, h 0.563)
-          box0 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.025);
-            y: snap(1px + (parent.height - 2px) * 0.037);
-            width: snap((parent.width - 2px) * 0.608);
-            height: snap((parent.height - 2px) * 0.563);
-            label: "CURRENT SLIDE";
-            accent: #EC9C14;
-            selected: root.selected-item == 0;
-            clicked => { root.selected-item = 0; }
-            context-menu(x, y) => { root.item-context-menu(0, x, y); }
-            Text {
-              x: box0.bw + 10px;
-              y: box0.bw + 19px;
-              width: parent.width - box0.bw * 2 - 20px;
-              height: parent.height - box0.bw * 2 - 24px;
-              text: "Amazing grace, how sweet the sound\nThat saved a wretch like me";
+            // Current and Next slide: up to 3 lines of the live slide
+            if item.kind <= 1: Text {
+              x: parent.bw + 10px;
+              y: parent.bw + 19px;
+              width: parent.width - parent.bw * 2 - 20px;
+              height: parent.height - parent.bw * 2 - 24px;
+              text: item.body;
               font-family: Tokens.font-ui;
               font-size: 12px;
               line-height-factor: 1.115;
@@ -300,126 +369,26 @@ export component StageModePanel inherits HorizontalLayout {
               vertical-alignment: center;
               wrap: word-wrap;
             }
-          }
-
-          // Next Slide (x 0.654, y 0.037, w 0.321, h 0.563)
-          box1 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.654);
-            y: snap(1px + (parent.height - 2px) * 0.037);
-            width: snap((parent.width - 2px) * 0.321);
-            height: snap((parent.height - 2px) * 0.563);
-            label: "NEXT SLIDE";
-            accent: #4284EF;
-            selected: root.selected-item == 1;
-            clicked => { root.selected-item = 1; }
-            context-menu(x, y) => { root.item-context-menu(1, x, y); }
-            Text {
-              x: box1.bw + 10px;
-              y: box1.bw + 19px;
-              width: parent.width - box1.bw * 2 - 20px;
-              height: parent.height - box1.bw * 2 - 24px;
-              text: "My chains are gone,\nI’ve been set free";
-              font-family: Tokens.font-ui;
-              font-size: 12px;
-              line-height-factor: 1.115;
-              color: Tokens.text-primary;
-              vertical-alignment: center;
-              wrap: word-wrap;
-            }
-          }
-
-          // Clock (x 0.025, y 0.637, w 0.296, h 0.193)
-          box2 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.025);
-            y: snap(1px + (parent.height - 2px) * 0.637);
-            width: snap((parent.width - 2px) * 0.296);
-            height: snap((parent.height - 2px) * 0.193);
-            label: "CLOCK";
-            accent: #06B6D4;
-            selected: root.selected-item == 2;
-            clicked => { root.selected-item = 2; }
-            context-menu(x, y) => { root.item-context-menu(2, x, y); }
-            Text {
-              x: box2.bw + 10px;
-              y: box2.bw + 19px;
-              width: parent.width - box2.bw * 2 - 20px;
-              height: parent.height - box2.bw * 2 - 24px;
-              text: "03:09:28 PM";
+            // Clock, countdown and elapsed timer read-outs
+            if item.kind == 2 || item.kind == 3 || item.kind == 5: Text {
+              x: parent.bw + 10px;
+              y: parent.bw + 19px;
+              width: parent.width - parent.bw * 2 - 20px;
+              height: parent.height - parent.bw * 2 - 24px;
+              text: item.body;
               font-family: Tokens.font-mono;
               font-size: 18px;
               font-weight: 700;
-              color: #FFFFFF;
+              color: item.kind == 2 ? #FFFFFF : (item.kind == 3 ? Tokens.accent-text : (item.overrun ? Tokens.danger-fg : Tokens.success-fg));
               vertical-alignment: center;
             }
-          }
-
-          // Countdown (x 0.342, y 0.637, w 0.291, h 0.193)
-          box3 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.342);
-            y: snap(1px + (parent.height - 2px) * 0.637);
-            width: snap((parent.width - 2px) * 0.291);
-            height: snap((parent.height - 2px) * 0.193);
-            label: "COUNTDOWN";
-            accent: #F59E0B;
-            selected: root.selected-item == 3;
-            clicked => { root.selected-item = 3; }
-            context-menu(x, y) => { root.item-context-menu(3, x, y); }
-            Text {
-              x: box3.bw + 10px;
-              y: box3.bw + 19px;
-              width: parent.width - box3.bw * 2 - 20px;
-              height: parent.height - box3.bw * 2 - 24px;
-              text: "05:00";
-              font-family: Tokens.font-mono;
-              font-size: 18px;
-              font-weight: 700;
-              color: Tokens.accent-text;
-              vertical-alignment: center;
-            }
-          }
-
-          // Elapsed Timer (x 0.654, y 0.637, w 0.321, h 0.193)
-          box4 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.654);
-            y: snap(1px + (parent.height - 2px) * 0.637);
-            width: snap((parent.width - 2px) * 0.321);
-            height: snap((parent.height - 2px) * 0.193);
-            label: "ELAPSED TIMER";
-            accent: #29BE60;
-            selected: root.selected-item == 4;
-            clicked => { root.selected-item = 4; }
-            context-menu(x, y) => { root.item-context-menu(4, x, y); }
-            Text {
-              x: box4.bw + 10px;
-              y: box4.bw + 19px;
-              width: parent.width - box4.bw * 2 - 20px;
-              height: parent.height - box4.bw * 2 - 24px;
-              text: "00:00";
-              font-family: Tokens.font-mono;
-              font-size: 18px;
-              font-weight: 700;
-              color: Tokens.success-fg;
-              vertical-alignment: center;
-            }
-          }
-
-          // Speaker Cue bar (x 0.025, y 0.863, w 0.95, h 0.10)
-          box5 := StageBox {
-            x: snap(1px + (parent.width - 2px) * 0.025);
-            y: snap(1px + (parent.height - 2px) * 0.863);
-            width: snap((parent.width - 2px) * 0.95);
-            height: snap((parent.height - 2px) * 0.10);
-            label: "SPEAKER CUE";
-            accent: #A855F7;
-            selected: root.selected-item == 5;
-            clicked => { root.selected-item = 5; }
-            context-menu(x, y) => { root.item-context-menu(5, x, y); }
-            Text {
-              x: box5.bw + 10px;
-              y: box5.bw + 19px;
-              width: parent.width - box5.bw * 2 - 20px;
-              height: parent.height - box5.bw * 2 - 24px;
-              text: "Speaker cue / message bar";
+            // Speaker message and custom text
+            if item.kind == 4 || item.kind == 6: Text {
+              x: parent.bw + 10px;
+              y: parent.bw + 19px;
+              width: parent.width - parent.bw * 2 - 20px;
+              height: parent.height - parent.bw * 2 - 24px;
+              text: item.body;
               font-family: Tokens.font-ui;
               font-size: 12px;
               color: Tokens.text-primary;
@@ -447,7 +416,7 @@ export component StageModePanel inherits HorizontalLayout {
           padding-left: 12px;
           padding-right: 12px;
           Text { horizontal-stretch: 1; text: "STYLE INSPECTOR"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
-          UiBadge { y: 9px; text: root.item-kind[root.selected-item]; tone: "neutral"; }
+          if StageBridge.has-selection: UiBadge { y: 9px; text: StageBridge.selected-title; tone: "neutral"; }
         }
         Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
       }
@@ -471,29 +440,29 @@ export component StageModePanel inherits HorizontalLayout {
             Text { height: 12px; text: "LAYOUT BOUNDS"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value: root.item-x[root.selected-item]; min: 0; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value: root.item-y[root.selected-item]; min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value <=> StageBridge.sel-x; min: 0; max: 100; step: 1; suffix: "%"; changed(v) => { StageBridge.bounds-changed(0, v); } }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value <=> StageBridge.sel-y; min: 0; max: 100; step: 1; suffix: "%"; changed(v) => { StageBridge.bounds-changed(1, v); } }
             }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value: root.item-w[root.selected-item]; min: 4; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value: root.item-h[root.selected-item]; min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value <=> StageBridge.sel-w; min: 4; max: 100; step: 1; suffix: "%"; changed(v) => { StageBridge.bounds-changed(2, v); } }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value <=> StageBridge.sel-h; min: 4; max: 100; step: 1; suffix: "%"; changed(v) => { StageBridge.bounds-changed(3, v); } }
             }
             HorizontalLayout {
               spacing: 12px;
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); clicked => { StageBridge.align-clicked(0); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); clicked => { StageBridge.align-clicked(1); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); clicked => { StageBridge.align-clicked(2); } } }
               }
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); clicked => { StageBridge.align-clicked(3); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); clicked => { StageBridge.align-clicked(4); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; disabled: StageBridge.read-only; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); clicked => { StageBridge.align-clicked(5); } } }
               }
             }
           }
@@ -507,22 +476,22 @@ export component StageModePanel inherits HorizontalLayout {
             spacing: 8px;
 
             Text { height: 12px; text: "BOX & TEXT STYLE"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
-            UiTextInput { label: "Header Label"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.header-label-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
-            UiTextInput { label: "Card Fill"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.card-fill-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
-            UiTextInput { label: "Border Color"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.border-color-draft; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Header Label"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> StageBridge.header-label; edited(text) => { StageBridge.header-label-edited(text); } context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Card Fill"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> StageBridge.card-fill; edited(text) => { StageBridge.card-fill-edited(text); } context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            UiTextInput { label: "Border Color"; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> StageBridge.border-color; edited(text) => { StageBridge.border-color-edited(text); } context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
             HorizontalLayout {
               spacing: 8px;
               VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
                 Text { text: "Radius (px)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.radius-px; min: 0; max: 48; step: 2; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> StageBridge.radius-px; min: 0; max: 48; step: 2; changed(v) => { StageBridge.radius-changed(v); } }
               }
               VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
                 Text { text: "Font (pt)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.font-pt; min: 16; max: 140; step: 2; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> StageBridge.font-pt; min: 16; max: 140; step: 2; changed(v) => { StageBridge.font-changed(v); } }
               }
             }
           }
@@ -538,15 +507,15 @@ export component StageModePanel inherits HorizontalLayout {
             Text { height: 12px; text: "STAGE BEHAVIOR"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
             HorizontalLayout {
               Text { horizontal-stretch: 1; text: "Clock Format"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
-              Text { text: "Auto · 12h (03:09:28 PM)"; font-family: Tokens.font-mono; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+              Text { text: StageBridge.behavior-clock; font-family: Tokens.font-mono; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
             }
             HorizontalLayout {
               Text { horizontal-stretch: 1; text: "Cross-Item Next"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
-              Text { text: "Show Next Item"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+              Text { text: StageBridge.behavior-cross-item; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
             }
             HorizontalLayout {
               Text { horizontal-stretch: 1; text: "Target Monitor"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-muted; vertical-alignment: center; }
-              Text { text: "Automatic (next free display)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
+              Text { text: StageBridge.behavior-monitor; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-primary; vertical-alignment: center; }
             }
           }
           Rectangle { height: 1px; background: Tokens.border-subtle; }

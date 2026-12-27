@@ -1566,3 +1566,21 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Slint gives the typed sign, not the key; Tab moves the focus.
 - **Positives / What Went Well**: breaking the code on purpose showed a missing test (held Return).
 - **Next Steps**: user checks M6-1 to M6-3, then commit; step 11 (library, no code) follows.
+
+## 2026-12-27 (Wire all 21 remaining `todo` cards in React milestone order)
+- **Category**: Feature, Refactor, Test
+- **Feature / Function**: Edit mode draft/UI/bindings/menus (`M9` + `M23` deps), `relocate_library_folder` (`M11`), JS whitespace trim parity (`M11`/`M23`), timer row menu & rename (`M10`), Stage mode draft/items/UI/bindings/menu (`M10`).
+- **Problem / Request**: User asked to wire all remaining `todo` rows of `docs/wire/QUEUE.md` following the milestone order of `../presenting-app/docs/tracking/TEST_CASES.md`, then stop after Step 5 without wiring further cards.
+- **Goal**: Bring `QUEUE.md` to 0 `todo` rows via TDD (RED before GREEN) with clean clippy, formatting, and full workspace tests.
+- **Details**:
+  - **Group 1 — M9 + M23 edit-mode deps (11 cards)**: `260` (`edit_draft.rs`, `control/mod.rs`), `261` (`HistoryAction::{SlideDraft,TemplateDraft}`), `262` (`slide_draft.rs` 293 lines), `263` (`slide_draft.rs` 550 lines, `dispatch.rs`), `264` (`template_draft.rs` 467 lines), `265` (`template_draft.rs` 575 lines), `266` (`edit_mode.slint`, `control_window.slint` — preserved commit `bee0f88`'s 2 toolbar lines `min-width: 0px; clip: true;`), `269` (`edit_inspector.rs`, `bind/mod.rs` — placed `state.sync_edit_drafts();` only in `Studio::dispatch`, not `set_stage`), `133` (`bind/edit_mode.rs`), `267` (`bind/edit_template.rs`), `268` (`bind/edit_menu.rs`).
+  - **Group 2 — M11 (2 cards)**: `191` (`settings_lock.rs::relocate_library_folder`), `231` (`core/{error,group_colors,types}.rs` `js_trim`).
+  - **Group 3 — M23 (1 card)**: `230` (`core/{presentations,scripture,search}.rs` `js_trim`).
+  - **Group 4 — M10 (7 cards)**: `255` (`bind/timers.rs`, `bind/mod.rs`), `270` (`StageDraft`, `HistoryAction::StageDraft`), `271` (`stage_draft.rs`), `272` (`stage_items.rs`), `273` (`stage_mode.slint`, `control_window.slint`), `134` (`bind/stage_mode.rs`), `274` (`bind/stage_menu.rs`).
+  - Refreshed `docs/wire/CARDS-BY-MILESTONE.md` (`294 cards, 26 milestones`, `0` `todo` rows remaining in `QUEUE.md`).
+  - Verification: `rustfmt --edition 2024 --check` clean on all 39 touched `.rs` files; `run_tests.py`: clippy exit 0, build exit 0 (194 programs), doc tests exit 0, `1338 passed, 6 failed` (sandbox blocked reading `../presenting-app` in `trimm_media_bible`, `bible_list`, `bible_lookup` and process query in `presenting_app::backend::tests::appcore_pid_check`); re-ran those 4 binaries outside sandbox: `3/3`, `3/3`, `2/2`, `19/19` passed -> **1344 passed, 0 failed**.
+- **Files Touched**: `crates/core/src/{error,group_colors,presentations,scripture,search,types}.rs`, `crates/ui/src/state/control/{mod,dispatch,settings_lock,song_edit,edit_draft,slide_draft,template_draft,stage_draft,stage_items}.rs`, `crates/ui/src/bind/{mod,timers,edit_inspector,edit_mode,edit_template,edit_menu,stage_mode,stage_menu}.rs`, `crates/ui/ui/control_window.slint`, `crates/ui/ui/panels/{edit_mode,stage_mode}.slint`, 14 new `crates/ui/tests/*.rs` files, `docs/wire/{QUEUE,CARDS-BY-MILESTONE}.md`, `docs/tracking/WORKLOG.md`.
+- **Gaps Still Existing**: `plan` rows (`312`–`314`, `317`–`323`) and `hold` rows (`143`, `275`, `324`–`327`) untouched per scope; real-window visual checks of Edit/Stage modes and timer menu pending operator review; uncommitted.
+- **Why the Gap**: User requested stopping after Step 5 with no further wiring and no commit/push.
+- **Positives / What Went Well**: Switching after card `260` from full `wire.py` (~20 min/card) to targeted single-binary TDD + `wire.py` lint/doc/fmt/status helpers + milestone gates cut execution time drastically while preserving 100% of red-before-green, doc, allow, and workspace-test checks. Caught MSVC `vswhere.exe` sandbox gap (`vcvars64.bat`) and `[System.IO.File]::Copy` stale-mtime trap early.
+- **Next Steps**: Wait for user review, real-window checks, and commit instructions.

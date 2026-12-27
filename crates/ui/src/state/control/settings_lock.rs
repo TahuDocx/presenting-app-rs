@@ -154,6 +154,43 @@ impl ControlState {
     }
   }
 
+  /// Relocates the active library folder, resets the live song/deck, and reloads every library list
+  /// (`control-store.ts` `relocateLibraryFolder`); returns `true` on success.
+  pub fn relocate_library_folder(
+    &mut self,
+    be: &dyn Backend,
+    library_folder: Option<&str>,
+  ) -> bool {
+    let result = match be.relocate_library_folder(library_folder) {
+      Ok(result) => result,
+      Err(err) => {
+        self.toasts.report_app_error(
+          be,
+          &err,
+          Some("Failed to relocate library folder"),
+          self.now_ms,
+        );
+        return false;
+      }
+    };
+    self.settings.machine = result.machine;
+    self.settings.library = result.library;
+    self.library_lock = result.lock_status;
+    self.active_song = None;
+    self.active_song_slug = None;
+    self.active_deck = None;
+    self.active_slide_index = None;
+    self.selected_slide_index = None;
+    self.status_message = format!("Library folder set to {}", result.library_dir);
+    self.load_shortcuts(be);
+    self.load_section_types(be);
+    self.load_songs(be);
+    self.load_media(be);
+    self.load_playlists(be);
+    self.load_templates(be);
+    true
+  }
+
   /// React `loadFontCatalog`; failures are silent.
   pub fn load_font_catalog(&mut self, be: &dyn Backend) {
     if let Ok(catalog) = be.list_fonts() {

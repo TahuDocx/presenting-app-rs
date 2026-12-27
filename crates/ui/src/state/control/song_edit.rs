@@ -294,10 +294,11 @@ impl ControlState {
         lyrics_raw,
         base,
       } => self.apply_saved_song(be, lyrics_raw, base).is_some(),
+      HistoryAction::SlideDraft { .. } | HistoryAction::TemplateDraft { .. } => false,
       HistoryAction::SongArrangement { slug, arrangement } => self
         .apply_arrangement(be, slug, arrangement.as_deref())
         .is_some(),
-      HistoryAction::Playlist { .. } => false,
+      HistoryAction::Playlist { .. } | HistoryAction::StageDraft { .. } => false,
     }
   }
 }

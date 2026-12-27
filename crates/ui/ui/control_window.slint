@@ -39,6 +39,8 @@ import { InspectorPanel } from "./panels/inspector_panel.slint";
 import { BottomBinPanel } from "./panels/bottom_bin.slint";
 import { EditModePanel } from "./panels/edit_mode.slint";
 import { StageModePanel } from "./panels/stage_mode.slint";
+export { StageBoxData, StageBridge, StagePaletteData } from "./panels/stage_mode.slint";
+export { EditBoxData, EditBridge, EditLayerData, EditThumbData } from "./panels/edit_mode.slint";
 import { TemplatesBridge } from "./panels/bin_templates.slint";
 export { DragBridge } from "./drag.slint";
 export { TemplatesBridge }
@@ -647,6 +649,7 @@ export component ControlWindow inherits Window {
             root.open-context-menu(x, y, edit-panel.edit-target == 0 ? "edit-slide-layer" : "edit-template-layer", idx);
           }
           slide-thumb-context-menu(idx, x, y) => { root.open-context-menu(x, y, "edit-slide-thumb", idx); }
+          add-menu-requested(x, y) => { root.open-context-menu(x, y, "edit-add-element", -1); }
           input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
         }
 

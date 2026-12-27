@@ -15,8 +15,9 @@ use presenting_core::types::{
 };
 use slint::ComponentHandle;
 
-use super::{Studio, sync_rows};
-use crate::generated::TimerRowData;
+use super::service_menu::{icon, menu_item, menu_separator};
+use super::{RowMenu, Studio, sync_rows};
+use crate::generated::{TimerRowData, UiContextMenuItem};
 use crate::state::control::ControlState;
 use crate::state::control::timers::TimerConfigPatch;
 use crate::{ControlWindow, TimersBridge};
@@ -46,6 +47,8 @@ thread_local! {
 struct View {
   /// The timer in the adjust pane, as last written to its fields.
   shown: Option<Shown>,
+  /// Row whose rename the menu asked for.
+  rename: Option<usize>,
 }
 
 /// The values the fields are made from, and the text the fields were last given or saved with.
@@ -205,6 +208,12 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_header_running(header.is_some_and(|t| t.status == TimerStatus::Running));
 
   VIEW.with_borrow_mut(|view| {
+    if let Some(index) = view.rename.take()
+      && let Some(timer) = state.timers.get(index)
+    {
+      bridge.set_rename_draft(label(timer).into());
+      bridge.set_renaming_index(i32::try_from(index).unwrap_or(-1));
+    }
     let Some(timer) = selected(state) else {
       return;
     };
@@ -457,4 +466,79 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       commit(&window, &st);
     }
   });
+  let st = Rc::clone(studio);
+  bridge.on_rename_started(move |index| {
+    VIEW.with_borrow_mut(|view| view.rename = usize::try_from(index).ok());
+    st.dispatch(|_, _| {});
+  });
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  bridge.on_rename_committed(move || {
+    let Some(window) = weak.upgrade() else {
+      return;
+    };
+    let bridge = window.global::<TimersBridge>();
+    let index = bridge.get_renaming_index();
+    // Cleared first: the editor loses the focus when it goes and reports once more.
+    bridge.set_renaming_index(-1);
+    let name = bridge.get_rename_draft();
+    st.dispatch(move |state, be| {
+      if let Some(timer) = timer_at(state, index) {
+        state.rename_timer(be, &timer.id, &name);
+      }
+    });
+  });
+}
+
+/// The menu of a timer row.
+pub(super) const MENU: RowMenu = RowMenu {
+  kind: "timer",
+  items,
+  run,
+};
+
+fn items(state: &ControlState, index: i32) -> Vec<UiContextMenuItem> {
+  let Some(timer) = timer_at(state, index) else {
+    return Vec::new();
+  };
+  let mut list = vec![menu_item("rename-timer", "Rename…", b""), menu_separator()];
+  if timer.kind != TimerKind::Clock {
+    list.push(if timer.status == TimerStatus::Running {
+      menu_item("start-pause", "Pause", icon!("player-pause"))
+    } else {
+      menu_item("start-pause", "Start", icon!("player-play"))
+    });
+    list.push(menu_item("reset", "Reset", icon!("refresh")));
+    list.push(menu_separator());
+  }
+  let output = if timer.show_on_output {
+    "Hide on Output"
+  } else {
+    "Show on Output"
+  };
+  let stage = if timer.show_on_stage {
+    "Hide on Stage"
+  } else {
+    "Show on Stage"
+  };
+  list.push(menu_item("toggle-output", output, b""));
+  list.push(menu_item("toggle-stage", stage, b""));
+  let hide = menu_item("hide-everywhere", "Hide Everywhere", icon!("eye-off"));
+  list.push(hide);
+  list
+}
+
+fn run(state: &mut ControlState, be: &dyn Backend, index: i32, id: &str) {
+  let Some(timer) = timer_at(state, index) else {
+    return;
+  };
+  match id {
+    "rename-timer" => VIEW.with_borrow_mut(|view| view.rename = usize::try_from(index).ok()),
+    "start-pause" => state.toggle_timer_start_pause(be, Some(&timer.id), state.now_ms),
+    "reset" => state.reset_timer_by_id(be, Some(&timer.id)),
+    "toggle-output" => configure(state, be, Some(index), flip_output),
+    "toggle-stage" => configure(state, be, Some(index), flip_stage),
+    "hide-everywhere" => state.hide_timer_by_id(be, &timer.id),
+    _ => {}
+  }
 }
