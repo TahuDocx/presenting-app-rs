@@ -51,6 +51,8 @@ ttf-parser = "0.25" # dev-only: checks bundled font family names (already in the
 # ~40-80 ms without, ~12-25 ms with; bench: `presenting-app` example `big_lists`, 2026-12-24).
 [profile.dev]
 debug = false
+# The cache took 4 GB, and `cargo run` built everything again that the tests had built without it.
+incremental = false
 
 [profile.dev.package."*"]
 opt-level = 2
