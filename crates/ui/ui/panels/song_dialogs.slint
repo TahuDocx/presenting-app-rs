@@ -1,5 +1,6 @@
-// ui/panels/song_dialogs.slint -- New Song and Song Properties dialogs (React NewSongModal.tsx, SongPropertiesModal.tsx).
-// Layer: ui  Rank: 3 (feature panel; `ui::bind::song_dialogs` connects it to the state)
+// ui/panels/song_dialogs.slint -- New Song, Quick Edit and Song Properties dialogs (React NewSongModal.tsx, QuickEditModal.tsx,
+// SongPropertiesModal.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::song_dialogs` and `ui::bind::quick_edit` connect it to the state)
 // Invariant: the fields live here while the dialog is open; Rust fills them when it opens.
 
 import { Tokens } from "../tokens.slint";
@@ -53,6 +54,20 @@ export global SongProperties {
   callback tag-edited();
   callback add-tag();
   callback remove-tag(int);
+  callback confirmed();
+  callback cancelled();
+}
+
+export global QuickEdit {
+  in property <bool> open: false;
+  in property <string> title: "";
+  in property <string> summary: "";
+  in property <int> max-lines: 0; // 0: the song has no limit of its own
+  in property <bool> can-save: false;
+  in-out property <string> lyrics: "";
+
+  callback edited();
+  callback format-clicked();
   callback confirmed();
   callback cancelled();
 }
@@ -403,10 +418,61 @@ component SongPropertiesForm inherits Rectangle {
   }
 }
 
+component QuickEditForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => { field.focus(); }
+
+  UiModal {
+    open: true;
+    dialog-width: 680px;
+    title: QuickEdit.title;
+    description: "Edit canonical lyrics.txt ([Section], blank lines between slides, @note:, @dwell:). Live output updates when you re-select a slide.";
+    extra-label: "Format Lyrics";
+    confirm-label: "Save Lyrics";
+    confirm-disabled: !QuickEdit.can-save;
+    extra-clicked => { QuickEdit.format-clicked(); }
+    confirmed => { QuickEdit.confirmed(); }
+    cancelled => { QuickEdit.cancelled(); }
+
+    HorizontalLayout {
+      height: 20px;
+      spacing: 8px;
+      UiBadge { text: QuickEdit.summary; mono: true; }
+      Rectangle { horizontal-stretch: 1; }
+      if QuickEdit.max-lines > 0: Text {
+        text: "Max lines / slide: " + QuickEdit.max-lines;
+        font-family: Tokens.font-ui;
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+        vertical-alignment: center;
+      }
+    }
+
+    field := UiTextarea {
+      label: "Lyrics (canonical lyrics.txt)";
+      box-height: 270px; // React: 14 rows of 18 px, 8 px padding, 1 px border
+      text-family: Tokens.font-mono;
+      pad-x: 10px;
+      pad-y: 8px;
+      placeholder: "[Verse 1]\nLine one\nLine two";
+      text <=> QuickEdit.lyrics;
+      edited => { QuickEdit.edited(); }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+  }
+}
+
 export component SongDialogs inherits Rectangle {
   callback input-context-menu(length, length);
 
   if NewSong.open: NewSongForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+
+  if QuickEdit.open: QuickEditForm {
     width: root.width;
     height: root.height;
     input-context-menu(x, y) => { root.input-context-menu(x, y); }

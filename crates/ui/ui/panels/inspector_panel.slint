@@ -1,6 +1,7 @@
 // ui/panels/inspector_panel.slint -- Right-bottom Inspector (1:1 Electron InspectorPanel.tsx + ArrangementEditor.tsx).
 // Layer: ui  Rank: 5 (composes primitives/*, models, and Tokens)
 
+import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { ArrangementChipData, SectionGroupRowData } from "../models.slint";
 import { UiBadge, UiButton, UiDivider, UiIconButton, UiSelect, UiTabs, UiVScroll } from "../primitives/mod.slint";
@@ -48,6 +49,9 @@ export global InspectorBridge {
   callback tab-selected(int);
   callback type-selected(int, int); // row, option
   callback move-section(int, int); // from, to
+  // While a section is held: its row and the row it would take, both -1 otherwise.
+  in-out property <int> held-section: -1;
+  in-out property <int> section-target: -1;
   callback remove-section(int);
   callback add-section(string);
   callback reset-arrangement();
@@ -138,8 +142,9 @@ export component InspectorPanel inherits Rectangle {
 
     Rectangle { height: 8px; } // React: the scroll container (and its bar) starts 8 px below the tab divider
 
-    UiVScroll {
+    scroll := UiVScroll {
       vertical-stretch: 1;
+      drags: false; // else a long list takes the drag of a section for scrolling
       classic: true; // React .ui-tabs-panel overflow:auto -> native 15 px scrollbar
       content-h: tab-col.preferred-height;
 
@@ -231,6 +236,9 @@ export component InspectorPanel inherits Rectangle {
             }
           }
 
+          Rectangle {
+            height: InspectorBridge.arrangement.length * 36px - 4px;
+
           VerticalLayout {
             spacing: 4px;
             for item[idx] in InspectorBridge.arrangement: Rectangle {
@@ -239,6 +247,15 @@ export component InspectorPanel inherits Rectangle {
               background: Tokens.bg-surface;
               border-width: 1px;
               border-color: Tokens.border-subtle;
+              opacity: idx == InspectorBridge.held-section && sections-drop.has-drag ? 0.5 : 1;
+
+              // Under the buttons, which keep their own clicks
+              DragArea {
+                enabled: !InspectorBridge.read-only;
+                data: DragBridge.payload("section", idx);
+                allow-move: true;
+                TouchArea { mouse-cursor: InspectorBridge.read-only ? MouseCursor.default : MouseCursor.grab; }
+              }
 
               HorizontalLayout {
                 padding-left: 7px;
@@ -297,6 +314,65 @@ export component InspectorPanel inherits Rectangle {
                     icon-size: 12px;
                     clicked => { InspectorBridge.remove-section(idx); }
                   }
+                }
+              }
+            }
+          }
+
+            // The held section takes the place of the row under the pointer; the line shows the side it comes to.
+            if sections-drop.has-drag && InspectorBridge.section-target >= 0
+              && InspectorBridge.section-target != InspectorBridge.held-section: Rectangle {
+              y: InspectorBridge.section-target * 36px + (InspectorBridge.section-target > InspectorBridge.held-section ? 33px : -3px);
+              height: 2px;
+              background: Tokens.info-fg;
+            }
+
+            // It takes only drags; clicks go through to the rows.
+            sections-drop := DropArea {
+              private property <data-transfer> held;
+              private property <length> held-y;
+              // Place in the part of the panel that is shown; near its edges the rows scroll.
+              private property <length> shown-y: self.absolute-position.y + self.held-y - scroll.absolute-position.y;
+              private property <length> scroll-step: !self.has-drag || InspectorBridge.held-section < 0 ? 0px
+                : self.shown-y < 24px && InspectorBridge.section-target > 0 ? -5px
+                : self.shown-y > scroll.height - 24px && InspectorBridge.section-target < InspectorBridge.arrangement.length - 1 ? 5px
+                : 0px;
+
+              function aim() {
+                InspectorBridge.held-section = DragBridge.section-row(self.held);
+                InspectorBridge.section-target = InspectorBridge.held-section < 0 ? -1
+                  : clamp(floor(self.held-y / 36px), 0, InspectorBridge.arrangement.length - 1);
+              }
+
+              can-drop(event) => {
+                self.held = event.data;
+                self.held-y = event.position.y;
+                self.aim();
+                return InspectorBridge.held-section < 0 ? DragAction.none : event.proposed-action;
+              }
+              dropped(event) => {
+                self.held-y = event.position.y;
+                self.aim();
+                if (InspectorBridge.held-section >= 0 && InspectorBridge.section-target != InspectorBridge.held-section) {
+                  InspectorBridge.move-section(InspectorBridge.held-section, InspectorBridge.section-target);
+                }
+                InspectorBridge.section-target = -1;
+                return event.proposed-action;
+              }
+              changed has-drag => {
+                if (!self.has-drag) {
+                  InspectorBridge.section-target = -1;
+                }
+              }
+
+              Timer {
+                interval: 16ms;
+                running: sections-drop.scroll-step != 0px;
+                triggered => {
+                  let before = scroll.scroll-y;
+                  scroll.scroll-to(clamp(scroll.scroll-y + sections-drop.scroll-step, 0px, max(0px, scroll.content-h - scroll.height)));
+                  sections-drop.held-y += scroll.scroll-y - before;
+                  sections-drop.aim();
                 }
               }
             }

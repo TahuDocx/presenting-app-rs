@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I15, I18, I20 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I16, I18, I20 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -19,12 +19,6 @@ from 2026-12-26 to 2026-12-28.
   the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
 
-### I16. Arrangement sections cannot be dragged
-
-- **Seen** 2026-12-26 (user).
-- **Expected**, as in the React app: a section dragged in Inspector > Arrangement changes the order.
-- **Actual**: nothing happens. Planned for step 16 of the fix plan. Every other drag was checked by the user on 2026-12-26.
-
 ### I17. Dialogs are missing: their buttons and menu items do nothing
 
 - **Seen** 2026-12-26 (user: the unchecked items in [TEST_CASES.md](TEST_CASES.md) are not in the app). The list is
@@ -36,7 +30,6 @@ from 2026-12-26 to 2026-12-28.
 
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
-| Quick Edit | right-click a song or slide | |
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
 | Settings | File > Settings…, `Ctrl+,` | |
 | Wireless Remote | title bar, Window menu | |

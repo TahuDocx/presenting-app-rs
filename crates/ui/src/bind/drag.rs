@@ -1,5 +1,6 @@
-//! ui::bind::drag -- drags inside the window: into and within the Service Plan, media onto a slide
-//! (React `ServicePanel.tsx` `applyServiceDrop`, `SlidesGrid.tsx` `handleSlideDrop`).
+//! ui::bind::drag -- drags inside the window: into and within the Service Plan, media onto a slide, sections
+//! within the arrangement (React `ServicePanel.tsx` `applyServiceDrop`, `SlidesGrid.tsx` `handleSlideDrop`,
+//! `ArrangementEditor.tsx`).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
 //! Invariant: a drag carries the item's name, not the item; the item is looked up when it is dropped,
 //! so one that is gone by then does nothing.
@@ -12,7 +13,7 @@ use presenting_core::media::MediaItem;
 use presenting_core::ports::Backend;
 use slint::{ComponentHandle, DataTransfer, SharedString};
 
-use super::{Studio, bible, service, slides_menu};
+use super::{Studio, bible, inspector, service, slides_menu};
 use crate::state::control::ControlState;
 use crate::{ControlWindow, DragBridge};
 
@@ -32,6 +33,8 @@ enum Dragged {
   Verse(i32),
   /// Row of the Service Plan.
   Row(usize),
+  /// Row of the open song's arrangement.
+  Section(usize),
 }
 
 fn payload(kind: &str, key: &str) -> DataTransfer {
@@ -56,6 +59,11 @@ fn dragged(state: &ControlState, data: &DataTransfer) -> Option<Dragged> {
       media.cloned().map(Dragged::Media)
     }
     "verse" => key.parse().ok().map(Dragged::Verse),
+    "section" => {
+      let row = key.parse().ok()?;
+      let count = inspector::current_order(state).len();
+      (row < count && !state.library_lock.read_only).then_some(Dragged::Section(row))
+    }
     "service" => {
       let items = &state.active_playlist.as_ref()?.items;
       let row = items.iter().position(|item| item.id == key);
@@ -74,7 +82,7 @@ fn service_gap(state: &ControlState, data: &DataTransfer, row: i32, after: bool)
   let insert = insert_index(usize::try_from(row).ok(), after);
   let len = plan_len(state);
   match dragged(state, data) {
-    None => REFUSED,
+    None | Some(Dragged::Section(_)) => REFUSED,
     Some(Dragged::Row(from)) if moved_to(from, insert, len) == from => STAYS,
     Some(_) => i32::try_from(insert.unwrap_or(len)).unwrap_or(STAYS),
   }
@@ -87,7 +95,7 @@ fn drop_on_service(
   insert: Option<usize>,
 ) {
   match dragged(state, data) {
-    None => {}
+    None | Some(Dragged::Section(_)) => {}
     Some(Dragged::Song(song)) => state.add_song_to_service(be, &song, insert),
     Some(Dragged::Deck(deck)) => state.add_presentation_to_service(be, &deck, insert),
     Some(Dragged::Media(media)) => state.add_media_to_service(be, &media, insert),
@@ -121,6 +129,14 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bridge.on_service_row(move |data| {
     let row = match dragged(&st.state(), &data) {
       Some(Dragged::Row(row)) => Some(row),
+      _ => None,
+    };
+    service::row_number(row)
+  });
+  let st = Rc::clone(studio);
+  bridge.on_section_row(move |data| {
+    let row = match dragged(&st.state(), &data) {
+      Some(Dragged::Section(row)) => Some(row),
       _ => None,
     };
     service::row_number(row)

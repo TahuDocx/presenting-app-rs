@@ -13,7 +13,7 @@ use presenting_core::content::Song;
 use presenting_core::workspace::BottomBinTabId;
 use presenting_ui::bind::Studio;
 use presenting_ui::state::control::ViewMode;
-use presenting_ui::{BibleBridge, ControlWindow};
+use presenting_ui::{BibleBridge, ControlWindow, InspectorBridge};
 use serde_json::{Value, json};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model};
@@ -185,6 +185,108 @@ fn a_song_lands_before_or_after_the_row_under_the_mouse() {
     ["Alpha", "Psalm Song", "Bravo", "Charlie", "Build Song"]
   );
   assert_eq!(undo_steps(&studio), 2);
+}
+
+/// The Inspector on the arrangement of a song with these sections.
+fn open_arrangement(sections: usize) -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
+  let (backend, window, studio) = open(&["Alpha"]);
+  let labels = (1..=sections).map(|number| format!("Part {number}"));
+  let sections: Vec<Value> = labels
+    .map(|label| json!({"id": label, "label": label, "type": "verse", "slides": []}))
+    .collect();
+  let song = json!({"schemaVersion": 1, "slug": "psalm", "title": "Psalm Song", "tags": [],
+    "collections": [], "lyricsRaw": "", "sections": sections});
+  backend.ok("setSongArrangement", song.clone());
+  studio.dispatch(move |state, _| {
+    state.active_song = Some(serde_json::from_value(song).unwrap());
+    state.inspector_tab = presenting_core::workspace::InspectorTabId::Arrangement;
+  });
+  settle();
+  (backend, window, studio)
+}
+
+fn saved_order(backend: &FakeBackend) -> Option<Value> {
+  let calls = backend.calls_to("setSongArrangement");
+  calls.last().map(|call| call[1].clone())
+}
+
+#[test]
+fn a_section_dropped_on_another_takes_its_place() {
+  let (backend, window, studio) = open_arrangement(4);
+  let chip = |label| on(&window, label, 0.5);
+  hold(&window, chip("Part 1"), chip("Part 3"));
+  settle();
+  let bridge = window.global::<InspectorBridge>();
+  assert_eq!(
+    (bridge.get_held_section(), bridge.get_section_target()),
+    (0, 2)
+  );
+  release(&window, chip("Part 3"), LEFT);
+  settle();
+  let order = json!(["Part 2", "Part 3", "Part 1", "Part 4"]);
+  assert_eq!(saved_order(&backend), Some(order));
+  assert_eq!(undo_steps(&studio), 1);
+  assert_eq!(bridge.get_section_target(), -1);
+}
+
+#[test]
+fn a_section_goes_up_too_and_stays_on_its_own_place() {
+  let (backend, window, _studio) = open_arrangement(4);
+  let chip = |label| on(&window, label, 0.5);
+  drag(&window, chip("Part 2"), chip("Part 2"));
+  assert_eq!(saved_order(&backend), None);
+  drag(&window, chip("Part 4"), chip("Part 2"));
+  let order = json!(["Part 1", "Part 4", "Part 2", "Part 3"]);
+  assert_eq!(saved_order(&backend), Some(order));
+}
+
+#[test]
+fn sections_and_other_items_do_not_mix() {
+  let (backend, window, studio) = open_arrangement(3);
+  // A section is nothing for the Service Plan, a song nothing for the arrangement.
+  drag(
+    &window,
+    on(&window, "Part 1", 0.5),
+    on(&window, "Alpha", 1.0),
+  );
+  assert_eq!(titles(&window), ["Alpha"]);
+  drag(
+    &window,
+    on(&window, "Build Song", 0.5),
+    on(&window, "Part 1", 0.5),
+  );
+  assert_eq!(saved_order(&backend), None);
+  // A read-only library keeps its order.
+  studio.dispatch(|state, _| state.library_lock.read_only = true);
+  settle();
+  drag(
+    &window,
+    on(&window, "Part 1", 0.5),
+    on(&window, "Part 2", 0.5),
+  );
+  assert_eq!(saved_order(&backend), None);
+}
+
+#[test]
+fn a_long_arrangement_scrolls_while_a_section_is_held() {
+  let (backend, window, _studio) = open_arrangement(20);
+  let first = on(&window, "Part 1", 0.5);
+  // The Inspector ends at the bottom bin's splitter.
+  let end = LogicalPosition::new(first.x, 625.0);
+  hold(&window, first, end);
+  for _ in 0..200 {
+    mock_elapsed_time(Duration::from_millis(16));
+  }
+  assert!(ElementHandle::find_by_accessible_label(&window, "Part 20").count() > 0);
+  release(&window, end, LEFT);
+  settle();
+  let order = saved_order(&backend).expect("dropped");
+  let at = order
+    .as_array()
+    .unwrap()
+    .iter()
+    .position(|label| label == "Part 1");
+  assert_eq!(at, Some(19), "{order}");
 }
 
 #[test]

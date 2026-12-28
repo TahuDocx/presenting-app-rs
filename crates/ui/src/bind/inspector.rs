@@ -148,7 +148,7 @@ fn groups(state: &ControlState) -> impl Iterator<Item = &Section> {
 }
 
 /// The arrangement of the open song, or its sections in file order.
-fn current_order(state: &ControlState) -> Vec<String> {
+pub(super) fn current_order(state: &ControlState) -> Vec<String> {
   let Some(song) = &state.active_song else {
     return Vec::new();
   };

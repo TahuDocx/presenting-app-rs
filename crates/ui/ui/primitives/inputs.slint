@@ -189,6 +189,7 @@ export component UiTextarea inherits VerticalLayout {
   in property <string> placeholder: "";
   in property <length> box-height: 76px;
   in property <length> text-px: 12px; // React edit-mode inspector textarea uses 13 px
+  in property <string> text-family: Tokens.font-ui;
   in property <length> pad-x: 8px;
   in property <length> pad-y: 6px;
   forward-focus: area; // lets a dialog call focus() on the field
@@ -258,7 +259,7 @@ export component UiTextarea inherits VerticalLayout {
       single-line: false;
       wrap: word-wrap;
       text <=> root.text;
-      font-family: Tokens.font-ui;
+      font-family: root.text-family;
       font-size: root.text-px;
       color: Tokens.text-primary;
       selection-background-color: Tokens.accent-subtle;

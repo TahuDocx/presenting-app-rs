@@ -54,8 +54,8 @@ export { SlidesBridge } from "./panels/slides_panel.slint";
 export { ServiceBridge } from "./panels/service_panel.slint";
 import { SongsBridge } from "./panels/bin_songs.slint";
 import { NameDialog, NameDialogView } from "./panels/name_dialog.slint";
-import { NewSong, SongDialogs, SongProperties } from "./panels/song_dialogs.slint";
-export { NewSong, SongProperties }
+import { NewSong, QuickEdit, SongDialogs, SongProperties } from "./panels/song_dialogs.slint";
+export { NewSong, QuickEdit, SongProperties }
 import { NoteDialog, ServiceDialogs } from "./panels/service_dialogs.slint";
 import { ShortcutsBridge, ShortcutsDialog } from "./panels/shortcuts_dialog.slint";
 import { BackupBridge, BackupDialog } from "./panels/backup_dialog.slint";
@@ -216,7 +216,7 @@ export component ControlWindow inherits Window {
   }
 
   // A closed dialog gives the keyboard back to the shortcuts.
-  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || BackupBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || QuickEdit.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || BackupBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
   changed dialog-open => {
     if (!root.dialog-open) {

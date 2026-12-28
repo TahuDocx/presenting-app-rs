@@ -2,7 +2,7 @@
 // Layer: ui  Rank: 4 (global only; `ui::bind::drag` answers every callback)
 
 export global DragBridge {
-  // What a drag carries: `kind` song, deck, media, verse or service, and that item's slug, id or row.
+  // What a drag carries: `kind` song, deck, media, verse, service or section, and that item's slug, id or row.
   pure callback payload(kind: string, key: string) -> data-transfer;
   // Gap of the Service Plan the drop goes to (0 is above the first row); `row` -1 is the free space.
   // -1: the item stays where it is, -2: the plan does not take it.
@@ -13,4 +13,6 @@ export global DragBridge {
   // Can this become the background of slide `index`?
   callback slide-accepts(data: data-transfer, index: int) -> bool;
   callback dropped-on-slide(data: data-transfer, index: int);
+  // Row of the arrangement that is being dragged, -1 for anything else.
+  callback section-row(data: data-transfer) -> int;
 }

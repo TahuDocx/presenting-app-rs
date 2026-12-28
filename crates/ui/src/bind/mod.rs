@@ -43,6 +43,7 @@ mod overlays;
 mod presentations;
 mod preview;
 mod preview_menu;
+mod quick_edit;
 mod service;
 mod service_dialogs;
 mod service_menu;
@@ -546,6 +547,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   inspector::wire(window, studio);
   songs::wire(window, studio);
   song_dialogs::wire(window, studio);
+  quick_edit::wire(window, studio);
   presentations::wire(window, studio);
   media::wire(window, studio);
   backup_dialog::wire(window, studio);
@@ -578,6 +580,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   inspector::refresh(window, state);
   songs::refresh(window, state);
   song_dialogs::refresh(window, state);
+  quick_edit::refresh(window, state);
   presentations::refresh(window, state);
   media::refresh(window, state);
   backup_dialog::refresh(window, state);

@@ -1664,3 +1664,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: a backup holds only the library folder.
 - **Positives / What Went Well**: the test that clicks the label found the checkbox defect.
 - **Next Steps**: M33-1 to M33-4 checked by the user on 2026-12-28; step 16 (Quick Edit, Settings) follows.
+
+## 2026-12-28 (Quick Edit and arrangement drag)
+- **Category**: Feature, Test
+- **Feature / Function**: Quick Edit dialog, dragging sections in Inspector > Arrangement (M11).
+- **Problem / Request**: User: step 16 of the fix plan; it is split into four stops, this is the first (I17 Quick Edit, I16).
+- **Goal**: lyrics can be changed as text during a service, and sections change their order by dragging, as in React.
+- **Details**:
+  - Quick Edit shows lyrics.txt with the number of sections and slides. Format Lyrics gives React's text. Saving is one undo
+    step; a failed save keeps the text; a read-only library cannot be saved.
+  - A held section takes the place of the row it is dropped on; a line shows where. A long list scrolls near its edges.
+  - The Inspector no longer scrolls by dragging with the mouse, only by wheel and scrollbar, because that took the drag.
+  - Checked in the real window: the dialog, and a drag that reached the song file.
+- **Gaps Still Existing**: Settings and the clicker badge (16b to 16d).
+- **Why the Gap**: Settings has 9 tabs and is checked in parts.
+- **Positives / What Went Well**: the test with 20 sections found that a long list could not be dragged.
+- **Next Steps**: checked by the user on 2026-12-28; 16b (Settings) follows.
