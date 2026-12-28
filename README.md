@@ -61,4 +61,6 @@ cargo test --workspace                                   # Run all unit, integra
 
 ## License
 
-**GNU General Public License v3.0 (`GPL-3.0`)**.
+**GNU General Public License v3.0 (`GPL-3.0`)**. Full text: [LICENSE.md](LICENSE.md).
+
+The bundled fonts in [resources/fonts/](resources/fonts/) are under the SIL Open Font License 1.1; each font folder holds its own `OFL.txt`. The Tabler icons in [resources/icons/tabler/](resources/icons/tabler/) are under the MIT License; see the `LICENSE` file there.
