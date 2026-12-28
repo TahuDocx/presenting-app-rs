@@ -50,7 +50,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   so Slint drew 500 as 400 and 600 as 700; two rounds matched sizes and colours and missed it.
 - 2026-12-15: Give every Slint `Text` an explicit size (or put it in a layout) and screenshot the real Skia window after UI changes; headless tests do not prove rendering. Why: an implicitly sized label rendered as a 3 px sliver on screen while the headless backend measured it 71 px wide.
 - 2026-12-15: To bring an already-visible Slint window to the front, call winit `focus_window()` via `slint::winit_030::WinitWindowAccessor`; `show()` alone does nothing. Why: second-instance focus handoff arrived but never raised the first window (M0-3).
-- 2026-12-15: In one test binary, call `i_slint_backend_testing::init_no_event_loop()` and `app::startup::start()` (global tracing subscriber) at most once; group headless scenarios into one `#[test]`. Why: a second init panicked `AlreadySet` in the M0 E2E file.
+- 2026-12-15: In one test binary, call `i_slint_backend_testing::init_no_event_loop()` and `app::startup::start()` (global tracing subscriber) at most once; group headless scenarios into one `#[test]`. Why: a second init panicked `AlreadySet` in the M0 E2E file. Repeated 2026-12-29: a test called its `open()` helper in a loop; each `#[test]` opens one window, and a test added during a whole check is run alone before the result counts.
 - 2026-12-15: Sum per-binary `cargo test` counts with a tool before writing totals into trackers. Why: wrote "75 tests" for 24+26+17+8+3 = 78.
 - 2026-12-15: Brief haiku agents to paste the red `cargo test` summary line before implementing, and reject a report without it. Why: two haiku agents wrote code and tests in one pass (`shortcuts.rs`, `types.rs`) despite a "TDD order (mandatory)" brief. Repeated 2026-12-19 (card 024, new file written whole in one Write): for new-file cards, brief numbered steps (stubs with `todo!()` + tests, red, then bodies).
 - 2026-12-15: Set workspace `unsafe_code = "deny"`, never `"forbid"`, while any crate uses Slint. Why: Slint-generated code carries `allow(unsafe_code)`; `forbid` made it fail with E0453 and blocked the ui crate.
@@ -135,7 +135,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   hung a command until its 120 s limit. Repeated 2026-12-25: `python - </dev/null` opened no exit either and
   hung for 120 s; give quick read-only commands a 20 s timeout too. Repeated 2026-12-26: `python - <<'X'` with a
   second `</dev/null` hung a window check for 90 s; scripts go in a file, always. Repeated 2026-12-28, four times (no-op `python -` with
-  `</dev/null`, with `&` and with a heredoc): never add a filler command to a call; if there is nothing to run, leave it out.
+  `</dev/null`, with `&` and with a heredoc) and 12-29 (`cat </dev/null`): never add a filler command to a call; if there is nothing to run, leave it out.
 - 2026-12-28: A Chromium probe page checks its own size first (`innerWidth`, `innerHeight`). Why: Windows made the hidden
   1920x1080 window 1032 px high, so every box of React's Stage window came out 0.956 times too small (seen in the picture).
 - 2026-12-26: A tool that runs test programs writes their output to a file, never a pipe
@@ -157,10 +157,10 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   emptied the temp folder; my rewritten `save_wire.sh` put 1,200 log files on the `wire` branch (local, redone).
 - 2026-12-27: A second window is checked in the real app for (0) Alt+F4 on every window, not only our own buttons (12-28: it hid Control
   without a question while Output kept the app running), (1) who has the keyboard after it opens, and after its display
-  goes and comes back (a test build can call the only display a projector), and (2) pictures per second at 1920 px in the
+  goes and comes back (a test build can call the only display a projector; 12-29: keys posted by a script get lost while another
+  program has the keyboard, so test keys headless too), and (2) pictures per second at 1920 px in the
   dev build that the user runs. Reuse Slint pixel buffers: a new full HD one takes 19 ms there, a used one 0.2 ms, one that
-  the window still holds 50 ms. (3) Measure fades, video to video, 24 to
-  60 fps and Control minimized, and count what the window drew (`AfterRendering`), not what was prepared. A quick timer
+  the window still holds 50 ms. (3) Measure fades, video to video, 24 to 60 fps and Control minimized, and count what the window drew (`AfterRendering`), not what was prepared. A quick timer
   makes it worse: Windows draws a window only when no timer is due. Why: 1350
   tests were green while Output took the keys from Control on replug, and every fade paused for 60 ms after hand-over.
 - 2026-12-28: A drag that redraws a picture handles only the newest pointer place after each drawn picture, and changes only its own

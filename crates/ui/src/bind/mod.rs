@@ -21,6 +21,7 @@ use crate::generated::UiContextMenuItem;
 use crate::state::control::ControlState;
 use crate::{ControlWindow, DisplayWindow};
 
+mod audio_panel;
 mod backup_dialog;
 mod bible;
 mod collections;
@@ -296,7 +297,7 @@ impl Studio {
     self.dispatch(|_, _| {});
   }
 
-  /// Change the preview sound, then show its place.
+  /// Change the preview sound or the place of the live one, then show their places.
   fn with_sound(&self, change: impl FnOnce(&mut sound::Sound)) {
     if let Some(sound) = self.sound.borrow_mut().as_mut() {
       change(sound);
@@ -312,6 +313,7 @@ impl Studio {
       return;
     };
     sound.show(&window);
+    audio_panel::show_place(&window, sound.live_position_sec());
     match (sound.is_moving(), self.clip_timer.running()) {
       (true, false) => {
         let me = self.me.clone();
@@ -729,6 +731,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   remote_settings::wire(window, studio);
   slides::wire(window, studio);
   video_panel::wire(window, studio);
+  audio_panel::wire(window, studio);
   slide_pictures::wire(window, studio);
   preview::wire(window, studio);
   inspector::wire(window, studio);
@@ -767,6 +770,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   remote_settings::refresh(window, state);
   slides::refresh(window, state);
   video_panel::refresh(window, state);
+  audio_panel::refresh(window, state);
   preview::refresh(window, state);
   inspector::refresh(window, state);
   songs::refresh(window, state);

@@ -31,6 +31,7 @@ use crate::state::output::OutputStore;
 use crate::state::settings::SettingsState;
 use crate::state::toasts::ToastsState;
 
+mod audio;
 mod backup_recovery;
 mod bible;
 mod canvas_drag;
@@ -398,6 +399,10 @@ pub struct ControlState {
   pub preview_media_id: Option<String>,
   /// `videoVolume`.
   pub video_volume: f64,
+  /// Volume of sounds when they are not muted (not in React).
+  pub audio_volume: f64,
+  /// Sounds are muted (not in React).
+  pub is_audio_muted: bool,
   /// `videoError`.
   pub video_error: Option<String>,
   /// `transcodeJobs` (by media id).
@@ -540,6 +545,8 @@ impl ControlState {
       media_folder: String::new(),
       preview_media_id: None,
       video_volume: 1.0,
+      audio_volume: 1.0,
+      is_audio_muted: false,
       video_error: None,
       transcode_jobs: BTreeMap::new(),
       playlists: Vec::new(),

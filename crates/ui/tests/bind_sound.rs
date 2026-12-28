@@ -15,10 +15,10 @@ use presenting_core::types::{AudioState, AudioStatus};
 use presenting_core::video::{ClipPlayer, VideoFrame};
 use presenting_core::workspace::{BottomBinTabId, StudioMode};
 use presenting_ui::bind::Studio;
-use presenting_ui::{ControlWindow, MediaBridge};
+use presenting_ui::{AudioBridge, ControlWindow, MediaBridge};
 use serde_json::json;
-use slint::platform::{PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 use support::FakeBackend;
 
 use AudioStatus::{Idle, Paused, Playing};
@@ -457,5 +457,210 @@ fn the_preview_stops_when_its_pane_goes_away_and_the_live_sound_does_not() {
     assert_eq!(b.preview.status(), Idle, "{index}");
     assert!(!b.pane().0, "{index}");
     assert_eq!(b.live.status(), Playing, "{index}");
+  }
+}
+
+/// Name, playing, time and length in the player of the live sound; `None` while it is not there.
+fn player_row(b: &Bench) -> Option<(String, bool, String, String)> {
+  let bridge = b.window.global::<AudioBridge>();
+  let button = |label: &str| {
+    let mut found = ElementHandle::find_by_accessible_label(&b.window, label);
+    found.next().is_some()
+  };
+  assert_eq!(bridge.get_open(), button("Stop Audio"));
+  bridge.get_open().then(|| {
+    let playing = bridge.get_playing();
+    assert_eq!(playing, button("Pause Audio"));
+    assert_eq!(!playing, button("Resume Audio"));
+    (
+      bridge.get_title().into(),
+      playing,
+      bridge.get_elapsed().into(),
+      bridge.get_total().into(),
+    )
+  })
+}
+
+fn row(
+  name: &str,
+  playing: bool,
+  time: &str,
+  length: &str,
+) -> Option<(String, bool, String, String)> {
+  Some((name.into(), playing, time.into(), length.into()))
+}
+
+fn volume(b: &Bench) -> f64 {
+  b.live.0.borrow().state.as_ref().unwrap().volume
+}
+
+/// `x`, `y`, right and bottom of the element `label`.
+fn edges(b: &Bench, label: &str) -> (f32, f32, f32, f32) {
+  let found = ElementHandle::find_by_accessible_label(&b.window, label).next();
+  let found = found.expect(label);
+  let (at, size) = (found.absolute_position(), found.size());
+  (at.x, at.y, at.x + size.width, at.y + size.height)
+}
+
+#[test]
+fn the_player_shows_and_moves_the_live_sound() {
+  let b = open();
+  assert_eq!(player_row(&b), None);
+  b.bridge().invoke_card_double_clicked(0);
+  assert_eq!(player_row(&b), row("Song.mp3", true, "00:00", "03:20"));
+  b.live.0.borrow_mut().position = 61.5;
+  b.studio.tick();
+  assert_eq!(player_row(&b), row("Song.mp3", true, "01:01", "03:20"));
+  assert_eq!(b.window.global::<AudioBridge>().get_position(), 61.5);
+  b.press("Pause Audio");
+  assert_eq!(b.live.status(), Paused);
+  assert_eq!(player_row(&b), row("Song.mp3", false, "01:01", "03:20"));
+
+  b.press("Seek Audio"); // its middle
+  assert_eq!(b.live.0.borrow().seeks, [100.0]);
+  assert_eq!(b.live.status(), Paused, "it stays paused");
+  assert_eq!(player_row(&b), row("Song.mp3", false, "01:40", "03:20"));
+  b.press("Resume Audio");
+  assert_eq!(b.live.status(), Playing);
+  assert!(b.preview.0.borrow().seeks.is_empty(), "not the preview");
+
+  b.press("Stop Audio");
+  assert_eq!((b.live_status(), b.live.status()), (Idle, Idle));
+  assert_eq!(player_row(&b), None);
+  // A sound that ends by itself takes the player away too.
+  b.bridge().invoke_card_double_clicked(1);
+  assert!(player_row(&b).is_some());
+  b.live.say(AudioEvent::Ended);
+  b.studio.tick();
+  assert_eq!(player_row(&b), None);
+}
+
+#[test]
+fn the_player_sets_volume_mute_and_loop_of_the_live_sound() {
+  let b = open();
+  b.bridge().invoke_card_double_clicked(0);
+  b.press("Audio Volume"); // its middle
+  assert!((volume(&b) - 0.5).abs() < 0.001, "steps of 5 %");
+  b.press("Mute Audio");
+  assert_eq!(volume(&b), 0.0);
+  assert_eq!(b.window.global::<AudioBridge>().get_volume(), 50.0);
+  b.bridge().invoke_card_double_clicked(1);
+  assert_eq!(volume(&b), 0.0, "the next sound is muted too");
+  b.press("Unmute Audio");
+  assert!((volume(&b) - 0.5).abs() < 0.001);
+  assert_eq!(b.studio.state().video_volume, 1.0, "not the video's");
+
+  // The loop of a library sound is the saved one, as in the menus.
+  let mut saved = item("b", "Bell.wav", "audio", 0.4);
+  saved["loop"] = json!(true);
+  let snapshot = json!({"collections": [], "items": [saved], "mediaFolder": "C:/media"});
+  b.backend.ok("setMediaLoop", snapshot);
+  b.press("Loop Audio");
+  assert_eq!(b.backend.calls_to("setMediaLoop"), [json!(["b", true])]);
+  assert!(b.live.told().2);
+  assert!(b.window.global::<AudioBridge>().get_looping());
+}
+
+#[test]
+fn a_locked_output_keeps_the_sound_playing_or_paused() {
+  let b = open();
+  b.bridge().invoke_card_double_clicked(0);
+  b.studio.dispatch(|state, _| state.output_locked = true);
+  b.press("Pause Audio");
+  assert_eq!(b.live.status(), Playing);
+  let message = b.studio.state().status_message.clone();
+  assert_eq!(message, "Output locked \u{2014} unlock to change audio");
+}
+
+/// A service with a video and a sound that is not in the library.
+fn open_service() -> Bench {
+  let b = open();
+  let plan = json!({
+    "schemaVersion": 1, "id": "p", "slug": "p", "name": "Sunday", "createdAt": "", "updatedAt": "",
+    "items": [
+      { "id": "v", "kind": "media", "title": "Baptism", "mediaKind": "video", "mediaId": "v", "mediaSrc": "media://v" },
+      { "id": "s", "kind": "audio", "title": "Walk-in", "mediaKind": "audio", "mediaSrc": "media://walk" }
+    ]
+  });
+  b.studio.dispatch(move |state, be| {
+    state.active_playlist = Some(serde_json::from_value(plan).unwrap());
+    state.select_service_item(be, "v", true);
+    state.select_service_item(be, "s", true);
+    state.toasts.clear_toasts();
+  });
+  b.window.show().unwrap();
+  b
+}
+
+#[test]
+fn the_player_stands_under_the_player_of_a_video() {
+  let b = open_service();
+  assert_eq!(player_row(&b), row("Walk-in", true, "00:00", "--:--"));
+  let (left, top, right, bottom) = edges(&b, "Stop Audio");
+  assert!(edges(&b, "Seek").3 <= top, "under the video's row");
+  assert!(
+    left > 260.0 && right < 1100.0,
+    "in the center: {left} {right}"
+  );
+  assert!(bottom < 640.0, "above the bottom bin: {bottom}");
+  b.press("Seek Audio");
+  assert!(
+    b.live.0.borrow().seeks.is_empty(),
+    "the length is not known"
+  );
+  b.press("Loop Audio");
+  assert!(b.live.told().2);
+  assert!(
+    b.backend.calls_to("setMediaLoop").is_empty(),
+    "nothing to save"
+  );
+  b.press("Pause Audio");
+  b.press("Stop Audio");
+  let video = b.studio.state().output.output_state.video_playback.clone();
+  assert!(video.flatten().is_some(), "the video goes on");
+}
+
+#[test]
+fn the_keys_reach_the_video_after_a_click_in_the_player() {
+  let b = open_service();
+  let window = b.window.window();
+  window.dispatch_event(WindowEvent::WindowActiveChanged(true));
+  for label in ["Pause Audio", "Mute Audio", "Loop Audio", "Stop Audio"] {
+    // The sound plays: at first by itself, then as the item after the video.
+    b.studio
+      .dispatch(|state, be| state.select_service_item(be, "v", true));
+    b.press(label);
+    let text = SharedString::from(Key::DownArrow);
+    window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    window.dispatch_event(WindowEvent::KeyReleased { text });
+    let state = b.studio.state();
+    let selected = state.active_service_item_id.as_deref();
+    assert_eq!(selected, Some("s"), "{label}: on to the next item");
+    let video = state.output.output_state.video_playback.clone();
+    assert!(video.flatten().is_none(), "{label}");
+  }
+}
+
+#[test]
+fn a_narrow_center_panel_keeps_every_button_of_the_player() {
+  let b = open_service();
+  b.window.set_left_col_width(700.0);
+  assert_eq!(player_row(&b), row("Walk-in", true, "00:00", "--:--"));
+  let end = 1440.0 - b.window.get_right_col_width();
+  let labels = [
+    "Pause Audio",
+    "Seek Audio",
+    "Loop Audio",
+    "Mute Audio",
+    "Stop Audio",
+  ];
+  let mut before = 700.0;
+  for label in labels {
+    let (left, _, right, _) = edges(&b, label);
+    assert!(
+      left >= before && right > left && right <= end,
+      "{label}: {left} {right}"
+    );
+    before = right;
   }
 }

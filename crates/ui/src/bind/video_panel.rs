@@ -92,7 +92,6 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       state.video_present(be, &item);
     }
   }));
-  bridge.on_next_item_clicked(on_click(ControlState::video_advance_item));
   bridge.on_play_clicked(on_click(|state, be| {
     let status = shown_video(state).map(|video| video.status);
     if status == Some(VideoPlaybackStatus::Playing) {

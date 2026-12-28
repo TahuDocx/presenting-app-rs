@@ -1883,3 +1883,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Next Steps**: checked by the user on 2026-12-29: the video and an audio item play together. New entries: no fade to and from a video
   (I32, user) and a double click that counted as one (I33, found in a test run). The list "Not Built Yet" of TEST_CASES.md was brought
   up to date. The controls for a playing audio item come next.
+
+## 2026-12-29 (player for the live sound)
+
+- **Category**: Feature, Test
+- **Feature / Function**: player of the live sound (D33, M21a), video player.
+- **Problem / Request**: User: a sound can play beside a video now, but it has no controls. The player belongs at the bottom of the
+  center panel, and `Next Item` leaves the video player.
+- **Goal**: pause, seek, volume, mute, loop and stop for a sound while a video or slides are open.
+- **Details**:
+  - `state/control/audio.rs`, `bind/audio_panel.rs` and `panels/audio_player.slint`: one row under the slides and under the video
+    player, only while a sound is playing or paused.
+  - Its place comes from the sound player four times a second; a seek goes straight to it, because the output state has no place.
+  - Loop of a library sound is the saved one, so the row and the menus agree.
+  - Seen in the real window: pausing the sound left the video and its 19 kHz tone alone; seek, mute, loop, volume and stop under a song.
+- **Gaps Still Existing**: a sound that is not in the library shows no length and cannot be sought.
+- **Why the Gap**: the length comes from the library.
+- **Positives / What Went Well**: `Down` did not leave the video in 3 of 9 scripted runs. In the three runs that logged it, another
+  program had the keyboard (one of them failed). A test with an active window covers the keys after a click in the player.
+- **Next Steps**: checked by the user on 2026-12-29 (M21a-1 to M21a-3). The fade to and from a video (I32) comes next.

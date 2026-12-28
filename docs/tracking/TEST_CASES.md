@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-28 (sounds beside a service video) — whole workspace: **1488 passed, 0 failed** over 209 test programs; clippy clean.
+Last run: 2026-12-29 (player for the live sound) — whole workspace: **1494 tests** over 209 test programs: 1493 passed, 1 failed (an error in the new test itself), and that program passed after the fix; clippy clean.
+
+Previous run: 2026-12-28 (sounds beside a service video) — whole workspace: **1488 passed, 0 failed** over 209 test programs; clippy clean.
 
 Previous run: 2026-12-28 (service video) — whole workspace: **1484 passed, 0 failed** over 208 test programs; clippy clean.
 
@@ -214,7 +216,12 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M32a-1** In `cargo run -p presenting-app`, add a real video with sound (MP4) to a service, open the Audience Output (`F2`), single-click the item (the center panel becomes the player showing the first frame, nothing goes live, no sound), then `Present`: the video fills the Output (letterboxed on black, never behind lyrics), you hear it once from the Control machine (no echo or doubled audio), and the Live badge shows.
 - [x] **M32a-2** While it plays, drag the seek bar, pause / resume, change `Volume`, `Mute`; the Output picture follows within a fraction of a second after each action and the elapsed / total labels match. Repeat with Output on a second monitor; the picture never freezes or skips visibly.
 - [x] **M32a-3** Let the video end: the Output freezes on the last frame and the button reads `Replay`; `Replay` restarts it. Turn `Loop` on (same row as the time bar): it restarts by itself with no black flash; turn it off mid-play and it freezes at the end.
-- [x] **M32a-4** While a video is live: `Space` plays/pauses, `←` / `→` seek 5 s, `Next` / `Prev` slide keys do nothing, `↓` and the `Next Item` button move to the next service item; `Clear All` (`Ctrl/Cmd+K`) removes the video, `Black` hides the picture but sound continues, double-clicking a song or Bible verse stops the video and returns the slide grid.
+- [x] **M32a-4** While a video is live: `Space` plays/pauses, `←` / `→` seek 5 s, `Next` / `Prev` slide keys do nothing, `↓` moves to the next service item; `Clear All` (`Ctrl/Cmd+K`) removes the video, `Black` hides the picture but sound continues, double-clicking a song or Bible verse stops the video and returns the slide grid.
+
+### M21a — Player for the Live Sound `[manual]`
+- [x] **M21a-1** Present a video of the Service Plan, then double-click an audio item: a row with the sound's name appears at the bottom of the center panel, under the video's own controls. Pause, resume, drag its seek bar, change its volume, `Mute`: only the sound changes, the video goes on. `Stop` (`×`) takes the row away.
+- [x] **M21a-2** Play an audio item, then present a song: the same row stands under the slides and works there. Turn `Loop` on: the sound starts again at its end, and `Loop Playback` in the item's right-click menu is ticked. Turn it off: the row goes away when the sound ends.
+- [x] **M21a-3** The video player has no `Next Item` button. While a video is live, `↓` still goes on to the next item.
 
 ### SR — Startup: Last Service Plan, Empty Slides `[manual]`
 - [x] **SR-1** In `cargo run -p presenting-app`: open a Service Plan and select a song, close via the window `×` and `Close App`, relaunch: the same Service Plan is open, no item is selected, the center Slides panel reads `No item selected` (no Amazing Grace), nothing is live. Turn off `Settings ▸ General ▸ Reopen last Service Plan on startup`, relaunch: no Service Plan open, Slides panel empty. Force-kill the app (Task Manager) mid-service, relaunch: the crash recovery banner shows and its Service Plan is the one open. Run `cargo run -p presenting-app -- --e2e`: Slides panel shows Amazing Grace on startup, nothing live.

@@ -1,0 +1,137 @@
+// ui/panels/audio_player.slint -- Player of the live sound, one row at the bottom of the center panel (not in React).
+// Layer: ui  Rank: 5 (composes primitives/*, Tokens)
+// Invariant: a narrow panel leaves out the times and the volume slider, never a button.
+
+import { Tokens } from "../tokens.slint";
+import { UiIconButton, UiSlider } from "../primitives/mod.slint";
+
+// State of the player; `ui::bind::audio_panel` connects it.
+export global AudioBridge {
+  in property <bool> open: false; // a sound is playing or paused
+  in property <string> title: "";
+  in property <bool> playing: false;
+  in property <bool> looping: false;
+  in property <bool> muted: false;
+  in property <string> elapsed: "00:00";
+  in property <string> total: "--:--";
+  in property <float> length: 0; // seconds; 0 when it is not known
+  // The sliders set these and call `sought` and `volume-changed`.
+  in-out property <float> position: 0; // seconds
+  in-out property <float> volume: 100; // percent
+  callback play-clicked();
+  callback stop-clicked();
+  callback sought(float);
+  callback loop-clicked();
+  callback mute-clicked();
+  callback volume-changed(float);
+}
+
+component TimeText inherits Text {
+  min-width: 40px;
+  font-family: Tokens.font-mono;
+  font-size: Tokens.font-size-12;
+  color: Tokens.text-secondary;
+  horizontal-alignment: center;
+  vertical-alignment: center;
+}
+
+export component AudioPlayerBar inherits Rectangle {
+  private property <bool> is-wide: self.width >= 560px;
+
+  height: 41px;
+  background: Tokens.bg-base;
+  clip: true;
+
+  Rectangle {
+    y: 0px;
+    height: 1px;
+    background: Tokens.border-default;
+  }
+
+  HorizontalLayout {
+    y: 1px;
+    height: 40px;
+    padding-left: 10px;
+    padding-right: 10px;
+    spacing: 6px;
+
+    UiIconButton {
+      y: (parent.height - self.height) / 2;
+      label: AudioBridge.playing ? "Pause Audio" : "Resume Audio";
+      icon: AudioBridge.playing
+        ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+        : @image-url("../../../../resources/icons/tabler/player-play.svg");
+      variant: "primary";
+      clicked => { AudioBridge.play-clicked(); }
+    }
+
+    Image {
+      y: (parent.height - self.height) / 2;
+      width: 15px;
+      height: 15px;
+      source: @image-url("../../../../resources/icons/tabler/music.svg");
+      colorize: Tokens.text-secondary;
+    }
+
+    Text {
+      min-width: 0px;
+      preferred-width: 0px;
+      horizontal-stretch: 1;
+      text: AudioBridge.title;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-13;
+      font-weight: 500;
+      color: Tokens.text-primary;
+      vertical-alignment: center;
+      overflow: elide;
+    }
+
+    if root.is-wide: TimeText { text: AudioBridge.elapsed; }
+
+    UiSlider {
+      y: (parent.height - self.height) / 2;
+      preferred-width: 80px;
+      horizontal-stretch: 3;
+      label: "Seek Audio";
+      min: 0;
+      max: AudioBridge.length > 0 ? AudioBridge.length : 1;
+      value <=> AudioBridge.position;
+      disabled: AudioBridge.length <= 0;
+      changed(seconds) => { AudioBridge.sought(seconds); }
+    }
+
+    if root.is-wide: TimeText { text: AudioBridge.total; }
+
+    UiIconButton {
+      y: (parent.height - self.height) / 2;
+      label: "Loop Audio";
+      icon: @image-url("../../../../resources/icons/tabler/repeat.svg");
+      active: AudioBridge.looping;
+      clicked => { AudioBridge.loop-clicked(); }
+    }
+
+    UiIconButton {
+      y: (parent.height - self.height) / 2;
+      label: AudioBridge.muted ? "Unmute Audio" : "Mute Audio";
+      icon: AudioBridge.muted
+        ? @image-url("../../../../resources/icons/tabler/volume-off.svg")
+        : @image-url("../../../../resources/icons/tabler/volume.svg");
+      clicked => { AudioBridge.mute-clicked(); }
+    }
+
+    if root.is-wide: UiSlider {
+      y: (parent.height - self.height) / 2;
+      width: 90px;
+      label: "Audio Volume";
+      value <=> AudioBridge.volume;
+      changed(percent) => { AudioBridge.volume-changed(percent); }
+    }
+
+    UiIconButton {
+      y: (parent.height - self.height) / 2;
+      label: "Stop Audio";
+      icon: @image-url("../../../../resources/icons/tabler/x.svg");
+      clicked => { AudioBridge.stop-clicked(); }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import { ArrangementChipData, SlideCardData } from "../models.slint";
 import {
   FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTabs, UiVScroll,
 } from "../primitives/mod.slint";
+import { AudioBridge, AudioPlayerBar } from "./audio_player.slint";
 import { VideoBridge, VideoPlayerPanel } from "./video_player.slint";
 
 // One card of List mode: consecutive slides of one section.
@@ -88,13 +89,26 @@ export component SlidesPanel inherits Rectangle {
   background: Tokens.bg-base;
   clip: true;
 
+  // The live sound has its player under the slides and under the player of a video.
+  private property <length> audio-height: AudioBridge.open ? 41px : 0px;
+
+  if AudioBridge.open: AudioPlayerBar {
+    y: parent.height - self.height;
+    width: parent.width;
+    height: root.audio-height;
+  }
+
   // A video of the service has no slides: the player takes their place.
   if VideoBridge.open: VideoPlayerPanel {
+    y: 0px;
     width: parent.width;
-    height: parent.height;
+    height: parent.height - root.audio-height;
   }
 
   if !VideoBridge.open: VerticalLayout {
+    y: 0px;
+    width: parent.width;
+    height: parent.height - root.audio-height;
     spacing: 0px;
 
     // Header: Row 1 = Deck title + count badge + actions + Grid|List; Row 2 = arrangement jump chips

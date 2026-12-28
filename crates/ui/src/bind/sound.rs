@@ -130,6 +130,19 @@ impl Sound {
     self.player().seek(seconds);
   }
 
+  /// Move the live sound to the whole second nearest to `seconds`.
+  pub(super) fn seek_live(&mut self, seconds: f32) {
+    let seconds = f64::from(seconds.round());
+    if seconds != self.live_position_sec().round() {
+      self.live.seek(seconds);
+    }
+  }
+
+  /// Place of the live sound in seconds.
+  pub(super) fn live_position_sec(&self) -> f64 {
+    self.live.position_sec()
+  }
+
   fn position_sec(&self) -> f64 {
     if self.status == AudioStatus::Idle {
       return 0.0;

@@ -27,7 +27,6 @@ export global VideoBridge {
   in-out property <int> poster-revision: 0;
   callback stage-resized();
   callback present-clicked();
-  callback next-item-clicked();
   callback play-clicked();
   callback sought(float);
   callback loop-clicked();
@@ -52,7 +51,7 @@ export component VideoPlayerPanel inherits Rectangle {
   clip: true;
 
   VerticalLayout {
-    // Title, state, Present, Next Item
+    // Title, state, Present
     Rectangle {
       height: 34px;
 
@@ -91,15 +90,6 @@ export component VideoPlayerPanel inherits Rectangle {
           variant: "primary";
           size: "sm";
           clicked => { VideoBridge.present-clicked(); }
-        }
-
-        UiButton {
-          y: (parent.height - self.height) / 2;
-          text: "Next Item";
-          size: "sm";
-          has-icon: true;
-          icon: @image-url("../../../../resources/icons/tabler/player-skip-forward.svg");
-          clicked => { VideoBridge.next-item-clicked(); }
         }
       }
 

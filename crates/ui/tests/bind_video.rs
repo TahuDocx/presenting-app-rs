@@ -15,6 +15,7 @@ use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail, WallCl
 use presenting_core::types::{AudioState, AudioStatus, OutputState, VideoPlaybackState};
 use presenting_core::types::{ShowState, VideoPlaybackStatus};
 use presenting_ui::bind::Studio;
+use presenting_ui::state::control::ControlState;
 use presenting_ui::{ControlWindow, VideoBridge};
 use serde_json::json;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -455,7 +456,8 @@ fn the_buttons_and_sliders_work_while_it_is_live() {
   let heard = b.live().unwrap().volume;
   assert!((heard - 0.5).abs() < 0.001, "steps of 5 %: {heard}");
 
-  b.press("Next Item");
+  assert!(b.button("Next Item").is_none(), "user, 2026-12-29");
+  b.studio.dispatch(ControlState::video_advance_item);
   assert_eq!(
     b.studio.state().active_service_item_id.as_deref(),
     Some("pic")
