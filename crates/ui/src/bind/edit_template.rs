@@ -5,22 +5,14 @@
 
 use std::rc::Rc;
 
-use presenting_core::geometry::{NormalizedRect, compute_safe_area_rect};
-use presenting_core::types::LayoutElementType;
 use presenting_core::workspace::{EditModeTarget, TemplateContentType};
 use slint::{ComponentHandle, SharedString};
 
-use super::edit_mode::{canvas_box, layer_row, layers_top_first};
+use super::edit_mode::{layer_row, layers_top_first};
 use super::service::row_number;
 use super::{Studio, sync_rows};
 use crate::state::control::ControlState;
 use crate::{ControlWindow, EditBridge, EditLayerData};
-
-/// React `SAMPLE_SLIDE_LINES`, shown when no slide is on the output.
-const SAMPLE_LINES: [&str; 2] = [
-  "I once was lost, but now am found",
-  "Was blind, but now I see",
-];
 
 /// The content type of a row of the "Default For" select (React `CONTENT_DEFAULT_ITEMS` after "None").
 fn content_type_of(row: i32) -> Option<TemplateContentType> {
@@ -100,33 +92,4 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     .position(|el| Some(&el.id) == draft.selected_id.as_ref());
   bridge.set_selected_layer(selected.map_or(-1, |at| row_number(Some(at))));
   bridge.set_layer_actions_disabled(selected.is_none());
-
-  // The boxes sit inside the title-safe area, like React's `content_inset`.
-  let inset = compute_safe_area_rect(state.settings.machine.safe_area_pct);
-  let live = &state.output.output_state.content.lines;
-  let lines = if live.is_empty() {
-    SAMPLE_LINES.join("\n")
-  } else {
-    live.join("\n")
-  };
-  let mut ordered: Vec<_> = draft.template.elements.iter().collect();
-  ordered.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap_or(std::cmp::Ordering::Equal));
-  let boxes = ordered.into_iter().map(|el| {
-    let rect = NormalizedRect {
-      x: inset.x + el.x * inset.w,
-      y: inset.y + el.y * inset.h,
-      w: el.w * inset.w,
-      h: el.h * inset.h,
-    };
-    let selected = Some(&el.id) == draft.selected_id.as_ref();
-    let text = match el.element_type {
-      LayoutElementType::Content => lines.clone(),
-      LayoutElementType::Text | LayoutElementType::Copyright => el.text.clone().unwrap_or_default(),
-      _ => String::new(),
-    };
-    canvas_box(el, rect, selected, selected, &text)
-  });
-  if let Some(model) = sync_rows(&bridge.get_canvas_boxes(), boxes.collect()) {
-    bridge.set_canvas_boxes(model);
-  }
 }

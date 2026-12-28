@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-27 (Output window) — whole workspace: **1352 passed, 0 failed** over 194 test programs; clippy clean.
+Last run: 2026-12-28 (Template editor) — whole workspace: **1370 passed, 0 failed** over 196 test programs; clippy clean.
+
+Previous run: 2026-12-27 (Output window) — whole workspace: **1352 passed, 0 failed** over 194 test programs; clippy clean.
 
 Previous run: 2026-12-27 (Keyboard Shortcuts dialog) — whole workspace: **1258 passed, 0 failed** over 178 test programs; clippy clean.
 
@@ -148,8 +150,8 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M7-2** Open `Window ▸ Output Display ▸`, switch between `Automatic` and a connected display, restart to verify persistence, and unplug/disconnect the target display while Output is open to confirm fallback to a movable 16:9 window (and return to fullscreen when reconnected).
 
 ### M9 — Template Layout Model & Edit Mode `[manual]`
-- [ ] **M9-1** Open TopBar `Edit` mode in `cargo run -p presenting-app`: drag and 8-handle resize elements with snapping guides, toggle `Safe Area` and adjust `Safe %`, add/reorder/delete layers, tweak Typography / Auto-Shrink (`Auto-Shrink` shrinks long lyrics cleanly inside a narrow box), click `Save Template`, and verify inline Preview and the Audience Output window match pixel-for-pixel (also after restart).
-- [ ] **M9-2** Open Bottom Bin `Templates`: verify the 5 seeded templates render 16:9 thumbnails (incl. `Top Half Centered`), click a template card to apply live, double-click to edit, create/duplicate/delete (with `confirmOnDelete` guard), and use right-click `Set as Default for ▸` (`Song`, `Scripture`, `Presentation`, `Media Text`) to confirm Songs and Bible passages pick up their assigned default templates automatically.
+- [x] **M9-1** Open TopBar `Edit` mode in `cargo run -p presenting-app`: drag and 8-handle resize elements with snapping guides, toggle `Safe Area` and adjust `Safe %`, add/reorder/delete layers, tweak Typography / Auto-Shrink (`Auto-Shrink` shrinks long lyrics cleanly inside a narrow box), click `Save Template`, and verify inline Preview and the Audience Output window match pixel-for-pixel (also after restart).
+- [x] **M9-2** Open Bottom Bin `Templates`: verify the 5 seeded templates render 16:9 thumbnails (incl. `Top Half Centered`), click a template card to apply live, double-click to edit, create/duplicate/delete (with `confirmOnDelete` guard), and use right-click `Set as Default for ▸` (`Song`, `Scripture`, `Presentation`, `Media Text`) to confirm Songs and Bible passages pick up their assigned default templates automatically.
 
 ### M33 — Reliability: Full Undo/Redo, Autosave, Backup/Restore & Crash Recovery `[manual]`
 - [ ] **M33-1** In `EditMode` (`cargo run -p presenting-app`), drag/resize an element, add/delete/reorder a layer, and tweak inspector typography: press `Ctrl/Cmd+Z` to undo step-by-step (one entry per completed drag gesture), press `Ctrl/Cmd+Shift+Z` or `Ctrl+Y` to redo, and verify `Edit ▸ Undo <action>` / `Edit ▸ Redo <action>` in the TitleBar Menubar updates labels/enabled states and executes cleanly (while `Ctrl/Cmd+Z` inside text inputs keeps native text undo).

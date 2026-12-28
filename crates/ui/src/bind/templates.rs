@@ -17,12 +17,6 @@ use crate::generated::{TemplateCardData, UiContextMenuItem};
 use crate::state::control::ControlState;
 use crate::{ControlWindow, TemplatesBridge};
 
-/// React `SAMPLE_PREVIEW_LINES`.
-const SAMPLE: [&str; 2] = [
-  "Amazing grace how sweet the sound",
-  "That saved a wretch like me",
-];
-
 /// "Set as Default for" rows: menu id, content type and React's label.
 const DEFAULT_FOR: [(&str, TemplateContentType, &str); 4] = [
   ("default-song", TemplateContentType::Song, "Song"),
@@ -63,18 +57,6 @@ fn badges(state: &ControlState, id: &str) -> Vec<SharedString> {
   .collect()
 }
 
-// shortcut: the thumbnail knows five fixed layouts, so a user template is drawn centred; draw the
-// real template when the output renderer can make thumbnails.
-fn layout_style(id: &str) -> &'static str {
-  match id {
-    "lower-third" => "lower-third",
-    "default-scripture" => "scripture",
-    "title-card" => "title",
-    "top-half" => "top-half",
-    _ => "center",
-  }
-}
-
 fn template_at(state: &ControlState, index: i32) -> Option<&Template> {
   usize::try_from(index)
     .ok()
@@ -90,9 +72,6 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     name: tpl.name.as_str().into(),
     default_for: badges(state, &tpl.id).first().cloned().unwrap_or_default(),
     is_live: *live == tpl.id,
-    sample_line_1: SAMPLE[0].into(),
-    sample_line_2: SAMPLE[1].into(),
-    layout_style: layout_style(&tpl.id).into(),
   });
   // Before the cards: a card reads its badges by position.
   let rows: Vec<Vec<SharedString>> = state

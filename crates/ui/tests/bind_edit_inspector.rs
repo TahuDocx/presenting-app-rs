@@ -123,6 +123,7 @@ fn edit_inspector_shows_the_selected_layer() {
   assert_eq!(fonts[7], "Bebas Neue");
   assert_eq!(bridge.get_font_idx(), 8);
   assert_eq!(bridge.get_transition_type(), 0);
+  assert!(!bridge.get_radius_visible());
   assert_eq!(bridge.get_transition_ms(), 300);
 }
 
@@ -233,6 +234,11 @@ fn edit_inspector_shape_layer_and_empty_selection() {
   assert!(!bridge.get_typography_visible() && bridge.get_color_visible());
   assert_eq!(bridge.get_color_label(), "Fill Color");
   assert_eq!(bridge.get_stroke_label(), "Border Stroke");
+  assert!(bridge.get_radius_visible());
+  assert_eq!(bridge.get_radius_px(), 16);
+  bridge.invoke_value_edited("radius".into(), 24);
+  assert_eq!(selected(&studio).radius, Some(24.0));
+  assert_eq!(bridge.get_radius_px(), 24);
   assert_eq!(bridge.get_shadow_label(), "Box Shadow");
   assert_eq!(bridge.get_text_color_draft(), "rgba(13, 11, 8, 0.65)");
   bridge.invoke_text_edited("color".into(), "#111111".into());
@@ -253,7 +259,7 @@ fn edit_inspector_shape_layer_and_empty_selection() {
   assert_eq!(bridge.get_kind_label(), "");
   bridge.invoke_value_edited("x".into(), 30);
   bridge.invoke_text_edited("color".into(), "x".into());
-  assert_eq!(studio.state().history.past.len(), 4);
+  assert_eq!(studio.state().history.past.len(), 5);
   bridge.invoke_value_edited("transition-ms".into(), 500); // needs no selected layer
   assert_eq!(bridge.get_transition_ms(), 500);
 }

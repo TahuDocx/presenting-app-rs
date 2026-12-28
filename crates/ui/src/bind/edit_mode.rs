@@ -6,18 +6,18 @@
 use std::rc::Rc;
 
 use presenting_core::content::DeckItemKind;
-use presenting_core::geometry::{NormalizedRect, ZOrderDirection};
+use presenting_core::geometry::ZOrderDirection;
 use presenting_core::group_colors::build_flat_deck_slides;
 use presenting_core::js_text::js_trim;
 use presenting_core::slide_elements::has_slide_element_override;
-use presenting_core::types::{FontWeight, LayoutElement, LayoutElementType, TextAlign};
+use presenting_core::types::{LayoutElement, LayoutElementType};
 use presenting_core::workspace::EditModeTarget;
-use slint::{Color, ComponentHandle, SharedString};
+use slint::{ComponentHandle, SharedString};
 
 use super::service::row_number;
 use super::{Studio, sync_rows};
 use crate::state::control::ControlState;
-use crate::{ControlWindow, EditBoxData, EditBridge, EditLayerData, EditThumbData};
+use crate::{ControlWindow, EditBridge, EditLayerData, EditThumbData};
 
 /// The layers of the open editor, top first (React `sorted_layers_top_down` / `layers_top_first`).
 pub(super) fn layers_top_first(state: &ControlState) -> Vec<LayoutElement> {
@@ -111,106 +111,6 @@ pub(super) fn layer_row(el: &LayoutElement, slide: bool) -> EditLayerData {
 
 fn rounded(value: f64) -> usize {
   value.round().max(0.0) as usize
-}
-
-/// A CSS colour as Slint's: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` and `rgba(r, g, b, a)`.
-pub(super) fn css_color(css: &str) -> Option<Color> {
-  let css = css.trim();
-  if let Some(hex) = css.strip_prefix('#') {
-    let digit = |at: usize| {
-      u8::from_str_radix(hex.get(at..=at)?, 16)
-        .ok()
-        .map(|d| d * 17)
-    };
-    let pair = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok();
-    return match hex.len() {
-      3 => Some(Color::from_rgb_u8(digit(0)?, digit(1)?, digit(2)?)),
-      6 => Some(Color::from_rgb_u8(pair(0)?, pair(2)?, pair(4)?)),
-      8 => Some(Color::from_argb_u8(pair(6)?, pair(0)?, pair(2)?, pair(4)?)),
-      _ => None,
-    };
-  }
-  let inner = css
-    .strip_prefix("rgba(")
-    .or_else(|| css.strip_prefix("rgb("))?
-    .strip_suffix(')')?;
-  let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
-  let channel = |at: usize| {
-    parts
-      .get(at)?
-      .parse::<f32>()
-      .ok()
-      .map(|v| v.clamp(0.0, 255.0).round() as u8)
-  };
-  let alpha = match parts.get(3) {
-    Some(a) => (a.parse::<f32>().ok()?.clamp(0.0, 1.0) * 255.0).round() as u8,
-    None => 255,
-  };
-  Some(Color::from_argb_u8(
-    alpha,
-    channel(0)?,
-    channel(1)?,
-    channel(2)?,
-  ))
-}
-
-/// A layer of the canvas; `rect` is in fractions of the stage frame, `text` what the layer draws.
-pub(super) fn canvas_box(
-  el: &LayoutElement,
-  rect: NormalizedRect,
-  selected: bool,
-  handles: bool,
-  text: &str,
-) -> EditBoxData {
-  let style = &el.style;
-  let weight = match &style.font_weight {
-    Some(FontWeight::Number(number)) => number
-      .as_u64()
-      .and_then(|w| i32::try_from(w).ok())
-      .unwrap_or(600),
-    _ => 600,
-  };
-  let shown = if style.uppercase == Some(true) {
-    text.to_uppercase()
-  } else {
-    text.to_string()
-  };
-  EditBoxData {
-    x: rect.x as f32,
-    y: rect.y as f32,
-    w: rect.w as f32,
-    h: rect.h as f32,
-    selected,
-    handles,
-    text: shown.into(),
-    size: style.font_size.unwrap_or(64.0) as f32,
-    weight,
-    color: style
-      .color
-      .as_deref()
-      .and_then(css_color)
-      .unwrap_or(Color::from_rgb_u8(255, 255, 255)),
-    fill: el
-      .fill
-      .as_deref()
-      .and_then(css_color)
-      .unwrap_or(Color::from_argb_u8(0, 0, 0, 0)),
-    radius: el.radius.unwrap_or(0.0) as f32,
-    align: match style.align {
-      Some(TextAlign::Left) => 0,
-      Some(TextAlign::Right) => 2,
-      _ => 1,
-    },
-  }
-}
-
-/// What a layer draws on the Slide editor's canvas: the slide lines for the content layer.
-fn slide_text(state: &ControlState, el: &LayoutElement) -> String {
-  match el.element_type {
-    LayoutElementType::Content => state.slide_draft.snapshot.lines.join("\n"),
-    LayoutElementType::Text | LayoutElementType::Copyright => el.text.clone().unwrap_or_default(),
-    _ => String::new(),
-  }
 }
 
 /// Connect the panel's callbacks of the shell and the Slide editor.
@@ -396,26 +296,4 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   };
   bridge.set_override_text(if open.is_some() { text } else { String::new() }.into());
   bridge.set_can_reset(!state.library_lock.read_only && (draft.snapshot.has_override || persisted));
-
-  let mut boxes: Vec<&LayoutElement> = draft
-    .snapshot
-    .elements
-    .iter()
-    .filter(|el| el.hidden != Some(true))
-    .collect();
-  boxes.sort_by(|a, b| a.z.partial_cmp(&b.z).unwrap_or(std::cmp::Ordering::Equal));
-  let canvas = boxes.into_iter().map(|el| {
-    let is_selected = Some(&el.id) == draft.selected_id.as_ref();
-    let handles = is_selected && el.locked != Some(true) && !state.library_lock.read_only;
-    let rect = NormalizedRect {
-      x: el.x,
-      y: el.y,
-      w: el.w,
-      h: el.h,
-    };
-    canvas_box(el, rect, is_selected, handles, &slide_text(state, el))
-  });
-  if let Some(model) = sync_rows(&bridge.get_canvas_boxes(), canvas.collect()) {
-    bridge.set_canvas_boxes(model);
-  }
 }

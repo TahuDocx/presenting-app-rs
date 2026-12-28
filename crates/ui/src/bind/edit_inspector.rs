@@ -3,6 +3,7 @@
 //! Invariant: the inspector shows the selected layer of the open editor (Slide or Template) and every edit
 //! goes to that editor's draft; Save and Apply act on the same editor.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use presenting_core::geometry::AlignAction;
@@ -67,16 +68,13 @@ fn css_font_family(name: &str) -> String {
 /// then every family sorted by name, then the current family when it is in neither list (`(Custom)`).
 fn font_choices(state: &ControlState, current: &str) -> Vec<(String, String)> {
   let catalog = &state.font_catalog;
-  let mut all: Vec<&String> = Vec::new();
-  for family in catalog.bundled.iter().chain(&catalog.system) {
-    if !all
-      .iter()
-      .any(|seen| seen.to_lowercase() == family.to_lowercase())
-    {
-      all.push(family);
-    }
-  }
-  all.sort_by_key(|family| family.to_lowercase());
+  // Hundreds of families, and this runs at every change in the Edit mode: compare each name once.
+  let mut seen = HashSet::new();
+  let families = catalog.bundled.iter().chain(&catalog.system);
+  let mut all: Vec<&String> = families
+    .filter(|family| seen.insert(family.to_lowercase()))
+    .collect();
+  all.sort_by_cached_key(|family| family.to_lowercase());
   let mut out: Vec<(String, String)> = catalog
     .bundled
     .iter()
@@ -87,10 +85,7 @@ fn font_choices(state: &ControlState, current: &str) -> Vec<(String, String)> {
       .iter()
       .map(|family| ((*family).clone(), (*family).clone())),
   );
-  if !all
-    .iter()
-    .any(|family| family.to_lowercase() == current.to_lowercase())
-  {
+  if !seen.contains(&current.to_lowercase()) {
     out.push((format!("{current} (Custom)"), current.to_string()));
   }
   out
@@ -173,6 +168,13 @@ fn apply_value(state: &mut ControlState, key: &str, value: i32) {
       state,
       &ElementPatch {
         opacity: Some(number / 100.0),
+        ..patch
+      },
+    ),
+    "radius" => update_element(
+      state,
+      &ElementPatch {
+        radius: Some(number),
         ..patch
       },
     ),
@@ -465,6 +467,8 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_rotation_deg(rounded(element.rotation.unwrap_or(0.0)));
   bridge.set_opacity_pct(rounded(element.opacity.unwrap_or(1.0) * 100.0));
   bridge.set_typography_visible(text_like);
+  bridge.set_radius_visible(boxed);
+  bridge.set_radius_px(rounded(element.radius.unwrap_or(0.0)));
 
   let style = &element.style;
   bridge.set_font_size_pt(rounded(style.font_size.unwrap_or(64.0)));

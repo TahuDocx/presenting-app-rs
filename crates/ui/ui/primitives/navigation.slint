@@ -5,6 +5,7 @@
 import { Tokens } from "../tokens.slint";
 import { UiFocus } from "./focus.slint";
 import { UiContextMenuItem, UiContextMenuSurface } from "./overlays.slint";
+import { UiVScroll } from "./scroll.slint";
 
 // 16. Tabs -- pill | underline variants with neutral select/* active indicator
 export component UiTabs inherits Rectangle {
@@ -99,6 +100,9 @@ export component UiSelect inherits Rectangle {
   in property <length> pad-x: 8px; // left padding of the option text
   callback changed(int);
 
+  private property <length> row-step: 27px; // 26 px row and 1 px gap
+  private property <length> rows-height: root.options.length * root.row-step + 7px; // 4 px above and below
+
   height: root.compact ? 26px : 32px;
   min-width: 112px;
   border-radius: Tokens.radius-md;
@@ -148,10 +152,18 @@ export component UiSelect inherits Rectangle {
     x: 0px;
     y: root.height + 4px;
     width: max(root.width, 160px);
+    height: min(root.rows-height, 328px); // without it Slint places the list as if all rows were on screen
 
     list-box := Rectangle {
       // Highlighted option, by the pointer or the arrow keys.
       private property <int> current: root.selected-index;
+      private property <length> pointer-y: -1px; // where the pointer last chose a row, in the window
+
+      function show-current() {
+        rows.reveal(self.current * root.row-step, root.row-step + 7px);
+      }
+
+      changed current => { self.show-current(); }
 
       function choose(idx: int) {
         if (idx >= 0 && idx < root.options.length) {
@@ -161,7 +173,10 @@ export component UiSelect inherits Rectangle {
         }
       }
 
-      init => { list-keys.focus(); }
+      init => {
+        list-keys.focus();
+        self.show-current();
+      }
 
       list-keys := FocusScope {
         focus-on-click: false;
@@ -186,17 +201,24 @@ export component UiSelect inherits Rectangle {
       }
 
       width: parent.width;
-      height: list-col.preferred-height + 8px;
+      height: parent.height;
       background: Tokens.bg-elevated;
       border-color: Tokens.border-default;
       border-width: 1px;
       border-radius: Tokens.radius-md;
 
-      list-col := VerticalLayout {
-        padding: 4px;
-        spacing: 1px;
+      // Only the rows on screen exist: the font list has hundreds of names.
+      rows := UiVScroll {
+        content-h: root.rows-height;
 
-        for opt[idx] in root.options: Rectangle {
+        private property <int> first: max(0, floor((self.scroll-y - 4px) / root.row-step));
+        private property <int> on-screen: ceil(self.height / root.row-step) + 1;
+
+        for slot in max(0, min(rows.on-screen, root.options.length - rows.first)): Rectangle {
+          private property <int> idx: rows.first + slot;
+          x: 4px;
+          y: 4px + idx * root.row-step;
+          width: rows.inner-width - 8px;
           height: 26px;
           border-radius: Tokens.radius-sm;
           background: idx == list-box.current ? Tokens.bg-active : (idx == root.selected-index ? Tokens.select-bg : transparent);
@@ -208,12 +230,13 @@ export component UiSelect inherits Rectangle {
 
             Text {
               horizontal-stretch: 1;
-              text: opt;
+              text: root.options[idx];
               font-family: Tokens.font-ui;
               font-size: Tokens.font-size-12;
               font-weight: idx == root.selected-index ? 600 : 400;
               color: Tokens.text-primary;
               vertical-alignment: center;
+              overflow: elide;
             }
 
             if idx == root.selected-index: Image {
@@ -225,10 +248,12 @@ export component UiSelect inherits Rectangle {
             }
           }
 
-          opt-touch := TouchArea {
+          TouchArea {
             mouse-cursor: pointer;
-            changed has-hover => {
-              if (self.has-hover) {
+            // Only when the pointer itself moved: a list that the arrow keys scroll under it keeps their row.
+            changed mouse-y => {
+              if (self.has-hover && abs(self.absolute-position.y + self.mouse-y - list-box.pointer-y) >= 1px) {
+                list-box.pointer-y = self.absolute-position.y + self.mouse-y;
                 list-box.current = idx;
               }
             }

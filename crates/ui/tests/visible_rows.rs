@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use presenting_ui::{
-  ControlWindow, DeckCardData, MediaCardData, ServiceItemData, SlideCardData, SlideGroupData,
-  SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
+  ControlWindow, DeckCardData, EditBridge, MediaCardData, ServiceItemData, SlideCardData,
+  SlideGroupData, SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
 };
-use slint::platform::{PointerEventButton, WindowEvent};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
   ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc, ModelTracker, SharedString,
   VecModel,
@@ -172,6 +172,79 @@ fn visible_rows_templates() {
   };
   let open = |w: &ControlWindow| w.set_active_bottom_tab(5);
   check("templates", row, open, |w, rows, _| w.set_templates(rows));
+}
+
+#[test]
+fn visible_rows_select_list() {
+  // The element search does not look into popups, so this counts the rows read and asks for the choice.
+  i_slint_backend_testing::init_no_event_loop();
+  let window = ControlWindow::new().unwrap();
+  window.window().set_size(LogicalSize::new(1440.0, 900.0));
+  window.set_active_mode(1);
+  let bridge = window.global::<EditBridge>();
+  bridge.set_edit_target(1);
+  bridge.set_font_idx(-1);
+  let read = Rc::new(RefCell::new(BTreeSet::new()));
+  bridge.set_font_options(ModelRc::new(Counting {
+    count: ROWS,
+    row: |name| name,
+    read: Rc::clone(&read),
+  }));
+  let picked = Rc::new(RefCell::new(Vec::new()));
+  let sink = Rc::clone(&picked);
+  bridge.on_value_edited(move |key, value| sink.borrow_mut().push((key.to_string(), value)));
+  mock_elapsed_time(Duration::from_secs(1));
+  let rows = || std::mem::take(&mut *read.borrow_mut());
+  let tap = |key: Key| {
+    let text = SharedString::from(key);
+    let inner = window.window();
+    inner.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    inner.dispatch_event(WindowEvent::KeyReleased { text });
+    mock_elapsed_time(Duration::from_secs(1));
+  };
+
+  let trigger = find(&window, "--").unwrap();
+  rows();
+  click(&window, "--");
+  let at = |row: f32| LogicalPosition::new(trigger.x, trigger.y + 13.0 + 4.0 + 4.0 + 27.0 * row);
+  let move_to = |position: LogicalPosition| {
+    // The test window draws nothing: it builds the rows at one event and finds them at the next.
+    for _ in 0..2 {
+      let inner = window.window();
+      inner.dispatch_event(WindowEvent::PointerMoved { position });
+      mock_elapsed_time(Duration::from_secs(1));
+    }
+  };
+  move_to(at(0.5));
+  let first = rows();
+  assert!(first.contains(&1) && first.len() <= FEW, "{first:?}");
+
+  // The arrow keys and End bring their row into view; a pointer that lies still does not take it back.
+  tap(Key::End);
+  move_to(at(0.5));
+  let last = rows();
+  assert!(last.contains(&999) && last.len() <= FEW, "{last:?}");
+  tap(Key::Return);
+  assert_eq!(picked.take(), [("font".to_string(), 999)]);
+
+  // Opened again, the list shows the chosen row; the wheel scrolls and a click takes the row under it.
+  click(&window, "Row 999");
+  move_to(at(5.5));
+  let again = rows();
+  assert!(again.contains(&995) && !again.contains(&0), "{again:?}");
+  let inner = window.window();
+  inner.dispatch_event(WindowEvent::PointerScrolled {
+    position: at(5.5),
+    delta_x: 0.0,
+    delta_y: 1_000_000.0,
+  });
+  mock_elapsed_time(Duration::from_secs(1));
+  move_to(at(5.5));
+  let (position, button) = (at(5.5), PointerEventButton::Left);
+  inner.dispatch_event(WindowEvent::PointerPressed { position, button });
+  inner.dispatch_event(WindowEvent::PointerReleased { position, button });
+  mock_elapsed_time(Duration::from_secs(1));
+  assert_eq!(picked.take(), [("font".to_string(), 5)]);
 }
 
 #[test]

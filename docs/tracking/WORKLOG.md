@@ -1608,3 +1608,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: one display on this PC; winit has no lock for a window's shape.
 - **Positives / What Went Well**: the projector test build found the lost keyboard before the user did.
 - **Next Steps**: M7-1 and M7-2 checked by the user on 2026-12-28; step 13 (template editor) follows.
+
+## 2026-12-28 (Template editor)
+- **Category**: Feature, Performance, Test
+- **Feature / Function**: Edit mode canvas (M9), template cards, select lists.
+- **Problem / Request**: User: step 13 of the fix plan (I23 templates, I18 template cards).
+- **Goal**: templates are designed with the mouse on a canvas that shows what the output shows, as in React.
+- **Details**:
+  - Drafts, undo, layer lists, inspector and menus came with `7f9437d`. Added: moving layers and pulling their 8 handles,
+    snap lines with labels, Alt or Snap OFF, one undo entry per drag, the title-safe guide at 5 % when the setting is 0 %.
+  - Canvas and template cards show the stage renderer's picture. The Slide editor uses the same canvas.
+  - Inspector: Corner Radius, labels for the transition. Select lists scroll and build only the rows on screen; the font list
+    is long. The list of layers scrolls.
+  - Drag with 250 moves a second, development build: 11 pictures a second at first, 48 now, also with 701 songs.
+  - Checked in the real window: drag, snap, fonts, save, restart, undo entry, picture layer and right-click menu on a slide.
+    1370 tests passed, 0 failed; clippy clean; 9 deliberate breaks caught.
+- **Gaps Still Existing**: the parts of the Slide editor and Stage mode listed in I23; Tab does not reach the layers; the
+  canvas was not compared with the Output window pixel by pixel (one renderer draws both).
+- **Why the Gap**: slide-only parts belong to step 20, Stage mode to step 21.
+- **Positives / What Went Well**: measuring with a fast mouse found the slow drag, which no test shows.
+- **Next Steps**: M9-1 and M9-2 checked by the user on 2026-12-28; step 14 (low window) follows when the user says so.

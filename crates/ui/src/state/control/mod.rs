@@ -33,6 +33,7 @@ use crate::state::toasts::ToastsState;
 
 mod backup_recovery;
 mod bible;
+mod canvas_drag;
 mod dispatch;
 mod edit_draft;
 mod init_shortcuts;
@@ -59,6 +60,7 @@ mod video;
 mod windows;
 
 pub use bible::BibleDisplayPatch;
+pub use canvas_drag::{CanvasGesture, CanvasLayer, CanvasSpot, SAFE_AREA_REFERENCE_PCT};
 pub use edit_draft::{
   EDIT_HISTORY_SCOPE, ElementPatch, SLIDE_HISTORY_SCOPE, SlideDraft, SlideSnapshot, StylePatch,
   TemplateDraft, apply_element_patch, apply_style_patch,
@@ -322,6 +324,8 @@ pub struct ControlState {
   pub slide_draft: SlideDraft,
   /// Unsaved Template editor draft (`useState` of `EditMode`).
   pub template_draft: TemplateDraft,
+  /// Running drag on the Edit mode canvas.
+  pub canvas: CanvasGesture,
   /// Machine + library settings (`useSettingsStore`).
   pub settings: SettingsState,
   /// Output state broadcast to windows (`useOutputStore`).
@@ -481,6 +485,7 @@ impl ControlState {
       history: HistoryState::new(),
       slide_draft: SlideDraft::default(),
       template_draft: TemplateDraft::default(),
+      canvas: CanvasGesture::default(),
       settings: SettingsState::new(),
       output: OutputStore::new(),
       mode: StudioMode::Show,

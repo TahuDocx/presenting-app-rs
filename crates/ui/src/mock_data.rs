@@ -118,40 +118,23 @@ pub fn build_demo_bible_verses() -> ModelRc<BibleVerseData> {
 /// `default_for` is the content type the template is the default for (React `defaultTemplates` map).
 #[must_use]
 pub fn build_demo_templates() -> ModelRc<TemplateCardData> {
-  let card =
-    |id: &str, name: &str, default_for: &str, is_live: bool, layout_style: &str| TemplateCardData {
-      id: id.into(),
-      name: name.into(),
-      default_for: default_for.into(),
-      is_live,
-      sample_line_1: "Amazing grace how sweet the sound".into(),
-      sample_line_2: "That saved a wretch like me".into(),
-      layout_style: layout_style.into(),
-    };
+  let card = |id: &str, name: &str, default_for: &str, is_live: bool| TemplateCardData {
+    id: id.into(),
+    name: name.into(),
+    default_for: default_for.into(),
+    is_live,
+  };
   ModelRc::new(VecModel::from(vec![
-    card("default-song", "Default Center", "Song", true, "center"),
-    card(
-      "lower-third",
-      "Lower-Third Bar",
-      "Media Text",
-      false,
-      "lower-third",
-    ),
+    card("default-song", "Default Center", "Song", true),
+    card("lower-third", "Lower-Third Bar", "Media Text", false),
     card(
       "default-scripture",
       "Scripture Centered",
       "Scripture",
       false,
-      "scripture",
     ),
-    card(
-      "title-card",
-      "Title + Subtitle",
-      "Presentation",
-      false,
-      "title",
-    ),
-    card("top-half", "Top Half Centered", "", false, "top-half"),
+    card("title-card", "Title + Subtitle", "Presentation", false),
+    card("top-half", "Top Half Centered", "", false),
   ]))
 }
 
@@ -254,30 +237,20 @@ mod template_tests {
   #[test]
   fn demo_templates_follow_the_react_seed_order_names_and_defaults() {
     let model = build_demo_templates();
-    let rows: Vec<(String, String, String, bool)> = (0..model.row_count())
+    let rows: Vec<(String, String, bool)> = (0..model.row_count())
       .map(|i| model.row_data(i).unwrap())
-      .map(|t| {
-        (
-          t.name.to_string(),
-          t.default_for.to_string(),
-          t.layout_style.to_string(),
-          t.is_live,
-        )
-      })
+      .map(|t| (t.name.to_string(), t.default_for.to_string(), t.is_live))
       .collect();
     let expect = [
-      ("Default Center", "Song", "center", true),
-      ("Lower-Third Bar", "Media Text", "lower-third", false),
-      ("Scripture Centered", "Scripture", "scripture", false),
-      ("Title + Subtitle", "Presentation", "title", false),
-      ("Top Half Centered", "", "top-half", false),
+      ("Default Center", "Song", true),
+      ("Lower-Third Bar", "Media Text", false),
+      ("Scripture Centered", "Scripture", false),
+      ("Title + Subtitle", "Presentation", false),
+      ("Top Half Centered", "", false),
     ];
     assert_eq!(rows.len(), expect.len());
     for (row, want) in rows.iter().zip(expect) {
-      assert_eq!(
-        (row.0.as_str(), row.1.as_str(), row.2.as_str(), row.3),
-        want
-      );
+      assert_eq!((row.0.as_str(), row.1.as_str(), row.2), want);
     }
   }
 }

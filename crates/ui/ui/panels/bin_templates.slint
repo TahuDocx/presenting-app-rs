@@ -5,125 +5,6 @@ import { Tokens } from "../tokens.slint";
 import { TemplateCardData } from "../models.slint";
 import { UiBadge, UiButton, UiVScroll } from "../primitives/mod.slint";
 
-// 16:9 template thumbnail: the template drawn at the React thumbnail scale (stage 1920 px wide, element boxes as fractions of the
-// stage, font px scaled by width / 1920). Geometry per layout style comes from src/main/services/templates.ts BUILT_IN_TEMPLATES.
-component TemplateThumb inherits Rectangle {
-  in property <string> layout-style: "center";
-  in property <string> line-1: "";
-  in property <string> line-2: "";
-
-  // Inner stage (inside the 1 px border).
-  private property <length> sw: root.width - 2px;
-  private property <length> sh: root.height - 2px;
-  private property <float> k: root.sw / 1920px;
-  private property <string> body: root.line-1 + "\n" + root.line-2;
-
-  border-radius: Tokens.radius-sm;
-  border-width: 1px;
-  border-color: Tokens.border-subtle;
-  background: Tokens.display-bg;
-  clip: true;
-
-  // center (Default Center): Inter 600 64, box x .08 y .14 w .84 h .72
-  if root.layout-style == "center": Text {
-    x: 1px + root.sw * 0.08;
-    y: 1px + root.sh * 0.14;
-    width: root.sw * 0.84;
-    height: root.sh * 0.72;
-    text: root.body;
-    font-family: Tokens.font-ui;
-    font-size: 64px * root.k;
-    font-weight: 600;
-    color: Tokens.display-text;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-  }
-
-  // top-half (Top Half Centered): Inter 600 64, box x .08 y .04 w .84 h .42
-  if root.layout-style == "top-half": Text {
-    x: 1px + root.sw * 0.08;
-    y: 1px + root.sh * 0.04;
-    width: root.sw * 0.84;
-    height: root.sh * 0.42;
-    text: root.body;
-    font-family: Tokens.font-ui;
-    font-size: 64px * root.k;
-    font-weight: 600;
-    color: Tokens.display-text;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-  }
-
-  // scripture (Scripture Centered): Lora 500 52, box x .08 y .12 w .84 h .76
-  if root.layout-style == "scripture": Text {
-    x: 1px + root.sw * 0.08;
-    y: 1px + root.sh * 0.12;
-    width: root.sw * 0.84;
-    height: root.sh * 0.76;
-    text: root.body;
-    font-family: "Lora";
-    font-size: 52px * root.k;
-    font-weight: 500;
-    color: Tokens.display-text;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-  }
-
-  // lower-third (Lower-Third Bar): backdrop x .05 y .72 w .9 h .22, Inter 600 44 left, box x .08 y .74 w .84 h .18
-  if root.layout-style == "lower-third": Rectangle {
-    x: 1px + root.sw * 0.05;
-    y: 1px + root.sh * 0.72;
-    width: root.sw * 0.9;
-    height: root.sh * 0.22;
-    border-radius: 14px * root.k;
-    border-width: 1px;
-    border-color: #FFFFFF24;
-    background: #0D0B08C7;
-  }
-  if root.layout-style == "lower-third": Text {
-    x: 1px + root.sw * 0.08;
-    y: 1px + root.sh * 0.74;
-    width: root.sw * 0.84;
-    height: root.sh * 0.18;
-    text: root.body;
-    font-family: Tokens.font-ui;
-    font-size: 44px * root.k;
-    font-weight: 600;
-    color: Tokens.display-text;
-    horizontal-alignment: left;
-    vertical-alignment: center;
-  }
-
-  // title (Title + Subtitle): header "SERMON NOTES" Montserrat 700 40 amber, box x .1 y .18 w .8 h .16;
-  // content Montserrat 600 56, box x .1 y .36 w .8 h .48
-  if root.layout-style == "title": Text {
-    x: 1px + root.sw * 0.1;
-    y: 1px + root.sh * 0.18;
-    width: root.sw * 0.8;
-    height: root.sh * 0.16;
-    text: "SERMON NOTES";
-    font-family: "Montserrat";
-    font-size: 40px * root.k;
-    font-weight: 700;
-    color: Tokens.display-accent;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-  }
-  if root.layout-style == "title": Text {
-    x: 1px + root.sw * 0.1;
-    y: 1px + root.sh * 0.36;
-    width: root.sw * 0.8;
-    height: root.sh * 0.48;
-    text: root.body;
-    font-family: "Montserrat";
-    font-size: 56px * root.k;
-    font-weight: 600;
-    color: Tokens.display-text;
-    horizontal-alignment: center;
-    vertical-alignment: center;
-  }
-}
-
 // What the tab shows and reports (card 132 fills it); the defaults are the demo content.
 export global TemplatesBridge {
   // Song, Scripture, Presentation, Media Text
@@ -131,6 +12,10 @@ export global TemplatesBridge {
   in property <[[string]]> badges: [["Song"], ["Media Text"], ["Scripture"], ["Presentation"], []]; // per card
   in property <bool> delete-open: false;
   in property <string> delete-text: "";
+
+  // Picture of a card; the revision goes up when the cards on screen have to ask again
+  pure callback card-picture(index: int, width: length, revision: int) -> image;
+  in-out property <int> picture-revision: 0;
 
   callback card-clicked(int);
   callback card-double-clicked(int);
@@ -334,11 +219,22 @@ export component BinTemplatesTab inherits Rectangle {
             spacing: 6px;
             alignment: start;
 
-            TemplateThumb {
+            // The template as the output draws it, inside a 1 px border
+            Rectangle {
               height: self.width * 9 / 16;
-              layout-style: tpl.layout-style;
-              line-1: tpl.sample-line-1;
-              line-2: tpl.sample-line-2;
+              border-radius: Tokens.radius-sm;
+              border-width: 1px;
+              border-color: Tokens.border-subtle;
+              background: Tokens.display-bg;
+              clip: true;
+              Image {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                image-fit: fill;
+                source: TemplatesBridge.card-picture(idx, self.width, TemplatesBridge.picture-revision);
+              }
             }
 
             HorizontalLayout {

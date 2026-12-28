@@ -36,7 +36,7 @@ export struct EditThumbData {
   overridden: bool,
 }
 
-// A layer on the canvas; x, y, w and h are fractions of the stage frame, `size` is in design pixels (1920 wide).
+// A layer on the canvas; x, y, w and h are fractions of the stage frame.
 export struct EditBoxData {
   x: float,
   y: float,
@@ -44,13 +44,22 @@ export struct EditBoxData {
   h: float,
   selected: bool,
   handles: bool,
-  text: string,
-  size: float,
-  weight: int,
-  color: color,
-  fill: color,
-  radius: float,
-  align: int,
+  locked: bool,
+  hint: string, // shown in an image or video layer without a file
+}
+
+// A line that a dragged layer snaps to; `at` is a fraction of the stage frame.
+export struct EditGuideData {
+  vertical: bool,
+  at: float,
+  label: string,
+}
+
+// What is under the pointer: row of `canvas-boxes`, row of the layer list (both -1 for none) and pointer shape.
+export struct EditSpot {
+  row: int,
+  layer-row: int,
+  shape: string, // move, nwse, nesw, ns, ew, locked or empty
 }
 
 // What the Edit mode panel shows and reports; `ui::bind::edit_mode` connects it to the state.
@@ -116,8 +125,18 @@ export global EditBridge {
     { title: "Lyric Content", kind: "content", z: 1, locked: false, hidden: false },
   ];
 
-  // Canvas (bound only)
+  // Canvas; places are fractions of the stage frame, `reach` is how far from its middle a handle is hit
   in property <[EditBoxData]> canvas-boxes: [];
+  in property <[EditGuideData]> canvas-guides: [];
+  in property <float> canvas-inset; // title-safe inset; the snap lines end there
+  in property <float> safe-guide-pct: 5;
+  in property <string> safe-guide-label;
+  in-out property <int> canvas-revision: 0;
+  pure callback canvas-picture(width: length, revision: int) -> image;
+  pure callback canvas-spot(x: float, y: float, reach-x: float, reach-y: float, revision: int) -> EditSpot;
+  callback canvas-pressed(x: float, y: float, reach-x: float, reach-y: float);
+  callback canvas-dragged(x: float, y: float, snaps: bool, shows-safe-area: bool);
+  callback canvas-released();
 
   // Inspector
   in property <bool> has-element: true;
@@ -134,6 +153,8 @@ export global EditBridge {
   in property <string> stroke-placeholder: "2px #000000";
   in property <string> shadow-label: "Text Shadow";
   in property <string> shadow-placeholder: "0 4px 20px rgba(0, 0, 0, 0.75)";
+  in property <bool> radius-visible: false;
+  in-out property <int> radius-px;
   in property <string> save-label; // empty: the panel's own label
   in property <bool> save-disabled: false;
 
@@ -155,7 +176,7 @@ export global EditBridge {
   callback default-for-picked(int);
   callback safe-area-changed(int);
   callback align-clicked(string); // left, centerH, right, top, centerV, bottom
-  callback value-edited(string, int); // x y w h rotation font-size line-height min-size opacity font weight align auto-shrink uppercase transition-type transition-ms
+  callback value-edited(string, int); // x y w h rotation font-size line-height min-size opacity radius font weight align auto-shrink uppercase transition-type transition-ms
   callback text-edited(string, string); // text color stroke shadow
   callback save-clicked();
   callback apply-live-clicked();
@@ -488,40 +509,42 @@ export component EditModePanel inherits HorizontalLayout {
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
         }
 
-        VerticalLayout {
+        ScrollView {
           vertical-stretch: 1;
-          padding: 8px;
-          spacing: 4px;
-          alignment: start;
+          VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            alignment: start;
 
-          // Demo content: the one layer of the demo template (React data): Lyric Content, z 1, content, selected
-          for layer[idx] in EditBridge.template-layers: Rectangle {
-            height: 44px;
-            border-radius: Tokens.radius-md;
-            border-width: 1px;
-            background: idx == root.selected-layer ? Tokens.select-bg : (tl.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
-            border-color: idx == root.selected-layer ? Tokens.select-border : Tokens.border-subtle;
-            HorizontalLayout {
-              padding-left: 10px;
-              padding-right: 10px;
-              spacing: 8px;
-              VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                Text { text: layer.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
-                Text { text: "z: " + layer.z + " · " + layer.kind; font-family: Tokens.font-ui; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+            // Demo content: the one layer of the demo template (React data): Lyric Content, z 1, content, selected
+            for layer[idx] in EditBridge.template-layers: Rectangle {
+              height: 44px;
+              border-radius: Tokens.radius-md;
+              border-width: 1px;
+              background: idx == root.selected-layer ? Tokens.select-bg : (tl.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
+              border-color: idx == root.selected-layer ? Tokens.select-border : Tokens.border-subtle;
+              HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                VerticalLayout {
+                  horizontal-stretch: 1;
+                  alignment: center;
+                  Text { text: layer.title; font-family: Tokens.font-ui; font-size: 12px; font-weight: 600; color: Tokens.text-primary; overflow: elide; }
+                  Text { text: "z: " + layer.z + " · " + layer.kind; font-family: Tokens.font-ui; font-size: 10px; color: Tokens.text-muted; overflow: elide; }
+                }
+                if idx == root.selected-layer: UiBadge { y: 12px; text: "Selected"; tone: "neutral"; }
               }
-              if idx == root.selected-layer: UiBadge { y: 12px; text: "Selected"; tone: "neutral"; }
-            }
-            tl := TouchArea {
-              mouse-cursor: pointer;
-              clicked => {
-                root.selected-layer = idx;
-                EditBridge.layer-clicked(idx);
-              }
-              pointer-event(event) => {
-                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                  root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+              tl := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                  root.selected-layer = idx;
+                  EditBridge.layer-clicked(idx);
+                }
+                pointer-event(event) => {
+                  if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.layer-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
                 }
               }
             }
@@ -639,14 +662,13 @@ export component EditModePanel inherits HorizontalLayout {
         private property <length> max-h: max(180px, self.height - 40px);
         private property <length> frame-w: min(max-w, max-h * 16 / 9);
         private property <length> frame-h: frame-w * 9 / 16;
-        private property <float> design-scale: frame-w / 1920px; // React draws 1920x1080 design units scaled to the frame
 
         stage-frame := Rectangle {
           x: (parent.width - frame-w) / 2;
           y: (parent.height - frame-h) / 2;
           width: frame-w;
           height: frame-h;
-          background: #60370C; // React preview slide, both tabs
+          background: #000000;
           border-radius: Tokens.radius-sm;
           border-width: 1px;
           border-color: Tokens.border-default;
@@ -655,149 +677,142 @@ export component EditModePanel inherits HorizontalLayout {
           drop-shadow-color: #00000073;
           clip: true;
 
-          // Slide mode: the two elements of template Title + Subtitle (header selected, body below)
-          if !EditBridge.bound && root.edit-target == 0: Rectangle {
-            Text {
-              x: parent.width * 0.1;
-              y: parent.height * 0.36 - 4px;
-              width: parent.width * 0.8;
-              height: parent.height * 0.48;
-              text: root.slide-lines-draft;
-              font-family: "Montserrat";
-              font-size: 56px * design-scale;
-              font-weight: 600;
-              line-height-factor: 1.24; // React line pitch 36 px vs 29 px natural at this size
-              color: #FFFFFF;
-              horizontal-alignment: center;
-              vertical-alignment: center;
-              wrap: word-wrap;
-            }
-
-            title-box := Rectangle {
-              x: parent.width * 0.1;
-              y: parent.height * 0.18;
-              width: parent.width * 0.8;
-              height: parent.height * 0.16;
-              background: transparent;
-              border-width: root.slide-layer == 1 ? 2px : 0px;
-              border-color: Tokens.accent-default;
-
-              Text {
-                y: 12px; // React draws the header text 12 px below the box centre
-                width: parent.width;
-                height: parent.height;
-                text: root.element-text-draft;
-                font-family: "Montserrat";
-                font-size: 40px * design-scale;
-                font-weight: 700;
-                color: #F2BB2D;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-              }
-
-              // 8 resize handles: 10 px, 2 px accent border, 2 px radius, centred on the box edge (React .studio-edit-handle)
-              if root.slide-layer == 1: Rectangle { x: -3px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: (parent.width - 10px) / 2; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: parent.width - 7px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-              if root.slide-layer == 1: Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            }
+          // The slide or template as the output draws it, under the layer boxes (React: OutputView, then the overlay).
+          Image {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            source: EditBridge.canvas-picture(self.width, EditBridge.canvas-revision);
+            image-fit: fill;
           }
 
-          // Bound: the layers of the open slide or template, in stacking order (React draws OutputView under the boxes).
-          if EditBridge.bound: Rectangle {
-            for box in EditBridge.canvas-boxes: Rectangle {
-              x: 1px + (parent.width - 2px) * box.x;
-              y: 1px + (parent.height - 2px) * box.y;
-              width: (parent.width - 2px) * box.w;
-              height: (parent.height - 2px) * box.h;
-              background: box.fill;
-              border-radius: box.radius * design-scale * 1px;
-              border-width: box.selected ? 2px : 0px;
-              border-color: Tokens.accent-default;
+          canvas := Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
 
-              Text {
-                width: parent.width;
-                height: parent.height;
-                text: box.text;
-                font-family: Tokens.font-ui;
-                font-size: box.size * design-scale * 1px;
-                font-weight: box.weight;
-                color: box.color;
-                horizontal-alignment: box.align == 0 ? left : (box.align == 2 ? right : center);
-                vertical-alignment: center;
-                wrap: word-wrap;
+            // One area for the whole canvas: Rust knows what is under the pointer. A box of its own per layer
+            // would lose the drag when the order of the layers changes.
+            canvas-touch := TouchArea {
+              private property <float> reach-x: 7px / max(1px, self.width);
+              private property <float> reach-y: 7px / max(1px, self.height);
+              private property <EditSpot> under: EditBridge.canvas-spot(self.mouse-x / max(1px, self.width), self.mouse-y / max(1px, self.height), self.reach-x, self.reach-y, EditBridge.canvas-revision);
+              private property <bool> held: false; // the left button went down here
+              private property <string> held-shape;
+              private property <string> shape: self.held ? self.held-shape : self.under.shape;
+              private property <int> hovered: self.has-hover && !self.held ? self.under.row : -1;
+
+              mouse-cursor: self.shape == "move" ? MouseCursor.move
+                : self.shape == "nwse" ? MouseCursor.nwse-resize
+                : self.shape == "nesw" ? MouseCursor.nesw-resize
+                : self.shape == "ns" ? MouseCursor.ns-resize
+                : self.shape == "ew" ? MouseCursor.ew-resize
+                : self.shape == "locked" ? MouseCursor.not-allowed
+                : MouseCursor.default;
+
+              pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                  self.held-shape = self.under.shape;
+                  self.held = true;
+                  EditBridge.canvas-pressed(self.mouse-x / self.width, self.mouse-y / self.height, self.reach-x, self.reach-y);
+                } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                  // React has this menu on the canvas of the Slide editor only.
+                  if (root.edit-target == 0 && self.under.layer-row >= 0) {
+                    root.layer-context-menu(self.under.layer-row, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                  }
+                } else if (event.kind == PointerEventKind.move && self.held) {
+                  EditBridge.canvas-dragged(self.mouse-x / self.width, self.mouse-y / self.height, root.snap-enabled && !event.modifiers.alt, root.show-safe-area);
+                } else if (self.held && (event.kind == PointerEventKind.cancel || (event.kind == PointerEventKind.up && event.button == PointerEventButton.left))) {
+                  self.held = false;
+                  EditBridge.canvas-released();
+                }
+              }
+            }
+
+            // Safe area guide: 1 px dashed line (3 px on, 2 px off, white 32 %), tag chip top-left
+            if root.show-safe-area: safe-guide := Rectangle {
+              private property <float> share: EditBridge.safe-guide-pct / 100;
+              x: parent.width * share;
+              y: parent.height * share;
+              width: parent.width * (1 - 2 * share);
+              height: parent.height * (1 - 2 * share);
+
+              for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: 0px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
+              for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: parent.height - 1px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
+              for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: 0px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
+              for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: parent.width - 1px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
+
+              Rectangle {
+                x: 6px;
+                y: 6px;
+                width: tag-text.preferred-width + 10px;
+                height: tag-text.preferred-height;
+                border-radius: 3px;
+                background: #0D0B08A6;
+                tag-text := Text {
+                  x: 5px;
+                  y: 0px;
+                  text: EditBridge.safe-guide-label;
+                  font-family: Tokens.font-ui; // React shows this chip in the UI font (its --font-mono is unset)
+                  font-size: 10px;
+                  color: #FFFFFF8C;
+                }
+              }
+            }
+
+            for box[idx] in EditBridge.canvas-boxes: Rectangle {
+              x: parent.width * box.x;
+              y: parent.height * box.y;
+              width: parent.width * box.w;
+              height: parent.height * box.h;
+              border-width: box.selected ? 2px : (canvas-touch.hovered == idx ? 1px : 0px);
+              border-color: box.selected ? (box.locked ? Tokens.border-strong : Tokens.accent-default) : #F59E0B73;
+
+              // React .studio-edit-box-placeholder: an image or video layer without a file
+              if box.hint != "": Rectangle {
+                background: #1E1B15B8;
+                border-width: 1px;
+                border-color: Tokens.border-strong;
+                Text { text: box.hint; font-family: Tokens.font-ui; font-size: 12px; font-weight: 500; color: Tokens.text-secondary; }
               }
 
               if box.handles: EditHandles { width: parent.width; height: parent.height; }
             }
-          }
 
-          // Template mode: Lyric Content element inside the safe inset (React content_inset), Inter 600 at 64 pt scaled
-          if !EditBridge.bound && root.edit-target == 1: elem-box := Rectangle {
-            // React lays the element out inside the frame's 1 px border: 1 px offset, (size - 2 px) basis
-            x: 1px + (parent.width - 2px) * (root.safe-area-pct / 100 + 0.08 * (1 - 2 * root.safe-area-pct / 100));
-            y: 1px + (parent.height - 2px) * (root.safe-area-pct / 100 + 0.14 * (1 - 2 * root.safe-area-pct / 100));
-            width: (parent.width - 2px) * 0.84 * (1 - 2 * root.safe-area-pct / 100);
-            height: (parent.height - 2px) * 0.72 * (1 - 2 * root.safe-area-pct / 100);
-            background: transparent;
-            border-width: 2px;
-            border-color: Tokens.accent-default;
+            // Snap lines over the title-safe part: 2 px, 4 px on and 3 px off, with a soft glow and a tag
+            for guide in EditBridge.canvas-guides: snap-line := Rectangle {
+              private property <length> from-x: parent.width * EditBridge.canvas-inset;
+              private property <length> from-y: parent.height * EditBridge.canvas-inset;
+              private property <length> long: guide.vertical ? self.height : self.width;
+              x: guide.vertical ? parent.width * guide.at : from-x;
+              y: guide.vertical ? from-y : parent.height * guide.at;
+              width: guide.vertical ? 2px : parent.width - 2 * from-x;
+              height: guide.vertical ? parent.height - 2 * from-y : 2px;
 
-            Text {
-              width: parent.width;
-              height: parent.height;
-              text: "Amazing grace, how sweet the sound\nThat saved a wretch like me";
-              font-family: Tokens.font-ui;
-              font-size: 64px * design-scale;
-              font-weight: 600;
-              line-height-factor: 1.19; // React line pitch 40 px at this size
-              color: #FFFFFF;
-              horizontal-alignment: root.text-align == 0 ? left : (root.text-align == 2 ? right : center);
-              vertical-alignment: center;
-              wrap: word-wrap;
-            }
-
-            // 8 resize handles: 10 px, 2 px accent border, 2 px radius, centred on the box edge (React .studio-edit-handle)
-            Rectangle { x: -3px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: (parent.width - 10px) / 2; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: parent.width - 7px; y: -3px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: parent.width - 7px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: parent.width - 7px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-            Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
-          }
-
-          // Safe area guide: 1 px dashed line (3 px on, 2 px off, white 32 %) inset by safe-area-pct, tag chip top-left
-          if root.show-safe-area: safe-guide := Rectangle {
-            x: parent.width * root.safe-area-pct / 100;
-            y: parent.height * root.safe-area-pct / 100;
-            width: parent.width * (100 - 2 * root.safe-area-pct) / 100;
-            height: parent.height * (100 - 2 * root.safe-area-pct) / 100;
-
-            for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: 0px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
-            for n in Math.floor(safe-guide.width / 5px) + 1: Rectangle { x: n * 5px; y: parent.height - 1px; width: min(3px, parent.width - n * 5px); height: 1px; background: #FFFFFF52; }
-            for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: 0px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
-            for n in Math.floor(safe-guide.height / 5px) + 1: Rectangle { x: parent.width - 1px; y: n * 5px; width: 1px; height: min(3px, parent.height - n * 5px); background: #FFFFFF52; }
-
-            Rectangle {
-              x: 6px;
-              y: 6px;
-              width: tag-text.preferred-width + 10px;
-              height: tag-text.preferred-height;
-              border-radius: 3px;
-              background: #0D0B08A6;
-              tag-text := Text {
-                x: 5px;
-                y: 0px;
-                text: "Title Safe (" + root.safe-area-pct + "%)";
-                font-family: Tokens.font-ui; // React shows this chip in the UI font (its --font-mono is unset)
-                font-size: 10px;
-                color: #FFFFFF8C;
+              Rectangle {
+                x: guide.vertical ? -3px : 0px;
+                y: guide.vertical ? 0px : -3px;
+                width: guide.vertical ? 8px : parent.width;
+                height: guide.vertical ? parent.height : 8px;
+                background: #F59E0B33;
+              }
+              for n in Math.floor(snap-line.long / 7px) + 1: Rectangle {
+                x: guide.vertical ? 0px : n * 7px;
+                y: guide.vertical ? n * 7px : 0px;
+                width: guide.vertical ? 2px : min(4px, parent.width - n * 7px);
+                height: guide.vertical ? min(4px, parent.height - n * 7px) : 2px;
+                background: Tokens.accent-default;
+              }
+              Rectangle {
+                x: 6px;
+                y: 6px;
+                width: guide-text.preferred-width + 10px;
+                height: guide-text.preferred-height + 2px;
+                border-radius: 3px;
+                background: Tokens.accent-default;
+                guide-text := Text { x: 5px; y: 1px; text: guide.label; font-family: Tokens.font-ui; font-size: 9px; font-weight: 700; letter-spacing: 0.45px; color: #0D0B08; }
               }
             }
           }
@@ -1168,6 +1183,16 @@ export component EditModePanel inherits HorizontalLayout {
             if EditBridge.has-element && EditBridge.color-visible: UiTextInput { label: EditBridge.color-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-color-draft; edited(value) => { EditBridge.text-edited("color", value); } context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
             if EditBridge.has-element: UiTextInput { label: EditBridge.stroke-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-stroke-draft; edited(value) => { EditBridge.text-edited("stroke", value); } placeholder: EditBridge.stroke-placeholder; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
             if EditBridge.has-element: UiTextInput { label: EditBridge.shadow-label; field-height: 32px; text-px: 13px; pad-x: 11px; text <=> root.text-shadow-draft; edited(value) => { EditBridge.text-edited("shadow", value); } placeholder: EditBridge.shadow-placeholder; context-menu-requested(x, y) => { root.input-context-menu(x, y); } }
+            if EditBridge.has-element && EditBridge.radius-visible: HorizontalLayout {
+              VerticalLayout {
+                horizontal-stretch: 0;
+                width: (parent.width - 8px) / 2;
+                spacing: 4px;
+                Text { text: "Corner Radius"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                UiNumberInput { fill: true; field-height: 30px; value <=> EditBridge.radius-px; changed(value) => { EditBridge.value-edited("radius", value); } min: 0; max: 120; step: 2; }
+              }
+              Rectangle { horizontal-stretch: 1; }
+            }
             if EditBridge.has-element: HorizontalLayout {
               spacing: 8px;
               VerticalLayout {
@@ -1185,9 +1210,19 @@ export component EditModePanel inherits HorizontalLayout {
               UiDivider {}
               Text { text: "TEMPLATE TRANSITION"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
               HorizontalLayout {
-                spacing: 6px;
-                UiSelect { horizontal-stretch: 1; options: EditBridge.transition-options; selected-index <=> root.transition-type; changed(index) => { EditBridge.value-edited("transition-type", index); } compact: true; }
-                UiNumberInput { value <=> root.transition-ms; changed(value) => { EditBridge.value-edited("transition-ms", value); } min: 0; max: 3000; step: 50; suffix: "ms"; }
+                spacing: 8px;
+                VerticalLayout {
+                  width: (parent.width - 8px) / 2;
+                  spacing: 4px;
+                  Text { text: "Type"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                  UiSelect { height: 30px; options: EditBridge.transition-options; selected-index <=> root.transition-type; changed(index) => { EditBridge.value-edited("transition-type", index); } }
+                }
+                VerticalLayout {
+                  width: (parent.width - 8px) / 2;
+                  spacing: 4px;
+                  Text { text: "Duration (ms)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+                  UiNumberInput { fill: true; field-height: 30px; value <=> root.transition-ms; changed(value) => { EditBridge.value-edited("transition-ms", value); } min: 0; max: 3000; step: 50; }
+                }
               }
             }
           }

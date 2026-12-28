@@ -73,10 +73,6 @@ fn editui_template_shows_the_draft() {
       && near(content.h, 0.648)
   );
   assert!(content.selected && content.handles);
-  assert_eq!(
-    content.text,
-    "I once was lost, but now am found\nWas blind, but now I see"
-  );
 }
 
 #[test]

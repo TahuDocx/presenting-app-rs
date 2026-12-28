@@ -158,6 +158,9 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   60 fps and Control minimized, and count what the window drew (`AfterRendering`), not what was prepared. A quick timer
   makes it worse: Windows draws a window only when no timer is due. Why: 1350
   tests were green while Output took the keys from Control on replug, and every fade paused for 60 ms after hand-over.
+- 2026-12-28: A drag that redraws a picture handles only the newest pointer place after each drawn picture, and changes only its own
+  panel (`Studio::dispatch_edit`); measure it with 250 moves a second. Give every Slint `PopupWindow` a `height`. Why: handling
+  every move left 11 pictures a second (48 after); a list without `height` opened over its own field, and only the window showed it.
 - 2026-12-27: Read "commits ahead" from `git status -sb` when I state it, never from a summary. Why: I said 14, it was 16;
   another session had committed two.
 - 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers

@@ -1,6 +1,6 @@
 //! ui::bind -- `Studio`: runs `ControlState` actions for the Control window and redraws its panels.
 //! Layer: ui  Rank: 4 (state, generated Slint component, core::ports)
-//! Invariant: only `Studio::dispatch` changes the state; a panel file only maps callbacks to actions
+//! Invariant: only `Studio::dispatch` (and `dispatch_edit` during a drag) changes the state; a panel file only maps callbacks to actions
 //! (`wire`) and state to properties (`refresh`).
 
 use std::cell::{Cell, Ref, RefCell};
@@ -23,9 +23,11 @@ use crate::{ControlWindow, DisplayWindow};
 mod bible;
 mod collections;
 mod drag;
+mod edit_canvas;
 mod edit_inspector;
 mod edit_menu;
 mod edit_mode;
+mod edit_pictures;
 mod edit_template;
 mod effects;
 mod inspector;
@@ -76,6 +78,8 @@ pub struct Studio {
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
   cards: RefCell<slide_pictures::SlidePictures>,
   media_pictures: RefCell<media_pictures::MediaPictures>,
+  edit_pictures: RefCell<edit_pictures::EditPictures>,
+  canvas_pace: edit_canvas::CanvasPace,
   sound: RefCell<Option<sound::Sound>>, // `None` until `set_sound`
   clip_timer: Timer,                    // runs only while the pane's clip moves
   me: Weak<Studio>,
@@ -108,6 +112,8 @@ impl Studio {
       stage: RefCell::new(None),
       cards: RefCell::default(),
       media_pictures: RefCell::default(),
+      edit_pictures: RefCell::default(),
+      canvas_pace: edit_canvas::CanvasPace::default(),
       sound: RefCell::new(None),
       clip_timer: Timer::default(),
       me: me.clone(),
@@ -115,6 +121,7 @@ impl Studio {
     wire(window, &studio);
     refresh(window, &studio.state());
     studio.cards.borrow_mut().sync(&studio.state());
+    studio.edit_pictures.borrow_mut().sync(&studio.state());
     studio
   }
 
@@ -145,10 +152,28 @@ impl Studio {
       if self.cards.borrow_mut().sync(&state) {
         slide_pictures::show_again(&window);
       }
+      let changed = self.edit_pictures.borrow_mut().sync(&state);
+      edit_pictures::show_again(&window, changed);
     }
     drop(state);
     self.draw_stage();
     self.show_sound();
+  }
+
+  /// Change only the open draft of the Edit mode and redraw only its canvas and inspector: a full
+  /// `dispatch` is too slow for every step of a drag. Call `dispatch` at the end of it.
+  ///
+  /// Returns true when the canvas shows something else now.
+  fn dispatch_edit(&self, action: impl FnOnce(&mut ControlState)) -> bool {
+    let (Ok(mut state), Some(window)) = (self.state.try_borrow_mut(), self.window.upgrade()) else {
+      return false;
+    };
+    action(&mut state);
+    edit_canvas::refresh(&window, &state);
+    edit_inspector::refresh(&window, &state);
+    let changed = self.edit_pictures.borrow_mut().sync(&state);
+    edit_pictures::show_again(&window, changed);
+    changed.canvas
   }
 
   /// Play sound from now on: `live` follows the output, `preview` belongs to the Media tab's pane.
@@ -223,7 +248,9 @@ impl Studio {
     self.draw_stage();
     self.cards.borrow_mut().clear();
     self.media_pictures.borrow_mut().clear();
+    let changed = self.edit_pictures.borrow_mut().clear();
     if let Some(window) = self.window.upgrade() {
+      edit_pictures::show_again(&window, changed);
       slide_pictures::show_again(&window);
       media_pictures::show_again(&window);
     }
@@ -259,6 +286,23 @@ impl Studio {
     })
   }
 
+  /// A picture of the Edit mode or of a template card; empty without a renderer.
+  fn edit_picture(
+    &self,
+    draw: impl FnOnce(&mut edit_pictures::EditPictures, &mut dyn StageRenderHost) -> slint::Image,
+  ) -> slint::Image {
+    let (Ok(mut stage), Ok(mut pictures)) = (
+      self.stage.try_borrow_mut(),
+      self.edit_pictures.try_borrow_mut(),
+    ) else {
+      return slint::Image::default();
+    };
+    let stage = stage.as_mut();
+    stage.map_or_else(slint::Image::default, |stage| {
+      draw(&mut pictures, stage.host())
+    })
+  }
+
   /// Draw the cards again that waited for a media file, once one was loaded.
   fn refresh_cards(&self) {
     let (Ok(mut stage), Some(window)) = (self.stage.try_borrow_mut(), self.window.upgrade()) else {
@@ -279,6 +323,8 @@ impl Studio {
     if has_waited {
       media_pictures::show_again(&window);
     }
+    let changed = self.edit_pictures.borrow_mut().drop_incomplete();
+    edit_pictures::show_again(&window, changed);
   }
 
   /// Bring the preview picture up to date. While an action runs, `dispatch` does it afterwards.
@@ -368,6 +414,8 @@ impl Studio {
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
       stage_mode::tick(&window, &state, now_ms);
+      let changed = self.edit_pictures.borrow_mut().tick();
+      edit_pictures::show_again(&window, changed);
     }
     let due = self.state.try_borrow().is_ok_and(|state| {
       let effects = self.effects.borrow();
@@ -505,6 +553,8 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   media_pictures::wire(window, studio);
   media_preview::wire(window, studio);
   sound::wire(window, studio);
+  edit_canvas::wire(window, studio);
+  edit_pictures::wire(window, studio);
   edit_inspector::wire(window, studio);
   edit_mode::wire(window, studio);
   edit_template::wire(window, studio);
@@ -532,6 +582,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   timers::refresh(window, state);
   templates::refresh(window, state);
   media_preview::refresh(window, state);
+  edit_canvas::refresh(window, state);
   edit_inspector::refresh(window, state);
   edit_mode::refresh(window, state);
   edit_template::refresh(window, state);

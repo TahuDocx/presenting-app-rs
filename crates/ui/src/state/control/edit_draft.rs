@@ -83,6 +83,8 @@ pub struct ElementPatch {
   pub stroke: Option<Option<String>>,
   /// Box shadow; `Some(None)` clears it.
   pub shadow: Option<Option<String>>,
+  /// Corner radius of a shape, image or video.
+  pub radius: Option<f64>,
 }
 
 /// Change to the style of one layer (React `Partial<TextStyle>`).
@@ -133,6 +135,9 @@ pub fn apply_element_patch(element: &LayoutElement, patch: &ElementPatch) -> Lay
   }
   if let Some(opacity) = patch.opacity {
     next.opacity = Some(opacity);
+  }
+  if let Some(radius) = patch.radius {
+    next.radius = Some(radius);
   }
   if let Some(text) = &patch.text {
     next.text = Some(text.clone());

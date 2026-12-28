@@ -5,8 +5,8 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15, I20 and I25 to I27 were checked by the user on
-2026-12-26 and 2026-12-27.
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15, I18, I20 and I25 to I27 were checked by the user
+from 2026-12-26 to 2026-12-28.
 
 ## App
 
@@ -15,8 +15,8 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 - **Fixed** 2026-12-25: Tab now reaches buttons, toggles, checkboxes, chips, number fields, sliders, tabs, selects, the menu bar, the preview tiles and dialogs, with a focus ring. Enter and Space press, arrow keys change values and tabs, a dialog keeps the focus, and Escape closes it.
 - **Fixed** 2026-12-26 (step 3), checked by the user: arrow keys in menus, submenus and select lists; Tab to the
   songs, slides, service plan, decks, media and Bible lists, the splitters and the window buttons.
-- **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards
-  and the timer rows; typing a letter to jump to a menu row.
+- **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards,
+  the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
 
 ### I13. A low window hides part of the preview column
@@ -48,12 +48,6 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 | Wireless Remote | title bar, Window menu | |
 
 
-### I18. Template cards do not show their template
-
-- **From code**: the cards in the Templates tab do not show the template's own style. Planned for step 13 of the fix plan.
-- Background pictures, videos and fades, and the pictures in Media were part of this entry; they are fixed and were checked
-  by the user on 2026-12-26 and 2026-12-27.
-
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
 
@@ -74,18 +68,18 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 
 ### I22. The right-click menu of timer rows does nothing
 
-- **Actual**: Start/Pause, Reset, Rename… and the Show/Hide items close the menu without an action.
-- **Cause**: the list `ROW_MENUS` in [mod.rs](../../crates/ui/src/bind/mod.rs) has no entry for this menu.
+- **Seen** 2026-12-26: Start/Pause, Reset, Rename… and the Show/Hide items close the menu without an action.
+- **Connected** 2026-12-27 (`7f9437d`), not checked in the real window yet. Planned for step 21 of the fix plan.
 - The menu of the text fields was part of this entry; it is fixed and was checked by the user on 2026-12-26.
 
-### I23. Edit mode and Stage mode show sample content
+### I23. Parts of the Slide editor and Stage mode are missing
 
-- **Steps**: switch to Edit or Stage; or use Edit Slide, Open in Slide Editor or Edit Template.
-- **Expected**: the editor opens the chosen slide, template or stage layout and saves changes.
-- **Actual**: the layout is there, but it is not connected to the app: the chosen item is not loaded and nothing is saved.
-- **Cause**: [edit_mode.slint](../../crates/ui/ui/panels/edit_mode.slint) and
-  [stage_mode.slint](../../crates/ui/ui/panels/stage_mode.slint) have no binding in `crates/ui/src/bind`. These editors
-  are Phase 2 work.
+- The Template editor was part of this entry; it is built and was checked by the user on 2026-12-28.
+- **Slide editor** (from code), planned for step 20: the cards of the filmstrip show plain text instead of the slide's
+  picture; the inspector has no "Locked" note with Unlock Layer and no source fields for images and videos; without a
+  presentation the editor is empty instead of showing React's card.
+- **Stage mode**: connected 2026-12-27 (`7f9437d`), but boxes cannot be dragged or resized on the canvas (from code).
+  Planned for step 21.
 
 ### I24. Small parts of the main window are missing
 
