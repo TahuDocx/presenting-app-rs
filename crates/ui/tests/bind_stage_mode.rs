@@ -139,9 +139,11 @@ fn stagemode_palette_box_and_canvas_clicks_change_the_selection() {
   assert!(boxes(&window)[1].selected);
   assert_eq!(bridge.get_selected_title(), "Next Slide");
   assert!(bridge.get_palette().row_data(1).unwrap().selected);
-  bridge.invoke_box_clicked(2);
+  bridge.invoke_canvas_pressed(0.1, 0.7, 0.01, 0.01);
+  bridge.invoke_canvas_released();
   assert!(boxes(&window)[2].selected && !boxes(&window)[1].selected);
-  bridge.invoke_canvas_clicked();
+  bridge.invoke_canvas_pressed(0.01, 0.5, 0.01, 0.01); // beside every box
+  bridge.invoke_canvas_released();
   assert!(!bridge.get_has_selection());
   assert!(bridge.get_remove_item_disabled());
   assert!(boxes(&window).iter().all(|row| !row.selected));
@@ -305,7 +307,7 @@ fn stagemode_read_only_library_never_writes() {
   assert!(studio.state().history.past.is_empty());
   bridge.invoke_palette_clicked(1); // selecting still works
   assert!(boxes(&window)[1].selected);
-  bridge.invoke_box_clicked(2); // React: a box click selects nothing while read-only
+  bridge.invoke_canvas_pressed(0.1, 0.7, 0.01, 0.01); // React: a box click selects nothing while read-only
   assert!(!bridge.get_has_selection());
 }
 

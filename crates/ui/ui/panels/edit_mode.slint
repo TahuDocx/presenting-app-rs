@@ -4,6 +4,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tokens } from "../tokens.slint";
 import { SlideCardData } from "../models.slint";
+import { CanvasTouch, EditGuideData, EditSpot, SnapLine } from "canvas.slint";
 import {
   UiBadge,
   UiButton,
@@ -44,20 +45,6 @@ export struct EditBoxData {
   handles: bool,
   locked: bool,
   hint: string, // shown in an image or video layer without a file
-}
-
-// A line that a dragged layer snaps to; `at` is a fraction of the stage frame.
-export struct EditGuideData {
-  vertical: bool,
-  at: float,
-  label: string,
-}
-
-// What is under the pointer: row of `canvas-boxes`, row of the layer list (both -1 for none) and pointer shape.
-export struct EditSpot {
-  row: int,
-  layer-row: int,
-  shape: string, // move, nwse, nesw, ns, ew, locked or empty
 }
 
 // What the Edit mode panel shows and reports; `ui::bind::edit_mode` connects it to the state.
@@ -793,40 +780,15 @@ export component EditModePanel inherits HorizontalLayout {
             width: parent.width - 2px;
             height: parent.height - 2px;
 
-            // One area for the whole canvas: Rust knows what is under the pointer. A box of its own per layer
-            // would lose the drag when the order of the layers changes.
-            canvas-touch := TouchArea {
-              private property <float> reach-x: 7px / max(1px, self.width);
-              private property <float> reach-y: 7px / max(1px, self.height);
-              private property <EditSpot> under: EditBridge.canvas-spot(self.mouse-x / max(1px, self.width), self.mouse-y / max(1px, self.height), self.reach-x, self.reach-y, EditBridge.canvas-revision);
-              private property <bool> held: false; // the left button went down here
-              private property <string> held-shape;
-              private property <string> shape: self.held ? self.held-shape : self.under.shape;
-              private property <int> hovered: self.has-hover && !self.held ? self.under.row : -1;
-
-              mouse-cursor: self.shape == "move" ? MouseCursor.move
-                : self.shape == "nwse" ? MouseCursor.nwse-resize
-                : self.shape == "nesw" ? MouseCursor.nesw-resize
-                : self.shape == "ns" ? MouseCursor.ns-resize
-                : self.shape == "ew" ? MouseCursor.ew-resize
-                : self.shape == "locked" ? MouseCursor.not-allowed
-                : MouseCursor.default;
-
-              pointer-event(event) => {
-                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                  self.held-shape = self.under.shape;
-                  self.held = true;
-                  EditBridge.canvas-pressed(self.mouse-x / self.width, self.mouse-y / self.height, self.reach-x, self.reach-y);
-                } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
-                  // React has this menu on the canvas of the Slide editor only.
-                  if (root.edit-target == 0 && self.under.layer-row >= 0) {
-                    root.layer-context-menu(self.under.layer-row, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                  }
-                } else if (event.kind == PointerEventKind.move && self.held) {
-                  EditBridge.canvas-dragged(self.mouse-x / self.width, self.mouse-y / self.height, root.snap-enabled && !event.modifiers.alt, root.show-safe-area);
-                } else if (self.held && (event.kind == PointerEventKind.cancel || (event.kind == PointerEventKind.up && event.button == PointerEventButton.left))) {
-                  self.held = false;
-                  EditBridge.canvas-released();
+            canvas-touch := CanvasTouch {
+              under: EditBridge.canvas-spot(self.at-x, self.at-y, self.reach-x, self.reach-y, EditBridge.canvas-revision);
+              went-down => { EditBridge.canvas-pressed(self.at-x, self.at-y, self.reach-x, self.reach-y); }
+              went-to(alt) => { EditBridge.canvas-dragged(self.at-x, self.at-y, root.snap-enabled && !alt, root.show-safe-area); }
+              went-up => { EditBridge.canvas-released(); }
+              menu-wanted(x, y) => {
+                // React has this menu on the canvas of the Slide editor only.
+                if (root.edit-target == 0 && self.under.layer-row >= 0) {
+                  root.layer-context-menu(self.under.layer-row, x, y);
                 }
               }
             }
@@ -881,39 +843,12 @@ export component EditModePanel inherits HorizontalLayout {
               if box.handles: EditHandles { width: parent.width; height: parent.height; }
             }
 
-            // Snap lines over the title-safe part: 2 px, 4 px on and 3 px off, with a soft glow and a tag
-            for guide in EditBridge.canvas-guides: snap-line := Rectangle {
-              private property <length> from-x: parent.width * EditBridge.canvas-inset;
-              private property <length> from-y: parent.height * EditBridge.canvas-inset;
-              private property <length> long: guide.vertical ? self.height : self.width;
-              x: guide.vertical ? parent.width * guide.at : from-x;
-              y: guide.vertical ? from-y : parent.height * guide.at;
-              width: guide.vertical ? 2px : parent.width - 2 * from-x;
-              height: guide.vertical ? parent.height - 2 * from-y : 2px;
-
-              Rectangle {
-                x: guide.vertical ? -3px : 0px;
-                y: guide.vertical ? 0px : -3px;
-                width: guide.vertical ? 8px : parent.width;
-                height: guide.vertical ? parent.height : 8px;
-                background: #F59E0B33;
-              }
-              for n in Math.floor(snap-line.long / 7px) + 1: Rectangle {
-                x: guide.vertical ? 0px : n * 7px;
-                y: guide.vertical ? n * 7px : 0px;
-                width: guide.vertical ? 2px : min(4px, parent.width - n * 7px);
-                height: guide.vertical ? min(4px, parent.height - n * 7px) : 2px;
-                background: Tokens.accent-default;
-              }
-              Rectangle {
-                x: 6px;
-                y: 6px;
-                width: guide-text.preferred-width + 10px;
-                height: guide-text.preferred-height + 2px;
-                border-radius: 3px;
-                background: Tokens.accent-default;
-                guide-text := Text { x: 5px; y: 1px; text: guide.label; font-family: Tokens.font-ui; font-size: 9px; font-weight: 700; letter-spacing: 0.45px; color: #0D0B08; }
-              }
+            // Snap lines over the title-safe part
+            for guide in EditBridge.canvas-guides: SnapLine {
+              guide: guide;
+              area-width: parent.width;
+              area-height: parent.height;
+              inset: EditBridge.canvas-inset;
             }
           }
         }

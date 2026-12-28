@@ -3,7 +3,7 @@
 
 import { Tokens } from "../tokens.slint";
 import { TimerRowData } from "../models.slint";
-import { UiButton, UiIconButton, UiSelect, UiTextInput, UiVScroll } from "../primitives/mod.slint";
+import { BlinkText, UiButton, UiIconButton, UiSelect, UiTextInput, UiVScroll } from "../primitives/mod.slint";
 
 // What the tab and the bin header show and report (card 131 fills it); the defaults are the demo content.
 export global TimersBridge {
@@ -176,12 +176,13 @@ export component BinTimersTab inherits Rectangle {
               }
             }
 
-            Text {
+            BlinkText {
               text: timer.display;
+              blinking: timer.blinking;
               font-family: Tokens.font-mono;
               font-size: Tokens.font-size-14;
               font-weight: 700;
-              color: timer.is-running ? Tokens.accent-text : Tokens.text-primary;
+              color: timer.overrun ? Tokens.danger-fg : timer.is-running ? Tokens.accent-text : Tokens.text-primary;
               vertical-alignment: center;
             }
 

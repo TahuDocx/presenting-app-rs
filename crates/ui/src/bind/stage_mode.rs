@@ -7,20 +7,21 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use presenting_core::geometry::AlignAction;
+use presenting_core::geometry::{AlignAction, GuideOrientation};
 use presenting_core::js_text::js_trim;
 use presenting_core::settings::CrossItemNext;
 use presenting_core::timers::{format_local_clock, format_timer_clock};
 use presenting_core::types::{ClockFormat, StageItem, StageItemKind, TimerKind, TimerState};
 use presenting_core::workspace::StudioMode;
-use slint::{Color, ComponentHandle, SharedString};
+use slint::{Color, ComponentHandle, Image, Model, SharedString};
 
+use super::edit_canvas::{Place, handle_shape, row_or_none};
 use super::{Studio, sync_rows};
 use crate::generated::{StageBoxData, StagePaletteData};
 use crate::state::control::{
-  ControlState, STAGE_PALETTE, StageItemPatch, stage_accent_hex, stage_kind_title,
+  CanvasSpot, ControlState, STAGE_PALETTE, StageItemPatch, stage_accent_hex, stage_kind_title,
 };
-use crate::{ControlWindow, StageBridge};
+use crate::{ControlWindow, EditGuideData, EditSpot, StageBridge};
 
 /// React `item.fill ?? '#14120E'`.
 const DEFAULT_FILL: &str = "#14120E";
@@ -43,6 +44,7 @@ thread_local! {
 struct Shown {
   name: Option<String>,
   label: Option<String>,
+  custom: Option<String>,
   fill: Option<String>,
   border: Option<String>,
 }
@@ -124,6 +126,7 @@ struct Readouts {
   countdown: String,
   elapsed: String,
   elapsed_overrun: bool,
+  elapsed_blinking: bool,
   clock_format: Option<ClockFormat>,
 }
 
@@ -131,14 +134,14 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
   let find = |kind: TimerKind| state.timers.iter().find(|timer| timer.kind == kind);
   let show = |timer: Option<&TimerState>| {
     timer.map_or_else(
-      || ("00:00".to_string(), false),
+      || ("00:00".to_string(), false, false),
       |t| {
         let shown = format_timer_clock(t, now_ms, state.utc_offset_minutes, state.clock_style);
-        (shown.text, shown.is_overrun)
+        (shown.text, shown.is_overrun, shown.is_blinking)
       },
     )
   };
-  let (elapsed, elapsed_overrun) = show(find(TimerKind::Elapsed));
+  let (elapsed, elapsed_overrun, elapsed_blinking) = show(find(TimerKind::Elapsed));
   let clock_timer = find(TimerKind::Clock);
   let clock_format = clock_timer.and_then(|timer| timer.clock_format);
   Readouts {
@@ -152,6 +155,7 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
     countdown: show(find(TimerKind::Countdown).or(state.timers.first())).0,
     elapsed,
     elapsed_overrun,
+    elapsed_blinking,
     clock_format,
   }
 }
@@ -204,30 +208,68 @@ fn box_rows(state: &ControlState, now_ms: i64) -> Vec<StageBoxData> {
     .layout
     .items
     .iter()
-    .map(|item| StageBoxData {
-      kind: kind_number(item.kind),
-      label: item
-        .label
-        .clone()
-        .unwrap_or_else(|| stage_kind_title(item.kind).to_string())
-        .to_uppercase()
-        .into(),
-      body: body_of(state, item, &read).into(),
-      x: item.x as f32,
-      y: item.y as f32,
-      w: item.w as f32,
-      h: item.h as f32,
-      fill: color_or(item.fill.as_deref(), DEFAULT_FILL),
-      accent: color_or(item.border_color.as_deref(), stage_accent_hex(item.kind)),
-      radius: radius_of(item) as f32,
-      selected: view.selected_id.as_deref() == Some(item.id.as_str()),
-      overrun: item.kind == StageItemKind::Timer && read.elapsed_overrun,
+    .map(|item| {
+      let selected = view.selected_id.as_deref() == Some(item.id.as_str());
+      let is_elapsed = item.kind == StageItemKind::Timer;
+      StageBoxData {
+        kind: kind_number(item.kind),
+        label: item
+          .label
+          .clone()
+          .unwrap_or_else(|| stage_kind_title(item.kind).to_string())
+          .to_uppercase()
+          .into(),
+        body: body_of(state, item, &read).into(),
+        x: item.x as f32,
+        y: item.y as f32,
+        w: item.w as f32,
+        h: item.h as f32,
+        fill: color_or(item.fill.as_deref(), DEFAULT_FILL),
+        accent: color_or(item.border_color.as_deref(), stage_accent_hex(item.kind)),
+        radius: radius_of(item) as f32,
+        selected,
+        handles: selected && !state.library_lock.read_only,
+        overrun: is_elapsed && read.elapsed_overrun,
+        blinking: is_elapsed && read.elapsed_blinking,
+      }
     })
     .collect()
 }
 
-/// Copy the draft, the palette, the inspector and the buttons to the panel.
-pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
+/// Show `rows` on the canvas; true when it showed something else before.
+fn show_boxes(bridge: &StageBridge<'_>, rows: Vec<StageBoxData>) -> bool {
+  let is_new = !bridge.get_boxes().iter().eq(rows.iter().cloned());
+  if let Some(model) = sync_rows(&bridge.get_boxes(), rows) {
+    bridge.set_boxes(model);
+  }
+  if is_new {
+    bridge.set_canvas_revision(bridge.get_canvas_revision().wrapping_add(1));
+  }
+  is_new
+}
+
+/// What the pointer is over: box and pointer shape.
+fn spot(state: &ControlState, x: f32, y: f32, reach: (f32, f32)) -> EditSpot {
+  let reach = (f64::from(reach.0), f64::from(reach.1));
+  let view = state.stage_view();
+  let (id, shape) = match state.stage_spot(f64::from(x), f64::from(y), reach) {
+    CanvasSpot::Empty => (None, ""),
+    CanvasSpot::Layer(id) if state.library_lock.read_only => (Some(id), ""),
+    CanvasSpot::Layer(id) => (Some(id), "move"),
+    CanvasSpot::Handle(handle) => (view.selected_id, handle_shape(handle)),
+  };
+  let items = &view.layout.items;
+  let at = id.and_then(|id| items.iter().position(|item| item.id == id));
+  EditSpot {
+    row: row_or_none(at),
+    layer_row: -1,
+    shape: shape.into(),
+  }
+}
+
+/// Copy the draft, the palette, the inspector and the buttons to the panel. True when the canvas shows
+/// other boxes now.
+pub(super) fn refresh(window: &ControlWindow, state: &ControlState) -> bool {
   let bridge = window.global::<StageBridge>();
   let view = state.stage_view();
   let read_only = state.library_lock.read_only;
@@ -255,8 +297,14 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   if let Some(model) = sync_rows(&bridge.get_palette(), palette.collect()) {
     bridge.set_palette(model);
   }
-  if let Some(model) = sync_rows(&bridge.get_boxes(), box_rows(state, state.now_ms)) {
-    bridge.set_boxes(model);
+  let is_new = show_boxes(&bridge, box_rows(state, state.now_ms));
+  let guides = state.canvas.guides.iter().map(|guide| EditGuideData {
+    vertical: guide.orientation == GuideOrientation::Vertical,
+    at: guide.position as f32,
+    label: "".into(), // React: no tag in Stage mode
+  });
+  if let Some(model) = sync_rows(&bridge.get_canvas_guides(), guides.collect()) {
+    bridge.set_canvas_guides(model);
   }
 
   let selected = view
@@ -267,6 +315,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   if let Some(item) = selected {
     bridge.set_selected_title(stage_kind_title(item.kind).into());
   }
+  bridge.set_is_text(selected.is_some_and(|item| item.kind == StageItemKind::Text));
   bridge.set_sel_x(selected.map_or(0, |i| percent(i.x)));
   bridge.set_sel_y(selected.map_or(0, |i| percent(i.y)));
   bridge.set_sel_w(selected.map_or(0, |i| percent(i.w)));
@@ -280,6 +329,10 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     let label = selected.map(|i| i.label.clone().unwrap_or_default());
     write_text(&mut shown.label, label.unwrap_or_default(), |text| {
       bridge.set_header_label(text);
+    });
+    let custom = selected.map(|i| i.text.clone().unwrap_or_default());
+    write_text(&mut shown.custom, custom.unwrap_or_default(), |text| {
+      bridge.set_custom_text(text);
     });
     let fill = selected.map(|i| i.fill.clone().unwrap_or_else(|| DEFAULT_FILL.to_string()));
     write_text(&mut shown.fill, fill.unwrap_or_default(), |text| {
@@ -310,6 +363,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_dirty(view.dirty);
   bridge.set_delete_layout_disabled(read_only || state.stage_layouts.len() <= 1);
   bridge.set_remove_item_disabled(read_only || selected.is_none() || view.layout.items.len() <= 1);
+  is_new
 }
 
 /// The clock and the timers move on: redraw the canvas texts (the window calls it four times a second).
@@ -318,21 +372,8 @@ pub(super) fn tick(window: &ControlWindow, state: &ControlState, now_ms: i64) {
     return;
   }
   let bridge = window.global::<StageBridge>();
-  if let Some(model) = sync_rows(&bridge.get_boxes(), box_rows(state, now_ms)) {
-    bridge.set_boxes(model);
-  }
+  show_boxes(&bridge, box_rows(state, now_ms));
   bridge.set_behavior_clock(behavior_clock(&readouts(state, now_ms)).into());
-}
-
-/// The item shown at canvas position `index`.
-fn item_id(state: &ControlState, index: i32) -> Option<String> {
-  let at = usize::try_from(index).ok()?;
-  state
-    .stage_view()
-    .layout
-    .items
-    .get(at)
-    .map(|item| item.id.clone())
 }
 
 /// The selected item of the draft.
@@ -401,6 +442,48 @@ fn bounds_patch(state: &ControlState, field: i32, value: i32) -> Option<StageIte
   Some(patch)
 }
 
+/// Connect the pointer on the canvas.
+fn wire_canvas(window: &ControlWindow, studio: &Rc<Studio>) {
+  let bridge = window.global::<StageBridge>();
+  let st = Rc::clone(studio);
+  // The last argument only makes Slint ask again when it changes.
+  bridge.on_canvas_spot(move |x, y, reach_x, reach_y, _revision| {
+    let state = st.state.try_borrow();
+    state.map_or_else(
+      |_| EditSpot::default(),
+      |state| spot(&state, x, y, (reach_x, reach_y)),
+    )
+  });
+  let st = Rc::clone(studio);
+  bridge.on_canvas_drawn(move |_revision| {
+    st.canvas_drawn();
+    Image::default()
+  });
+  let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  bridge.on_canvas_pressed(move |x, y, reach_x, reach_y| {
+    if let Some(window) = weak.upgrade() {
+      window.invoke_focus_keys(); // so that Ctrl+Z undoes the drag
+    }
+    let reach = (f64::from(reach_x), f64::from(reach_y));
+    st.dispatch(move |state, _| state.stage_press(f64::from(x), f64::from(y), reach));
+  });
+  let st = Rc::clone(studio);
+  bridge.on_canvas_dragged(move |x, y, snaps| {
+    st.canvas_moved(Place {
+      x: f64::from(x),
+      y: f64::from(y),
+      snaps,
+      shows_safe_area: false,
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_canvas_released(move || {
+    st.canvas_catch_up();
+    st.dispatch(|state, _| state.stage_release());
+  });
+}
+
 /// Connect the panel's callbacks.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   SHOWN.take(); // a new window shows nothing yet
@@ -461,20 +544,7 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       }
     });
   });
-  let st = Rc::clone(studio);
-  let weak = window.as_weak();
-  bridge.on_box_clicked(move |index| {
-    if let Some(window) = weak.upgrade() {
-      window.invoke_focus_keys();
-    }
-    st.dispatch(move |state, _| {
-      if let Some(id) = item_id(state, index) {
-        state.stage_click_box(&id);
-      }
-    });
-  });
-  let st = Rc::clone(studio);
-  bridge.on_canvas_clicked(move || st.dispatch(|state, _| state.stage_select_item(None)));
+  wire_canvas(window, studio);
   let st = Rc::clone(studio);
   bridge.on_bounds_changed(move |field, value| {
     st.dispatch(move |state, _| {
@@ -497,6 +567,16 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       put_back_rejected(state, true);
       state.stage_update_item(&StageItemPatch {
         label: Some(text.to_string()),
+        ..StageItemPatch::default()
+      });
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_custom_text_edited(move |text| {
+    st.dispatch(move |state, _| {
+      put_back_rejected(state, true);
+      state.stage_update_item(&StageItemPatch {
+        text: Some(text.to_string()),
         ..StageItemPatch::default()
       });
     });

@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I20 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I20, I22, I23 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -19,8 +19,8 @@ from 2026-12-26 to 2026-12-28.
   the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
 
-I21 to I23 come from the comparison of every manual test with the React code on 2026-12-26
-([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
+I21 comes from the comparison of every manual test with the React code on 2026-12-26
+([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). It is from code, not tested in the window.
 
 ### I21. A video in the Service Plan has no player
 
@@ -29,18 +29,6 @@ I21 to I23 come from the comparison of every manual test with the React code on 
 - **Actual**: the Slides panel stays a slide grid. The state changes, but nothing plays.
 - **Cause**: React's `VideoPlayerPanel` and `VideoPlaybackHost` have no Rust version.
 
-### I22. The right-click menu of timer rows does nothing
-
-- **Seen** 2026-12-26: Start/Pause, Reset, Rename… and the Show/Hide items close the menu without an action.
-- **Connected** 2026-12-27 (`7f9437d`), not checked in the real window yet. Planned for step 21 of the fix plan.
-- The menu of the text fields was part of this entry; it is fixed and was checked by the user on 2026-12-26.
-
-### I23. Parts of Stage mode are missing
-
-- The Template editor and the Slide editor were part of this entry; they were checked by the user on 2026-12-28.
-- **Stage mode**: connected 2026-12-27 (`7f9437d`), but boxes cannot be dragged or resized on the canvas (from code).
-  Planned for step 21.
-
 ### I28. A thread of the AMD graphics driver sometimes uses a whole processor core
 
 - **Seen** 2026-12-27 on the maintainer's PC: after the first click, a thread started by `amdxc64.dll` often runs at 100 %
@@ -48,6 +36,22 @@ I21 to I23 come from the comparison of every manual test with the React code on 
 - The last commit before step 12 does it too, with only the Control window. With Slint's software drawing
   (`SLINT_BACKEND=winit-skia-software`) the app uses 1 %.
 - **Not known**: the exact cause, and whether another driver version or OpenGL drawing avoids it.
+
+### I29. Once, the app started without showing a window
+
+- **Seen** once, 2026-12-28, in a scripted start on a new, empty data folder: no window after 20 seconds, then the script
+  ended the app.
+- **Found**: `app.log` and `settings.machine.json.tmp` had 0 bytes, so it stopped at its first file writes. Windows has no
+  crash report. Six more starts on new folders each took 0.8 seconds.
+- **Not known**: the cause. If it happens again, look at what the main thread waits for before ending the app.
+
+### I30. Stage mode: Ctrl+Z can stay in a text field
+
+- **From code** 2026-12-28, not tested: type in a text field of the inspector, click one of its buttons (for example an
+  align button), press Ctrl+Z.
+- **Expected**: the click on the button is undone, as in React, where the button takes the keyboard.
+- **Probably**: the text field keeps the keyboard, so Ctrl+Z only undoes typing. A click on the canvas or on a palette row
+  gives the keyboard back; Undo in the Edit menu does not depend on it.
 
 ## Not built yet
 

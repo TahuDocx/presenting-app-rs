@@ -11,7 +11,7 @@ use presenting_core::geometry::{
   GuideOrientation, ResizeHandle, SnapGuide, SnapGuideKind, compute_safe_area_rect,
 };
 use presenting_core::types::LayoutElementType;
-use presenting_core::workspace::EditModeTarget;
+use presenting_core::workspace::{EditModeTarget, StudioMode};
 use slint::{ComponentHandle, Timer};
 
 use super::edit_mode::layers_top_first;
@@ -25,11 +25,11 @@ const PATIENCE: Duration = Duration::from_millis(100);
 
 /// Where the pointer is during a drag.
 #[derive(Debug, Clone, Copy)]
-struct Place {
-  x: f64,
-  y: f64,
-  snaps: bool,
-  shows_safe_area: bool,
+pub(super) struct Place {
+  pub(super) x: f64,
+  pub(super) y: f64,
+  pub(super) snaps: bool,
+  pub(super) shows_safe_area: bool, // Edit mode only
 }
 
 /// Lets the window draw between two moves. A fast mouse reports more places than the window can draw, and
@@ -43,8 +43,9 @@ pub(super) struct CanvasPace {
 }
 
 impl Studio {
-  /// The pointer moved. While the window has a picture to draw, the place waits.
-  fn canvas_moved(&self, place: Place) {
+  /// The pointer moved during a drag in Edit mode or Stage mode. While the window has a picture to draw,
+  /// the place waits.
+  pub(super) fn canvas_moved(&self, place: Place) {
     self.canvas_pace.newest.replace(Some(place));
     let sent = self.canvas_pace.sent.get();
     if sent.is_none_or(|at| at.elapsed() > PATIENCE) {
@@ -52,12 +53,17 @@ impl Studio {
     }
   }
 
-  fn canvas_catch_up(&self) {
+  /// Handle the newest place now, also before a release.
+  pub(super) fn canvas_catch_up(&self) {
     let Some(to) = self.canvas_pace.newest.take() else {
       return;
     };
     let is_new = self.dispatch_edit(|state| {
-      state.canvas_drag_to(to.x, to.y, to.snaps, to.shows_safe_area);
+      if state.mode == StudioMode::Stage {
+        state.stage_drag_to(to.x, to.y, to.snaps);
+      } else {
+        state.canvas_drag_to(to.x, to.y, to.snaps, to.shows_safe_area);
+      }
     });
     self.canvas_pace.sent.set(is_new.then(Instant::now));
   }
@@ -77,7 +83,7 @@ impl Studio {
 }
 
 /// Pointer shape over a handle.
-fn handle_shape(handle: ResizeHandle) -> &'static str {
+pub(super) fn handle_shape(handle: ResizeHandle) -> &'static str {
   match handle {
     ResizeHandle::Nw | ResizeHandle::Se => "nwse",
     ResizeHandle::Ne | ResizeHandle::Sw => "nesw",
@@ -113,7 +119,7 @@ fn spot(state: &ControlState, x: f32, y: f32, reach: (f32, f32)) -> EditSpot {
   }
 }
 
-fn row_or_none(at: Option<usize>) -> i32 {
+pub(super) fn row_or_none(at: Option<usize>) -> i32 {
   at.map_or(-1, |at| row_number(Some(at)))
 }
 

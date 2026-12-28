@@ -1823,3 +1823,24 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: drawing the card for each of 250 moves a second would slow the drag down.
 - **Positives / What Went Well**: the pictures of the slides grid could be used for the filmstrip.
 - **Next Steps**: checked by the user on 2026-12-28 (M23-1, M23-2); step 21 (Stage mode and timers) follows.
+
+## 2026-12-28 (Stage mode and timers)
+- **Category**: Feature, Test
+- **Feature / Function**: Stage mode canvas and inspector, Timers tab (M10).
+- **Problem / Request**: User: start step 21 of the fix plan (I23 Stage mode, I22 timer rows).
+- **Goal**: the parts of React's `StageMode.tsx` that were still missing, and the timer row menu checked in the real window.
+- **Details**:
+  - Canvas: boxes move and resize with the mouse and snap to the canvas and to each other; Alt or Snap OFF turns this off. One
+    drag is one undo step. The selected box lies on top. The canvas also fits a low window.
+  - `panels/canvas.slint` holds the pointer area and the snap line for Edit mode and Stage mode.
+  - Inspector: a text box has the field Custom Text; without a selection there is only a hint; in a read-only library there are
+    no handles and the number fields are off.
+  - An elapsed timer over its limit is red and blinks, on the canvas and in the Timers tab; paused it is red without blinking.
+    A countdown below zero is red in the Timers tab.
+  - Checked in the real window: a drag and a resize with snap lines, Undo, Save Layout with the Stage window open (it changed at once), the
+    box menu, Custom Text, and Reset, Start and Rename from the menu of a timer row. The new name was there after a restart.
+- **Gaps Still Existing**: a right click on a box keeps the selection; React's clears it.
+- **Why the Gap**: React clears it by accident: the press goes on to the canvas below the box. Keeping it is more useful.
+- **Positives / What Went Well**: the drag of the Edit mode could be used again, with its undo and its pace.
+- **Next Steps**: checked by the user on 2026-12-28 (M10-1 to M10-3); then the phone and search checks (steps 22 and 23, no code) and
+  step 24 (service video).

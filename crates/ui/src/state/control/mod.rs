@@ -52,6 +52,7 @@ mod slide_draft;
 mod song_edit;
 mod songs;
 mod stage_draft;
+mod stage_drag;
 mod stage_items;
 mod template_draft;
 mod templates_stage;
@@ -337,7 +338,7 @@ pub struct ControlState {
   pub slide_draft: SlideDraft,
   /// Unsaved Template editor draft (`useState` of `EditMode`).
   pub template_draft: TemplateDraft,
-  /// Running drag on the Edit mode canvas.
+  /// Running drag on the canvas of Edit mode or Stage mode.
   pub canvas: CanvasGesture,
   /// Machine + library settings (`useSettingsStore`).
   pub settings: SettingsState,

@@ -1,0 +1,17 @@
+// ui/primitives/blink_text.slint -- Text that can blink (React `.timer-alert-blinking`: 1 s, opacity 1, 0.25, 1).
+// Layer: ui  Rank: 1 (strict primitive leaf)
+
+// Ten steps a second: an endless animation would draw the whole window 60 times a second.
+export component BlinkText inherits Text {
+  in property <bool> blinking: false;
+
+  private property <int> step: 0;
+
+  opacity: root.blinking ? 0.625 + 0.375 * Math.cos(root.step * 36deg) : 1;
+
+  Timer {
+    interval: 100ms;
+    running: root.blinking;
+    triggered => { root.step = Math.mod(root.step + 1, 10); }
+  }
+}

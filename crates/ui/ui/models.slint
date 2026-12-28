@@ -97,6 +97,8 @@ export struct TimerRowData {
   kind-badge: string,
   label: string,
   display: string,
+  overrun: bool, // past zero or past its limit: red
+  blinking: bool,
   is-running: bool,
   show-output: bool,
   show-stage: bool,

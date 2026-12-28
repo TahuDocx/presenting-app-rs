@@ -123,11 +123,6 @@ fn control_stagedraft_palette_read_only_only_selects() {
   ctl.stage_palette_click(StageItemKind::Text);
   assert_eq!(ids(&ctl).len(), 6);
   assert!(ctl.history.past.is_empty());
-  ctl.stage_click_box("stage-clock"); // React: the box click selects nothing when read-only
-  assert_eq!(selected(&ctl), None);
-  ctl.library_lock.read_only = false;
-  ctl.stage_click_box("stage-clock");
-  assert_eq!(selected(&ctl).as_deref(), Some("stage-clock"));
   ctl.stage_select_item(None);
   assert_eq!(selected(&ctl), None);
 }

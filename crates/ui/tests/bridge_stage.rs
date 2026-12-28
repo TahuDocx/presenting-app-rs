@@ -33,8 +33,7 @@ fn open() -> (ControlWindow, Log) {
   hear!(on_remove_item_clicked, "remove");
   hear!(on_save_clicked, "save");
   hear!(on_palette_clicked, "palette", index);
-  hear!(on_box_clicked, "box", index);
-  hear!(on_canvas_clicked, "canvas");
+  hear!(on_canvas_released, "released");
   hear!(on_align_clicked, "align", index);
   hear!(on_header_label_edited, "label", text);
   (window, log)
@@ -91,15 +90,24 @@ fn bridge_stage_palette_and_buttons_arrive() {
 }
 
 #[test]
-fn bridge_stage_canvas_and_boxes_arrive() {
+fn bridge_stage_canvas_clicks_arrive_as_shares() {
   let (window, log) = open();
-  click_label(&window, "CLOCK");
+  let sink = Rc::clone(&log);
+  let bridge = window.global::<StageBridge>();
+  bridge.on_canvas_pressed(move |x, y, _, _| {
+    sink.borrow_mut().push(format!("pressed {x:.2} {y:.2}"));
+  });
+  click_label(&window, "CLOCK"); // the box label, near its top left corner
   let frame = ElementHandle::find_by_element_id(&window, "StageModePanel::stage-frame")
     .next()
     .unwrap();
   let at = frame.absolute_position();
   click(&window, at.x + 4.0, at.y + 4.0); // inside the frame, outside every box
-  assert_eq!(*log.borrow(), ["box 2", "canvas"]);
+  let log = log.borrow();
+  assert_eq!(log.len(), 4, "{log:?}");
+  assert!(log[0].starts_with("pressed 0.0") && log[0].contains(" 0.6"));
+  assert_eq!(log[2], "pressed 0.00 0.01");
+  assert_eq!((log[1].as_str(), log[3].as_str()), ("released", "released"));
 }
 
 #[test]

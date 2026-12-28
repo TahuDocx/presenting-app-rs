@@ -5,8 +5,8 @@
 //! gesture gives one undo entry.
 
 use presenting_core::geometry::{
-  NormalizedRect, ResizeHandle, SnapGuide, SnapMode, SnapOptions, compute_safe_area_rect,
-  move_rect, resize_rect, snap_rect,
+  NormalizedRect, ResizeHandle, SnapGuide, SnapMode, SnapOptions, SnapResult,
+  compute_safe_area_rect, move_rect, resize_rect, snap_rect,
 };
 use presenting_core::types::LayoutElement;
 use presenting_core::workspace::EditModeTarget;
@@ -53,26 +53,55 @@ pub enum CanvasSpot {
   Handle(ResizeHandle),
 }
 
-/// A running drag.
+/// A running drag of a layer, or of a box on the Stage mode canvas.
 #[derive(Debug, Clone, PartialEq)]
-struct Drag {
+pub(super) struct Drag {
   /// The draft the drag began in, see `canvas_owner`.
-  owner: String,
-  element_id: String,
+  pub(super) owner: String,
+  pub(super) element_id: String,
   /// `None` moves the layer.
-  handle: Option<ResizeHandle>,
-  start: NormalizedRect,
+  pub(super) handle: Option<ResizeHandle>,
+  pub(super) start: NormalizedRect,
   /// Where the pointer went down.
-  from: (f64, f64),
+  pub(super) from: (f64, f64),
   /// Puts back what was there before.
-  before: HistoryAction,
+  pub(super) before: HistoryAction,
 }
 
-/// The running drag and the lines it snaps to.
+impl Drag {
+  /// The place after the pointer went (`dx`, `dy`), snapped to lines of the canvas and of `siblings`.
+  pub(super) fn place(
+    &self,
+    (dx, dy): (f64, f64),
+    siblings: &[NormalizedRect],
+    snaps: bool,
+    safe_area_pct: f64,
+  ) -> SnapResult {
+    let wanted = match self.handle {
+      Some(handle) => resize_rect(self.start, handle, dx, dy),
+      None => move_rect(self.start, dx, dy),
+    };
+    let mode = if self.handle.is_some() {
+      SnapMode::Resize
+    } else {
+      SnapMode::Move
+    };
+    let options = SnapOptions {
+      safe_area_pct: Some(safe_area_pct),
+      enabled: Some(snaps),
+      mode: Some(mode),
+      handle: self.handle,
+      threshold: None,
+    };
+    snap_rect(wanted, siblings, options)
+  }
+}
+
+/// The running drag and the lines it snaps to; Edit mode and Stage mode share it, only one is open.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CanvasGesture {
-  drag: Option<Drag>,
-  /// Snap lines to draw, as shares of the title-safe part.
+  pub(super) drag: Option<Drag>,
+  /// Snap lines to draw, as shares of the title-safe part (Stage mode: of the whole canvas).
   pub guides: Vec<SnapGuide>,
 }
 
@@ -99,6 +128,23 @@ fn handle_place(handle: ResizeHandle, rect: NormalizedRect) -> (f64, f64) {
     Sw | S | Se => 1.0,
   };
   (rect.x + x * rect.w, rect.y + y * rect.h)
+}
+
+/// The handle of a box at `rect` that lies up to `reach` (width, height) from (`x`, `y`).
+pub(super) fn handle_at(
+  rect: NormalizedRect,
+  (x, y): (f64, f64),
+  reach: (f64, f64),
+) -> Option<ResizeHandle> {
+  HANDLES.into_iter().rev().find(|handle| {
+    let (at_x, at_y) = handle_place(*handle, rect);
+    (x - at_x).abs() <= reach.0 && (y - at_y).abs() <= reach.1
+  })
+}
+
+/// (`x`, `y`) lies in `rect` or on its edge.
+pub(super) fn is_inside(rect: NormalizedRect, (x, y): (f64, f64)) -> bool {
+  (rect.x..=rect.x + rect.w).contains(&x) && (rect.y..=rect.y + rect.h).contains(&y)
 }
 
 impl ControlState {
@@ -184,19 +230,13 @@ impl ControlState {
   pub fn canvas_spot(&self, x: f64, y: f64, reach: (f64, f64)) -> CanvasSpot {
     let layers = self.canvas_layers();
     let selected = layers.iter().find(|layer| layer.is_selected);
-    if let Some(layer) = selected.filter(|layer| layer.has_handles) {
-      let hit = HANDLES.into_iter().rev().find(|handle| {
-        let (at_x, at_y) = handle_place(*handle, layer.rect);
-        (x - at_x).abs() <= reach.0 && (y - at_y).abs() <= reach.1
-      });
-      if let Some(handle) = hit {
-        return CanvasSpot::Handle(handle);
-      }
+    let handle = selected
+      .filter(|layer| layer.has_handles)
+      .and_then(|layer| handle_at(layer.rect, (x, y), reach));
+    if let Some(handle) = handle {
+      return CanvasSpot::Handle(handle);
     }
-    let is_under = |layer: &&CanvasLayer| {
-      let rect = layer.rect;
-      (rect.x..=rect.x + rect.w).contains(&x) && (rect.y..=rect.y + rect.h).contains(&y)
-    };
+    let is_under = |layer: &&CanvasLayer| is_inside(layer.rect, (x, y));
     selected
       .filter(is_under)
       .or_else(|| layers.iter().rev().find(is_under))
@@ -254,11 +294,7 @@ impl ControlState {
     }
     let safe_area_pct = self.settings.machine.safe_area_pct;
     let inset = compute_safe_area_rect(safe_area_pct);
-    let (dx, dy) = ((x - drag.from.0) / inset.w, (y - drag.from.1) / inset.h);
-    let wanted = match drag.handle {
-      Some(handle) => resize_rect(drag.start, handle, dx, dy),
-      None => move_rect(drag.start, dx, dy),
-    };
+    let by = ((x - drag.from.0) / inset.w, (y - drag.from.1) / inset.h);
     let is_slide = self.edit_mode_target == EditModeTarget::Slide;
     let (elements, _) = self.canvas_elements();
     let siblings: Vec<NormalizedRect> = elements
@@ -267,22 +303,12 @@ impl ControlState {
       .map(rect_of)
       .collect();
     let shows_reference = shows_safe_area && !is_slide && safe_area_pct <= 0.0;
-    let options = SnapOptions {
-      safe_area_pct: Some(if shows_reference {
-        SAFE_AREA_REFERENCE_PCT
-      } else {
-        safe_area_pct
-      }),
-      enabled: Some(snaps),
-      mode: Some(if drag.handle.is_some() {
-        SnapMode::Resize
-      } else {
-        SnapMode::Move
-      }),
-      handle: drag.handle,
-      threshold: None,
+    let snap_pct = if shows_reference {
+      SAFE_AREA_REFERENCE_PCT
+    } else {
+      safe_area_pct
     };
-    let snapped = snap_rect(wanted, &siblings, options);
+    let snapped = drag.place(by, &siblings, snaps, snap_pct);
     self.canvas.guides = snapped.guides;
 
     let elements = match self.edit_mode_target {

@@ -92,6 +92,23 @@ fn bind_timers_start_and_the_tick_redraws_without_the_backend() {
 }
 
 #[test]
+fn bind_timers_row_is_red_past_the_limit_and_blinks_while_it_runs() {
+  let (window, studio, _be) = open();
+  let row = || {
+    let row = window.get_timers().row_data(2).unwrap();
+    (row.overrun, row.blinking)
+  };
+  studio.dispatch(|state, _| state.timers[2].elapsed_threshold_ms = Some(5_000.0));
+  window.global::<TimersBridge>().invoke_play_clicked(2);
+  assert_eq!(row(), (false, false));
+  studio.set_clock(|| NOW + 9_000);
+  studio.tick();
+  assert_eq!(row(), (true, true));
+  window.global::<TimersBridge>().invoke_play_clicked(2); // pause
+  assert_eq!(row(), (true, false));
+}
+
+#[test]
 fn bind_timers_typed_fields_are_saved_before_the_next_action() {
   let (window, studio, _be) = open();
   let bridge = window.global::<TimersBridge>();

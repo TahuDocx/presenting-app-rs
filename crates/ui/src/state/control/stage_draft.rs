@@ -9,7 +9,7 @@ use presenting_core::types::{
 };
 use presenting_core::workspace::StudioMode;
 
-use super::{ControlState, HistoryAction, StageDraft};
+use super::{CanvasGesture, ControlState, HistoryAction, StageDraft};
 use crate::state::history::HistoryCommand;
 
 /// History scope of the Stage mode draft (`STAGE_HISTORY_SCOPE`).
@@ -152,10 +152,11 @@ impl ControlState {
   /// unmounts `StageMode`); either way the `stage-mode` history is cleared.
   ///
   /// # Side Effects
-  /// Replaces `stage_draft`; removes the `stage-mode` history commands.
+  /// Replaces `stage_draft`; removes the `stage-mode` history commands; leaving Stage mode ends a drag.
   pub fn sync_stage_draft(&mut self) {
     if self.mode != StudioMode::Stage {
       if self.stage_draft.take().is_some() {
+        self.canvas = CanvasGesture::default();
         self.history.clear_scope(STAGE_HISTORY_SCOPE);
       }
       return;
@@ -220,21 +221,11 @@ impl ControlState {
     true
   }
 
-  /// Select an item, or none (`setSelectedId`): palette rows and the empty canvas.
+  /// Select an item, or none (`setSelectedId`).
   pub fn stage_select_item(&mut self, item_id: Option<&str>) {
     self.sync_stage_draft();
     if let Some(draft) = self.stage_draft.as_mut() {
       draft.selected_id = item_id.map(str::to_string);
-    }
-  }
-
-  /// A click on a canvas box. React selects it in `beginDrag`, which returns first when the library
-  /// is read-only, so the click reaches the canvas and selects nothing.
-  pub fn stage_click_box(&mut self, item_id: &str) {
-    if self.library_lock.read_only {
-      self.stage_select_item(None);
-    } else {
-      self.stage_select_item(Some(item_id));
     }
   }
 

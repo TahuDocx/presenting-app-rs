@@ -10,7 +10,7 @@ use std::rc::Rc;
 use presenting_core::js_text::js_trim;
 use presenting_core::ports::Backend;
 use presenting_core::timers::{
-  ClockStyle, format_duration_ms, format_timer_clock, parse_duration_input,
+  ClockStyle, FormattedTimerDisplay, format_duration_ms, format_timer_clock, parse_duration_input,
 };
 use presenting_core::types::{
   ClockFormat, TimerKind, TimerOverlayPosition, TimerState, TimerStatus,
@@ -121,8 +121,8 @@ fn label(timer: &TimerState) -> &str {
   timer.label.as_deref().unwrap_or(&timer.id)
 }
 
-fn text_of(state: &ControlState, timer: &TimerState, now_ms: i64) -> String {
-  format_timer_clock(timer, now_ms, state.utc_offset_minutes, state.clock_style).text
+fn display_of(state: &ControlState, timer: &TimerState, now_ms: i64) -> FormattedTimerDisplay {
+  format_timer_clock(timer, now_ms, state.utc_offset_minutes, state.clock_style)
 }
 
 fn uses_12h(style: ClockStyle, timer: &TimerState) -> bool {
@@ -153,38 +153,43 @@ fn timer_at(state: &ControlState, index: i32) -> Option<TimerState> {
 /// The rows and the read-only time: everything that moves with the clock.
 pub(super) fn tick(window: &ControlWindow, state: &ControlState, now_ms: i64) {
   let shown = selected(state).map(|t| t.id.as_str());
-  let rows = state.timers.iter().map(|timer| TimerRowData {
-    id: timer.id.as_str().into(),
-    kind: match timer.kind {
-      TimerKind::Countdown => "countdown",
-      TimerKind::CountdownTo => "countdownTo",
-      TimerKind::Elapsed => "elapsed",
-      TimerKind::Clock => "clock",
+  let rows = state.timers.iter().map(|timer| {
+    let display = display_of(state, timer, now_ms);
+    TimerRowData {
+      id: timer.id.as_str().into(),
+      kind: match timer.kind {
+        TimerKind::Countdown => "countdown",
+        TimerKind::CountdownTo => "countdownTo",
+        TimerKind::Elapsed => "elapsed",
+        TimerKind::Clock => "clock",
+      }
+      .into(),
+      kind_badge: match timer.kind {
+        TimerKind::Countdown => "CD",
+        TimerKind::CountdownTo => "TO",
+        TimerKind::Elapsed => "UP",
+        TimerKind::Clock => "CLK",
+      }
+      .into(),
+      label: label(timer).into(),
+      display: display.text.into(),
+      overrun: display.is_overrun,
+      blinking: display.is_blinking,
+      is_running: timer.status == TimerStatus::Running && timer.kind != TimerKind::Clock,
+      show_output: timer.show_on_output,
+      show_stage: timer.show_on_stage,
+      allow_overrun: timer.allow_overrun.unwrap_or(false),
+      is_selected: shown == Some(timer.id.as_str()),
+      position: "".into(), // the rows do not show it
+      end_message: timer.end_message.as_deref().unwrap_or_default().into(),
     }
-    .into(),
-    kind_badge: match timer.kind {
-      TimerKind::Countdown => "CD",
-      TimerKind::CountdownTo => "TO",
-      TimerKind::Elapsed => "UP",
-      TimerKind::Clock => "CLK",
-    }
-    .into(),
-    label: label(timer).into(),
-    display: text_of(state, timer, now_ms).into(),
-    is_running: timer.status == TimerStatus::Running && timer.kind != TimerKind::Clock,
-    show_output: timer.show_on_output,
-    show_stage: timer.show_on_stage,
-    allow_overrun: timer.allow_overrun.unwrap_or(false),
-    is_selected: shown == Some(timer.id.as_str()),
-    position: "".into(), // the rows do not show it
-    end_message: timer.end_message.as_deref().unwrap_or_default().into(),
   });
   if let Some(model) = sync_rows(&window.get_timers(), rows.collect()) {
     window.set_timers(model);
   }
   if let Some(timer) = selected(state) {
     let bridge = window.global::<TimersBridge>();
-    bridge.set_readout(text_of(state, timer, now_ms).into());
+    bridge.set_readout(display_of(state, timer, now_ms).text.into());
   }
 }
 

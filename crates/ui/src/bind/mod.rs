@@ -14,7 +14,7 @@ use presenting_core::audio::AudioPlayer;
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageRenderHost, WallClock};
 use presenting_core::video::ClipPlayer;
-use presenting_core::workspace::WindowKind;
+use presenting_core::workspace::{StudioMode, WindowKind};
 use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::generated::UiContextMenuItem;
@@ -175,7 +175,7 @@ impl Studio {
     self.show_sound();
   }
 
-  /// Change only the open draft of the Edit mode and redraw only its canvas and inspector: a full
+  /// Change only the open draft of the Edit mode or Stage mode and redraw only that panel: a full
   /// `dispatch` is too slow for every step of a drag. Call `dispatch` at the end of it.
   ///
   /// Returns true when the canvas shows something else now.
@@ -183,7 +183,11 @@ impl Studio {
     let (Ok(mut state), Some(window)) = (self.state.try_borrow_mut(), self.window.upgrade()) else {
       return false;
     };
+    state.now_ms = (self.clock.get())(); // the Stage canvas shows the clock
     action(&mut state);
+    if state.mode == StudioMode::Stage {
+      return stage_mode::refresh(&window, &state);
+    }
     edit_canvas::refresh(&window, &state);
     edit_inspector::refresh(&window, &state);
     let changed = self.edit_pictures.borrow_mut().sync(&state);
@@ -683,6 +687,6 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   edit_inspector::refresh(window, state);
   edit_mode::refresh(window, state);
   edit_template::refresh(window, state);
-  stage_mode::refresh(window, state);
+  let _ = stage_mode::refresh(window, state);
   titlebar::refresh(window, state);
 }
