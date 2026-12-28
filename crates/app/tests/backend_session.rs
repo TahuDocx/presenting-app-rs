@@ -103,9 +103,15 @@ fn appsession_opens_places_and_closes_the_display_windows() {
   assert_eq!(be.toggle_window(WindowKind::Stage).unwrap(), stage);
   assert_eq!(fx.take_calls(), ["toggle_window Stage Some(\"3\")"]);
 
-  let err = be.toggle_window(WindowKind::Confidence).unwrap_err();
-  assert_eq!(err.message, "The Confidence window is not built yet.");
-  assert_eq!(fx.take_calls(), [""; 0]);
+  let confidence = WindowsOpenPatch {
+    confidence: Some(true),
+    ..WindowsOpenPatch::default()
+  };
+  assert_eq!(
+    be.toggle_window(WindowKind::Confidence).unwrap(),
+    confidence
+  );
+  assert_eq!(fx.take_calls(), ["toggle_window Confidence None"]);
 }
 
 #[test]

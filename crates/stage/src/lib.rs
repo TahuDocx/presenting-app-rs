@@ -3,6 +3,7 @@
 //! Invariant: Preview == Output; audience windows, preview and thumbnails all render via this crate.
 
 pub mod background;
+pub mod confidence_display;
 pub mod css;
 pub mod dissolve;
 pub mod elements;

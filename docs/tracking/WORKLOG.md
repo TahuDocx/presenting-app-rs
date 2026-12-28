@@ -1769,3 +1769,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the plan of 2026-12-22 chose the setting of Windows; the order of the windows is React's rule.
 - **Positives / What Went Well**: measuring React first gave the right boxes at the first run.
 - **Next Steps**: checked by the user on 2026-12-28 (M8-1, M8-2); step 18 (Confidence window) follows.
+
+## 2026-12-28 (Confidence window)
+- **Category**: Feature, Test
+- **Feature / Function**: Confidence Display window (M8.1).
+- **Problem / Request**: User: start step 18 of the fix plan (I19, Confidence).
+- **Goal**: the musicians see large lyrics, the song with its key, the slide number, the timer and the next slide, as in React.
+- **Details**:
+  - `crates/stage/src/confidence_display.rs` places header, lyrics, line and next slide; `StageDisplay::confidence(layout)` draws
+    them. Boxes and lines of text equal React's in Chromium within 1.5 px in 12 scenes.
+  - The first opening writes `confidencelayouts/default.json` into the library. The file is read each time the window opens.
+  - Confidence keeps off the displays of Output and Stage; without a free one it is a movable window beside theirs.
+  - Checked in the real window: all three windows at once, next slide, close and open again, the layout file.
+- **Gaps Still Existing**: no screen changes the layout file, and `showChords` does nothing, as in React.
+- **Why the Gap**: React has neither.
+- **Positives / What Went Well**: the window, its timer and most of the drawing came from the Stage window of the same day.
+- **Next Steps**: checked by the user on 2026-12-28 (M8.1-1, M8.1-2); step 19 (New Presentation, Quick Slide) follows.

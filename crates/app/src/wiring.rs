@@ -205,7 +205,9 @@ mod tests {
     assert_eq!(studio.state().active_deck, None);
     let info = studio.backend().get_app_info().unwrap();
     assert_eq!(info.name, "presenting-app");
-    let lock = PathBuf::from(info.library_dir).join("library.lock");
+    let library = PathBuf::from(info.library_dir);
+    let layout_file = library.join("confidencelayouts").join("default.json");
+    let lock = library.join("library.lock");
     assert!(lock.exists());
 
     // The testing backend has no event loop, so load by hand what the timer loads.
@@ -299,6 +301,28 @@ mod tests {
     studio.tick();
     assert!(picture().unwrap() == third, "no pictures after closing");
     toggle_stage(); // open while the app ends
+
+    // The Confidence window beside both, with the layout file of the library.
+    let toggle_confidence =
+      || studio.dispatch(|state, be| state.toggle_output_window(be, WindowKind::Confidence));
+    assert!(!layout_file.exists());
+    toggle_confidence();
+    let open = studio.state().outputs_open;
+    assert!(open.output && open.stage && open.confidence);
+    let corner = || {
+      let window = window_of(WindowKind::Confidence).unwrap();
+      assert_eq!(window.get_window_title(), "Confidence Display");
+      let pixels = window.get_frame().to_rgba8_premultiplied().unwrap();
+      pixels.as_bytes()[..3].to_vec()
+    };
+    assert_eq!(corner(), [0, 0, 0]);
+    let layout = std::fs::read_to_string(&layout_file).expect("written at the first opening");
+    toggle_confidence();
+    assert!(!studio.state().outputs_open.confidence);
+    assert!(layout.contains("#000000"));
+    std::fs::write(&layout_file, layout.replace("#000000", "#102030")).unwrap();
+    toggle_confidence();
+    assert_eq!(corner(), [0x10, 0x20, 0x30], "read again when it opens");
 
     // Alt+F4 on Control asks like the close button; without an answer Slint hides Control, and the open
     // Output window keeps the app running without it.

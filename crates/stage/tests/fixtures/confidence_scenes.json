@@ -1,0 +1,2823 @@
+[
+ {
+  "name": "program",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace · Key of G",
+      "lines": [
+       [
+        266.11,
+        74,
+        366.56,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1506,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        304.97,
+        1584.98,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        442,
+        1128.66,
+        116
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "waiting",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "empty",
+    "lines": []
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        1631.59,
+        69.5,
+        224.41,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Waiting for slide…",
+      "lines": [
+       [
+        64,
+        397.28,
+        482.59,
+        68
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        64,
+        776,
+        67.23,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "End of deck",
+      "lines": [
+       [
+        64,
+        821,
+        204.53,
+        44
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "clear",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "clear",
+   "clearHeld": true,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace · Key of G · CLEARED",
+      "lines": [
+       [
+        266.11,
+        74,
+        529.16,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1506,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        304.97,
+        1584.98,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        442,
+        1128.66,
+        116
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "black",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "black",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace · Key of G · BLACK",
+      "lines": [
+       [
+        266.11,
+        74,
+        491.11,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1506,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Output Black",
+      "lines": [
+       [
+        64,
+        397.28,
+        344.3,
+        68
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "logo",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "logo",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace · Key of G · LOGO",
+      "lines": [
+       [
+        266.11,
+        74,
+        476.19,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1506,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Output Logo",
+      "lines": [
+       [
+        64,
+        397.28,
+        331.98,
+        68
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "clear-empty",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "clear",
+   "clearHeld": true,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "empty",
+    "lines": []
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLEARED",
+      "lines": [
+       [
+        64,
+        74,
+        137.52,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        1631.59,
+        69.5,
+        224.41,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Lyrics Cleared",
+      "lines": [
+       [
+        64,
+        397.28,
+        382.22,
+        68
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        64,
+        776,
+        67.23,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "End of deck",
+      "lines": [
+       [
+        64,
+        821,
+        204.53,
+        44
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "scripture",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "v",
+    "title": "John 3",
+    "reference": "John 3:16 (WEB)",
+    "sectionLabel": "John 3",
+    "lines": [],
+    "slideNumber": 1,
+    "totalSlides": 1,
+    "verseSpans": [
+     {
+      "verseNumber": 16,
+      "text": "For God so loved the world, that he gave his only born Son."
+     },
+     {
+      "text": "Amen."
+     }
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cl",
+     "kind": "clock",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "clockFormat": "24h"
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "n",
+    "sectionLabel": "Next Item",
+    "sectionType": "other",
+    "lines": [
+     "Amazing Grace",
+     "Song"
+    ],
+    "isNextItemPreview": true
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      166.98,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "John 3",
+      "lines": [
+       [
+        90,
+        75,
+        114.98,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "John 3",
+      "lines": [
+       [
+        258.98,
+        74,
+        98.28,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 1 / 1",
+      "lines": [
+       [
+        1462.8,
+        72,
+        198,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "13:30:05",
+      "lines": [
+       [
+        1692.8,
+        69.5,
+        163.2,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "16 For God so loved the world, that he gave his only born Son.",
+      "lines": [
+       [
+        64,
+        208.14,
+        1748.67,
+        116
+       ],
+       [
+        64,
+        327.17,
+        1094.2,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Amen.",
+      "lines": [
+       [
+        64,
+        464.2,
+        308.3,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "John 3:16 (WEB)",
+      "lines": [
+       [
+        64,
+        612.23,
+        284.06,
+        44
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · NEXT ITEM",
+      "lines": [
+       [
+        64,
+        776,
+        226.25,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace",
+      "lines": [
+       [
+        64,
+        822,
+        351.66,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "Song",
+      "lines": [
+       [
+        64,
+        895.36,
+        118.63,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "crowded",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+    ],
+    "reference": "A reference"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "first",
+     "kind": "countdownTo",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "targetEpochMs": 1766730590000
+    },
+    {
+     "id": "second",
+     "kind": "countdown",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "startedAtEpochMs": 1766730605000,
+     "pausedRemainingMs": 60000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionType": "chorus",
+    "lines": [
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock · Key of G",
+      "lines": [
+       [
+        266.11,
+        74,
+        4419.63,
+        36
+       ],
+       [
+        266.11,
+        74,
+        1144.52,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1485.59,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "-00:15",
+      "lines": [
+       [
+        1733.59,
+        69.5,
+        122.41,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        -524.05,
+        1578.28,
+        116
+       ],
+       [
+        64,
+        -405.02,
+        1605.75,
+        116
+       ],
+       [
+        64,
+        -285.98,
+        1532.53,
+        116
+       ],
+       [
+        64,
+        -166.95,
+        1628.34,
+        116
+       ],
+       [
+        64,
+        -47.92,
+        508.03,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        107.11,
+        1578.28,
+        116
+       ],
+       [
+        64,
+        226.14,
+        1605.75,
+        116
+       ],
+       [
+        64,
+        345.17,
+        1532.53,
+        116
+       ],
+       [
+        64,
+        464.2,
+        1628.34,
+        116
+       ],
+       [
+        64,
+        583.23,
+        508.03,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        720.27,
+        1578.28,
+        116
+       ],
+       [
+        64,
+        839.3,
+        1605.75,
+        116
+       ],
+       [
+        64,
+        958.33,
+        1532.53,
+        116
+       ],
+       [
+        64,
+        1077.36,
+        1628.34,
+        116
+       ],
+       [
+        64,
+        1196.39,
+        508.03,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "A reference",
+      "lines": [
+       [
+        64,
+        1344.42,
+        201.31,
+        44
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        64,
+        776,
+        67.23,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        822,
+        1689.8,
+        59
+       ],
+       [
+        64,
+        885.36,
+        1709.3,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        958.72,
+        1689.8,
+        59
+       ],
+       [
+        64,
+        1022.08,
+        1709.3,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        64,
+        1095.44,
+        1689.8,
+        59
+       ],
+       [
+        64,
+        1158.8,
+        1709.3,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "own-sizes",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#102030",
+   "showHeader": true,
+   "showSongMeta": false,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 140,
+   "nextFontSize": 30,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1506,
+        72,
+        216,
+        40
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        163.61,
+        1634.95,
+        170
+       ],
+       [
+        64,
+        337.2,
+        643.34,
+        170
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        528.8,
+        1645.97,
+        170
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        821,
+        281.06,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        870.59,
+        248.63,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no-header",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": false,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     60,
+     1792,
+     680
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        272.97,
+        1584.98,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        410,
+        1128.66,
+        116
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no-next",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": true,
+   "showTimer": false,
+   "showNext": false,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [
+     [
+      64,
+      63,
+      174.11,
+      58
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        90,
+        75,
+        122.11,
+        34
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace · Key of G",
+      "lines": [
+       [
+        266.11,
+        74,
+        366.56,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Slide 2 / 12",
+      "lines": [
+       [
+        1640,
+        72,
+        216,
+        40
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     900
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        446.97,
+        1584.98,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        584,
+        1128.66,
+        116
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no-counter",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "title": " Amazing Grace ",
+    "songKey": "G",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   }
+  },
+  "layout": {
+   "schemaVersion": 1,
+   "id": "default",
+   "name": "Default Confidence",
+   "backgroundColor": "#000000",
+   "showHeader": true,
+   "showSongMeta": true,
+   "showSlideCounter": false,
+   "showTimer": true,
+   "showNext": true,
+   "currentFontSize": 96,
+   "nextFontSize": 48,
+   "showChords": false
+  },
+  "cards": [
+   {
+    "kind": "header",
+    "rect": [
+     64,
+     60,
+     1792,
+     64
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Amazing Grace · Key of G",
+      "lines": [
+       [
+        64,
+        74,
+        366.56,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        1754,
+        69.5,
+        102,
+        45
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "current",
+    "rect": [
+     64,
+     124,
+     1792,
+     616
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        64,
+        304.97,
+        1584.98,
+        116
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        64,
+        442,
+        1128.66,
+        116
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     64,
+     776,
+     1792,
+     248
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT · CHORUS",
+      "lines": [
+       [
+        64,
+        776,
+        195.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        64,
+        822,
+        449.7,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        64,
+        895.36,
+        397.78,
+        59
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -12,17 +12,18 @@ use presenting_core::stage_host::{
 };
 use presenting_core::timers::format_local_clock;
 use presenting_core::types::{
-  ClockFormat, OutputState, ShowState, SlideContent, StageItem, StageItemKind, TextAlign,
-  TextStyle, TimerKind, TimerState, TimerStatus, default_stage_layout,
+  ClockFormat, ConfidenceLayout, OutputState, ShowState, SlideContent, StageItem, StageItemKind,
+  TextAlign, TextStyle, TimerKind, TimerState, TimerStatus, default_stage_layout,
 };
 use skia_safe::{Canvas, Color, Color4f, Paint, Point, RRect, Rect};
 
+use crate::confidence_display::place_parts;
 use crate::css::parse_color;
 use crate::overlays::blink;
 use crate::surface::draw_on;
 use crate::text::{FontBook, Paragraph, TextLook, weight_of, with_opacity};
 
-const MONO: &str = "\"JetBrains Mono\", monospace";
+pub(crate) const MONO: &str = "\"JetBrains Mono\", monospace";
 /// Size of clock and timers (user, 2026-12-28): the largest at which `05:34:49 PM` fits into its card of the
 /// default layout. React has 62 for the clock and 78 for the timers.
 const DIGITS: f64 = 74.0;
@@ -38,12 +39,12 @@ const DIMMED_OPACITY: f32 = 0.45;
 /// Opacity of the lyrics while they are cleared on the output.
 const CLEARED_OPACITY: f32 = 0.6;
 
-const fn rgb(hex: u32) -> Color {
+pub(crate) const fn rgb(hex: u32) -> Color {
   Color::new(0xFF00_0000 | hex)
 }
 
 const CARD: Color = rgb(0x13110D);
-const LINE: Color = rgb(0x2B2622);
+pub(crate) const LINE: Color = rgb(0x2B2622);
 const AMBER: Color = rgb(0xEC9C14);
 const YELLOW: Color = rgb(0xF2BB2D);
 const FAINT: Color = rgb(0x5B574A);
@@ -51,7 +52,7 @@ const DIM: Color = rgb(0x81796A);
 const MUTED: Color = rgb(0xACA59A);
 const SOFT: Color = rgb(0xD8D5CF);
 const RED: Color = rgb(0xE84B4B);
-const LIGHT_RED: Color = rgb(0xF37676);
+pub(crate) const LIGHT_RED: Color = rgb(0xF37676);
 
 /// A filled box behind a text: a section badge, the title of the next item, the cue label.
 pub struct Plate {
@@ -76,7 +77,7 @@ pub struct Piece {
 }
 
 impl Piece {
-  fn new(text: Paragraph, left: f32, top: f32) -> Self {
+  pub(crate) fn new(text: Paragraph, left: f32, top: f32) -> Self {
     Self {
       plate: None,
       at: Point::new(left, top),
@@ -100,6 +101,23 @@ pub struct Card {
 }
 
 impl Card {
+  /// A box without colour and border; texts are cut off at its edge.
+  pub(crate) fn plain(area: Rect) -> Self {
+    Self::filled(area, Color::TRANSPARENT)
+  }
+
+  /// A box in one colour.
+  pub(crate) fn filled(area: Rect, fill: Color) -> Self {
+    Self {
+      area,
+      pieces: Vec::new(),
+      fill,
+      border: Color::TRANSPARENT,
+      border_width: 0.0,
+      radius: 0.0,
+    }
+  }
+
   /// The box of `item` with React's default look.
   fn new(item: &StageItem) -> Self {
     let (width, height) = (STAGE_WIDTH as f32, STAGE_HEIGHT as f32);
@@ -136,14 +154,16 @@ impl Card {
 
 /// The texts of the clock and of the two timers at one moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Readouts {
-  clock: String,
+pub(crate) struct Readouts {
+  pub(crate) clock: String,
   countdown: FormattedStageTimer,
+  /// The countdown of the Confidence window: the first one, also when another one runs.
+  pub(crate) first_countdown: Option<FormattedStageTimer>,
   elapsed: FormattedStageTimer,
 }
 
 impl Readouts {
-  fn new(state: &OutputState, clock: &WallClock) -> Self {
+  pub(crate) fn new(state: &OutputState, clock: &WallClock) -> Self {
     let timers = &state.timers;
     let format = timers.iter().find(|timer| timer.kind == TimerKind::Clock);
     let format = format.and_then(|timer| timer.clock_format);
@@ -154,6 +174,7 @@ impl Readouts {
     let running = countdowns
       .clone()
       .find(|timer| timer.status == TimerStatus::Running);
+    let first = countdowns.next();
     let elapsed = on_stage().find(|timer| timer.kind == TimerKind::Elapsed);
     Self {
       clock: format_local_clock(
@@ -162,7 +183,8 @@ impl Readouts {
         format.unwrap_or(ClockFormat::Auto),
         clock.style,
       ),
-      countdown: format_stage_timer(running.or_else(|| countdowns.next()), clock.epoch_ms),
+      countdown: format_stage_timer(running.or(first), clock.epoch_ms),
+      first_countdown: first.map(|timer| format_stage_timer(Some(timer), clock.epoch_ms)),
       elapsed: format_stage_timer(elapsed, clock.epoch_ms),
     }
   }
@@ -178,7 +200,7 @@ fn normal_line(size: f32) -> f32 {
 }
 
 /// Inter in `size` px, aligned left, with a normal line height.
-fn look(size: f64, weight: f32, color: Color) -> TextLook {
+pub(crate) fn look(size: f64, weight: f32, color: Color) -> TextLook {
   let base = TextLook::new(&TextStyle::default(), size);
   TextLook {
     weight,
@@ -190,7 +212,7 @@ fn look(size: f64, weight: f32, color: Color) -> TextLook {
 }
 
 /// Bold capitals: the name of a card or of a section.
-fn caption(size: f64, color: Color) -> TextLook {
+pub(crate) fn caption(size: f64, color: Color) -> TextLook {
   TextLook {
     letter_spacing: CAPTION_SPACING * size as f32,
     uppercase: true,
@@ -208,14 +230,19 @@ fn digits(size: f64, color: Color) -> TextLook {
 }
 
 /// `text` on one line, and its width.
-fn on_one_line(fonts: &mut FontBook, look: &TextLook, text: &str) -> (f32, Paragraph) {
+pub(crate) fn on_one_line(fonts: &mut FontBook, look: &TextLook, text: &str) -> (f32, Paragraph) {
   let paragraph = fonts.paragraph(look, None, text, false, ONE_LINE);
   let width = paragraph.line_boxes().first().map_or(0.0, |row| row[2]);
   (width, paragraph)
 }
 
 /// `text` on one line; one that is wider than `max_width` ends with `…` (CSS `text-overflow: ellipsis`).
-fn cut_to_width(fonts: &mut FontBook, look: &TextLook, text: &str, max_width: f32) -> Paragraph {
+pub(crate) fn cut_to_width(
+  fonts: &mut FontBook,
+  look: &TextLook,
+  text: &str,
+  max_width: f32,
+) -> Paragraph {
   let (width, paragraph) = on_one_line(fonts, look, text);
   if width <= max_width {
     return paragraph;
@@ -260,12 +287,12 @@ fn on_plate(
 }
 
 /// Width and height of the plate of `piece`.
-fn plate_size(piece: &Piece) -> (f32, f32) {
+pub(crate) fn plate_size(piece: &Piece) -> (f32, f32) {
   let area = piece.plate.as_ref().map(|plate| plate.area);
   area.map_or((0.0, 0.0), |area| (area.width(), area.height()))
 }
 
-fn move_by(piece: &mut Piece, dx: f32, dy: f32) {
+pub(crate) fn move_by(piece: &mut Piece, dx: f32, dy: f32) {
   piece.at.offset((dx, dy));
   if let Some(plate) = &mut piece.plate {
     plate.area.offset((dx, dy));
@@ -297,6 +324,30 @@ fn less_colorful(color: Color) -> Color {
   Color::from_rgb(r, g, b)
 }
 
+/// The badge of the section of `slide` with its top left corner at the origin; `None` without a label.
+pub(crate) fn badge_of(
+  fonts: &mut FontBook,
+  slide: Option<&SlideContent>,
+  size: f64,
+  padding: (f32, f32),
+  radius: f32,
+  is_dimmed: bool,
+) -> Option<Piece> {
+  let slide = slide?;
+  let label = slide.section_label.as_deref();
+  let label = label.filter(|label| !label.is_empty())?;
+  let mut fill = section_color(slide.section_type.as_deref());
+  if is_dimmed {
+    fill = less_colorful(fill);
+  }
+  let mut badge = on_plate(fonts, &caption(size, Color::WHITE), label, padding, fill);
+  if let Some(plate) = &mut badge.plate {
+    plate.radius = radius;
+  }
+  badge.opacity = if is_dimmed { DIMMED_OPACITY } else { 1.0 };
+  Some(badge)
+}
+
 /// The top row of a card: `title` left and the badge of the slide's section right. Returns its bottom.
 fn place_header(
   fonts: &mut FontBook,
@@ -306,23 +357,7 @@ fn place_header(
   slide: Option<&SlideContent>,
   is_dimmed: bool,
 ) -> f32 {
-  let label = slide.and_then(|slide| slide.section_label.as_deref());
-  let label = label.filter(|label| !label.is_empty());
-  let badge = label.map(|label| {
-    let mut fill = section_color(slide.and_then(|slide| slide.section_type.as_deref()));
-    if is_dimmed {
-      fill = less_colorful(fill);
-    }
-    let mut badge = on_plate(
-      fonts,
-      &caption(22.0, Color::WHITE),
-      label,
-      (18.0, 8.0),
-      fill,
-    );
-    badge.opacity = if is_dimmed { DIMMED_OPACITY } else { 1.0 };
-    badge
-  });
+  let badge = badge_of(fonts, slide, 22.0, (18.0, 8.0), 10.0, is_dimmed);
   let (badge_width, badge_height) = badge.as_ref().map_or((0.0, 0.0), plate_size);
   let gap = if badge.is_some() { 16.0 } else { 0.0 };
   let room = inner.width() - badge_width - gap;
@@ -339,7 +374,7 @@ fn place_header(
 }
 
 /// `text` as wide as it is, or wrapped at `width`: rounding must not break a text that just fits.
-fn wrapped(fonts: &mut FontBook, look: &TextLook, text: &str, width: f32) -> Paragraph {
+pub(crate) fn wrapped(fonts: &mut FontBook, look: &TextLook, text: &str, width: f32) -> Paragraph {
   if look.align == TextAlign::Left {
     let (own, paragraph) = on_one_line(fonts, look, text);
     if own <= width {
@@ -350,7 +385,7 @@ fn wrapped(fonts: &mut FontBook, look: &TextLook, text: &str, width: f32) -> Par
 }
 
 /// The lines of a slide; a verse starts with its number (React `extractLines`).
-fn lines_of(slide: Option<&SlideContent>) -> Vec<String> {
+pub(crate) fn lines_of(slide: Option<&SlideContent>) -> Vec<String> {
   let Some(slide) = slide else {
     return Vec::new();
   };
@@ -397,16 +432,102 @@ fn text_color(item: &StageItem, default: Color) -> Color {
   own.map_or(default, |css| parse_color(css).unwrap_or(Color::WHITE))
 }
 
-fn place_current(fonts: &mut FontBook, item: &StageItem, state: &OutputState) -> Card {
-  let content = &state.content;
-  let hidden = match state.show_state {
+/// The cover that hides the lyrics on the output, in capitals.
+pub(crate) fn hidden_by(state: &OutputState) -> Option<&'static str> {
+  match state.show_state {
     ShowState::Black => Some("BLACK"),
     ShowState::Logo => Some("LOGO"),
     ShowState::Program | ShowState::Clear => None,
+  }
+}
+
+/// The lyrics are cleared on the output. They stay readable here, so the leaders keep their place in the
+/// song.
+pub(crate) fn is_cleared(state: &OutputState) -> bool {
+  hidden_by(state).is_none() && (state.show_state == ShowState::Clear || state.cleared.content)
+}
+
+/// The lines of the live slide with its reference, or what stands in their place.
+pub(crate) struct Lyrics {
+  /// Extra space above, and the text.
+  rows: Vec<(f32, Paragraph)>,
+  opacity: f32,
+}
+
+impl Lyrics {
+  /// Height with `gap` between the lines.
+  pub(crate) fn height(&self, gap: f32) -> f32 {
+    let rows = self.rows.iter().map(|(space, text)| space + text.height());
+    rows.sum::<f32>() + gap * self.rows.len().saturating_sub(1) as f32
+  }
+
+  /// Puts the lines below each other into `card`.
+  pub(crate) fn place(self, card: &mut Card, left: f32, mut top: f32, gap: f32) {
+    for (space, text) in self.rows {
+      top += space;
+      let height = text.height();
+      let mut piece = Piece::new(text, left, top);
+      piece.opacity = self.opacity;
+      card.pieces.push(piece);
+      top += height + gap;
+    }
+  }
+}
+
+/// Lays the live slide out in `width`; `sizes` are those of a note like "Output Black" and of the reference.
+pub(crate) fn lyrics_of(
+  fonts: &mut FontBook,
+  state: &OutputState,
+  lyrics: &TextLook,
+  sizes: (f64, f64),
+  width: f32,
+) -> Lyrics {
+  let is_cleared = is_cleared(state);
+  let small = |size: f64, color: Color| TextLook {
+    align: lyrics.align,
+    line_height: lyrics.line_height,
+    ..look(size, 500.0, color)
   };
-  // Cleared lyrics stay readable, so the leaders keep their place in the song.
-  let is_cleared =
-    hidden.is_none() && (state.show_state == ShowState::Clear || state.cleared.content);
+  let lines = match hidden_by(state) {
+    Some(_) => Vec::new(),
+    None => lines_of(Some(&state.content)),
+  };
+  let mut rows = Vec::new();
+  let mut push = |space: f32, look: &TextLook, text: &str| {
+    rows.push((space, fonts.paragraph(look, None, text, false, width)));
+  };
+  if lines.is_empty() {
+    let text = match state.show_state {
+      ShowState::Black => "Output Black",
+      ShowState::Logo => "Output Logo",
+      _ if is_cleared => "Lyrics Cleared",
+      _ => "Waiting for slide\u{2026}",
+    };
+    push(0.0, &small(sizes.0, FAINT), text);
+  } else {
+    let mut lyrics = lyrics.clone();
+    if is_cleared {
+      lyrics.color = rgb(0x736E66);
+    }
+    for line in &lines {
+      push(0.0, &lyrics, line);
+    }
+    let reference = state.content.reference.as_deref();
+    if let Some(reference) = reference.filter(|text| !text.is_empty()) {
+      let color = if is_cleared { FAINT } else { MUTED };
+      push(12.0, &small(sizes.1, color), reference);
+    }
+  }
+  Lyrics {
+    rows,
+    opacity: if is_cleared { CLEARED_OPACITY } else { 1.0 },
+  }
+}
+
+fn place_current(fonts: &mut FontBook, item: &StageItem, state: &OutputState) -> Card {
+  let content = &state.content;
+  let hidden = hidden_by(state);
+  let is_cleared = is_cleared(state);
   let is_off = is_cleared || hidden.is_some();
   let number = content.slide_number.filter(|number| *number > 0);
   let total = content.total_slides.filter(|total| *total > 0);
@@ -424,7 +545,7 @@ fn place_current(fonts: &mut FontBook, item: &StageItem, state: &OutputState) ->
   card.border_width = 3.0;
   let inner = card.inner(36.0, 28.0);
   let title = (title.as_str(), if is_off { DIM } else { YELLOW });
-  let mut top = place_header(fonts, &mut card, inner, title, Some(content), is_cleared) + 24.0;
+  let top = place_header(fonts, &mut card, inner, title, Some(content), is_cleared) + 24.0;
 
   let (size, weight, line_height) = typography(item, 64.0, 700.0, 1.24);
   let lyrics = TextLook {
@@ -432,49 +553,8 @@ fn place_current(fonts: &mut FontBook, item: &StageItem, state: &OutputState) ->
     line_height,
     ..look(size, weight, text_color(item, Color::WHITE))
   };
-  let small = |size: f64, color: Color| TextLook {
-    align: lyrics.align,
-    line_height,
-    ..look(size, 500.0, color)
-  };
-  let lines = match hidden {
-    Some(_) => Vec::new(),
-    None => lines_of(Some(content)),
-  };
-  let mut rows: Vec<(f32, TextLook, String)> = Vec::new(); // space above, look, text
-  if lines.is_empty() {
-    let text = match state.show_state {
-      ShowState::Black => "Output Black",
-      ShowState::Logo => "Output Logo",
-      _ if is_cleared => "Lyrics Cleared",
-      _ => "Waiting for slide\u{2026}",
-    };
-    rows.push((0.0, small(40.0, FAINT), text.to_string()));
-  } else {
-    let lyrics = TextLook {
-      color: if is_cleared {
-        rgb(0x736E66)
-      } else {
-        lyrics.color
-      },
-      ..lyrics.clone()
-    };
-    rows.extend(lines.into_iter().map(|line| (0.0, lyrics.clone(), line)));
-    let reference = content.reference.as_deref();
-    if let Some(reference) = reference.filter(|text| !text.is_empty()) {
-      let color = if is_cleared { FAINT } else { MUTED };
-      rows.push((12.0, small(32.0, color), reference.to_string()));
-    }
-  }
-  for (space, look, text) in rows {
-    let text = fonts.paragraph(&look, None, &text, false, inner.width());
-    top += space;
-    let height = text.height();
-    let mut piece = Piece::new(text, inner.left, top);
-    piece.opacity = if is_cleared { CLEARED_OPACITY } else { 1.0 };
-    card.pieces.push(piece);
-    top += height + 14.0;
-  }
+  let lyrics = lyrics_of(fonts, state, &lyrics, (40.0, 32.0), inner.width());
+  lyrics.place(&mut card, inner.left, top, 14.0);
   card
 }
 
@@ -704,9 +784,11 @@ fn draw_card(fonts: &mut FontBook, canvas: &Canvas, card: &Card, now_ms: i64) {
   canvas.restore();
 }
 
-/// Draws the Stage window. It has no fades: people on stage need the new text at once.
+/// Draws the Stage or the Confidence window. It has no fades: people on stage need the new text at once.
 pub struct StageDisplay {
   fonts: FontBook,
+  /// Set for the Confidence window; the Stage window finds its layout in the state.
+  confidence: Option<ConfidenceLayout>,
   state: Option<OutputState>,
   clock: WallClock,
   readouts: Option<Readouts>,
@@ -714,15 +796,25 @@ pub struct StageDisplay {
 }
 
 impl StageDisplay {
-  /// Reads the system's font list, which takes a moment.
+  /// The Stage window. Reads the system's font list, which takes a moment.
   #[must_use]
   pub fn new() -> Self {
     Self {
       fonts: FontBook::new(),
+      confidence: None,
       state: None,
       clock: WallClock::default(),
       readouts: None,
       is_stale: true,
+    }
+  }
+
+  /// The Confidence window with `layout`.
+  #[must_use]
+  pub fn confidence(layout: ConfidenceLayout) -> Self {
+    Self {
+      confidence: Some(layout),
+      ..Self::new()
     }
   }
 
@@ -759,7 +851,8 @@ impl StageRenderHost for StageDisplay {
   }
 
   fn needs_frame(&self, _now_ms: i64) -> bool {
-    self.is_stale || self.readouts.as_ref().is_some_and(Readouts::is_blinking)
+    let is_blinking = self.readouts.as_ref().is_some_and(Readouts::is_blinking);
+    self.is_stale || (is_blinking && self.confidence.is_none())
   }
 
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
@@ -768,17 +861,26 @@ impl StageRenderHost for StageDisplay {
     let Some(state) = &self.state else {
       return frame;
     };
-    let cards = place_cards(&mut self.fonts, state, &self.clock);
+    let (cards, background) = match &self.confidence {
+      Some(layout) => {
+        let cards = place_parts(&mut self.fonts, state, layout, &self.clock);
+        (cards, parse_color(&layout.background_color))
+      }
+      None => (place_cards(&mut self.fonts, state, &self.clock), None),
+    };
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let fonts = &mut self.fonts;
     let drawn = draw_on(&mut frame, |canvas| {
+      if let Some(color) = background {
+        canvas.draw_color(Color4f::from(color), None);
+      }
       canvas.scale((scale, scale));
       for card in &cards {
         draw_card(fonts, canvas, card, now_ms);
       }
     });
     if let Err(error) = drawn {
-      tracing::error!(%error, "Could not draw the Stage window");
+      tracing::error!(%error, "Could not draw a text window");
     }
     frame
   }

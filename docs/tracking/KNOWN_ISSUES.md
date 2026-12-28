@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I16, I18, I20 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I16, I18 to I20 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -33,16 +33,8 @@ from 2026-12-26 to 2026-12-28.
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
 
 
-I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
+I21 to I23 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
-
-### I19. The Confidence window does not open
-
-- **Steps**: click Confidence in the title bar, press F4, or use the Window menu.
-- **Expected**: the window opens on its display and the button shows a lit dot.
-- **Actual**: the message "The Confidence window is not built yet."; no window opens. Planned for step 18.
-- The Output (F2) and Stage (F3) windows were part of this entry; they are built and were checked by the user on 2026-12-28.
-- **Blocks**: M1-3.
 
 ### I21. A video in the Service Plan has no player
 

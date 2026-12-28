@@ -1,4 +1,4 @@
-//! presenting_app::display_windows -- The Output and Stage windows: opens, places and closes them.
+//! presenting_app::display_windows -- The Output, Stage and Confidence windows: opens, places and closes them.
 //! Layer: app  Rank: 4 (presenting_ui, presenting_stage, winit; React `infra/output-window.ts`)
 //! Invariant: lives on the UI thread; full screen only on a display that is not the main one; Control
 //!   keeps the keyboard.
@@ -11,6 +11,8 @@ use std::time::Duration;
 use presenting_core::displays::{
   DisplayInfo, ScreenRect, compute_windowed_output_bounds, pick_output_display,
 };
+use presenting_core::ports::layouts::LayoutsPort;
+use presenting_core::types::{ConfidenceLayout, default_confidence_layout};
 use presenting_core::workspace::WindowKind;
 use presenting_core::{AppError, AppErrorCode, AppResult};
 use presenting_stage::stage_display::StageDisplay;
@@ -306,9 +308,28 @@ impl DisplayWindows {
     };
     if kind == WindowKind::Output {
       studio.set_output_window(window);
-    } else {
-      let window = window.map(|window| (window, Box::new(StageDisplay::new()) as _));
-      studio.set_text_window(kind, window);
+      return;
+    }
+    let renderer = || match kind {
+      WindowKind::Confidence => StageDisplay::confidence(self.confidence_layout()),
+      _ => StageDisplay::new(),
+    };
+    studio.set_text_window(
+      kind,
+      window.map(|window| (window, Box::new(renderer()) as _)),
+    );
+  }
+
+  /// The layout file of the library, which the first call writes; the default when it cannot be read.
+  fn confidence_layout(&self) -> ConfidenceLayout {
+    let layout = self.backend.upgrade().map(|be| be.get_confidence_layout());
+    match layout {
+      Some(Ok(layout)) => layout,
+      Some(Err(error)) => {
+        tracing::warn!(message = %error.message, "Could not read the Confidence layout");
+        default_confidence_layout()
+      }
+      None => default_confidence_layout(),
     }
   }
 
@@ -428,5 +449,20 @@ mod tests {
     let chosen = place(&two, Some("projector"), &["projector"]);
     assert_eq!(chosen, full("projector"));
     assert_eq!(windows_before(WindowKind::Stage), [WindowKind::Output]);
+  }
+
+  #[test]
+  fn confidence_keeps_off_the_displays_of_output_and_stage() {
+    let [main, projector, tv] = [
+      display("main", true, 0),
+      display("projector", false, 1920),
+      display("tv", false, -1920),
+    ];
+    let displays = [main, projector, tv];
+    let place = |taken: &[&str]| placement(&displays, WindowKind::Confidence, None, taken);
+    assert_eq!(place(&["projector"]), full("tv"));
+    assert_eq!(place(&["projector", "tv"]), window_at(552, 342));
+    let before = windows_before(WindowKind::Confidence);
+    assert_eq!(before, [WindowKind::Output, WindowKind::Stage]);
   }
 }

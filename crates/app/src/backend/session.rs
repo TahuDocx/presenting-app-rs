@@ -234,10 +234,6 @@ impl AppPort for AppBackend {
   }
 
   fn toggle_window(&self, kind: WindowKind) -> AppResult<WindowsOpenPatch> {
-    if kind == WindowKind::Confidence {
-      let message = "The Confidence window is not built yet.";
-      return Err(AppError::new(AppErrorCode::Internal, message));
-    }
     let monitor = self.monitor_of(kind);
     let is_open = self.shell.toggle_window(kind, monitor.as_deref())?;
     Ok(self.note_window(kind, is_open))
