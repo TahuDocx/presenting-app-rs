@@ -23,6 +23,7 @@ use presenting_services::recovery;
 use serde_json::json;
 
 use super::{AppBackend, BackendEvent, FileFilter, now_ms, own_pid};
+use crate::local_time::utc_offset_minutes;
 
 const ZIP_FILTERS: [FileFilter<'static>; 1] = [("ZIP Archives", &["zip"])];
 
@@ -98,7 +99,7 @@ impl AppBackend {
       return;
     }
     if guard.should_run_auto_backup_on_exit()
-      && let Err(err) = backup::create_auto_close_backup(&paths, keep_n, BackupClock::utc(now_ms()))
+      && let Err(err) = backup::create_auto_close_backup(&paths, keep_n, backup_clock())
     {
       tracing::warn!(message = %err.message, detail = ?err.detail, "Closing backup failed");
     }
@@ -238,6 +239,11 @@ impl AppPort for AppBackend {
   }
 }
 
+/// Now, with the local time for the names of backup files.
+fn backup_clock() -> BackupClock {
+  BackupClock::at(now_ms(), utc_offset_minutes())
+}
+
 impl BackupPort for AppBackend {
   fn list_backups(&self) -> AppResult<Vec<BackupArchiveInfo>> {
     backup::list_library_backups(&self.paths())
@@ -246,8 +252,7 @@ impl BackupPort for AppBackend {
   fn create_backup(&self, options: Option<&CreateBackupOptions>) -> AppResult<BackupArchiveInfo> {
     let keep_n = i64::from(self.core.state().library.backup_keep_n);
     let options = options.cloned().unwrap_or_default();
-    // shortcut: file names use UTC, not local time; switch when a time zone crate is approved.
-    backup::create_library_backup(&self.paths(), &options, keep_n, BackupClock::utc(now_ms()))
+    backup::create_library_backup(&self.paths(), &options, keep_n, backup_clock())
   }
 
   fn pick_backup_save_path(&self) -> AppResult<Option<String>> {

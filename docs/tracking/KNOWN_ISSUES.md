@@ -39,7 +39,6 @@ from 2026-12-26 to 2026-12-28.
 | Quick Edit | right-click a song or slide | |
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
 | Settings | File > Settings…, `Ctrl+,` | |
-| Backup, Restore | File menu | |
 | Wireless Remote | title bar, Window menu | |
 
 

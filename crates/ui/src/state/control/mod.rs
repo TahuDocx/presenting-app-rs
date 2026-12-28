@@ -105,6 +105,15 @@ pub enum SettingsTabId {
   Clicker,
 }
 
+/// Backup work on another thread (React `busy` of `BackupRestoreModal`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackupWork {
+  /// An archive is being written.
+  Create,
+  /// An archive is being unpacked into the library.
+  Restore,
+}
+
 /// Backup modal mode (`backupModalMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackupModalMode {
@@ -466,6 +475,8 @@ pub struct ControlState {
   pub backup_modal_mode: Option<BackupModalMode>,
   /// `backups`.
   pub backups: Vec<BackupArchiveInfo>,
+  /// Backup work that runs now.
+  pub backup_busy: Option<BackupWork>,
   /// `recoverySnapshot`.
   pub recovery_snapshot: Option<RecoverySessionSnapshot>,
   /// `hasCheckedRecovery`.
@@ -570,6 +581,7 @@ impl ControlState {
       remote_status: None,
       remote_popover_open: false,
       backup_modal_mode: None,
+      backup_busy: None,
       backups: Vec::new(),
       recovery_snapshot: None,
       has_checked_recovery: false,

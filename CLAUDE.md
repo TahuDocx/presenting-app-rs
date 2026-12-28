@@ -151,7 +151,8 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   failed in the full run while the PC was busy.
 - 2026-12-27: Before `git add -f` on an ignored folder, print the list of new files and stop above ~10. Why: Windows had
   emptied the temp folder; my rewritten `save_wire.sh` put 1,200 log files on the `wire` branch (local, redone).
-- 2026-12-27: A second window is checked in the real app for (1) who has the keyboard after it opens, and after its display
+- 2026-12-27: A second window is checked in the real app for (0) Alt+F4 on every window, not only our own buttons (12-28: it hid Control
+  without a question while Output kept the app running), (1) who has the keyboard after it opens, and after its display
   goes and comes back (a test build can call the only display a projector), and (2) pictures per second at 1920 px in the
   dev build that the user runs. Reuse Slint pixel buffers: a new full HD one takes 19 ms there, a used one 0.2 ms, one that
   the window still holds 50 ms. (3) Measure fades, video to video, 24 to

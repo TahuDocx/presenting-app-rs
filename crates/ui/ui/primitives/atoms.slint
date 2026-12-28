@@ -356,12 +356,24 @@ export component UiCheckbox inherits HorizontalLayout {
     }
   }
 
-  if root.label != "": Text {
-    text: root.label;
-    font-family: Tokens.font-ui;
-    font-size: Tokens.font-size-13;
-    color: Tokens.text-primary;
-    vertical-alignment: center;
+  if root.label != "": Rectangle {
+    HorizontalLayout {
+      Text {
+        text: root.label;
+        font-family: Tokens.font-ui;
+        font-size: Tokens.font-size-13;
+        color: Tokens.text-primary;
+        vertical-alignment: center;
+      }
+    }
+    TouchArea {
+      enabled: !root.disabled;
+      mouse-cursor: pointer;
+      clicked => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+      }
+    }
   }
 }
 

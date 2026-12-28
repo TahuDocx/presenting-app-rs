@@ -279,6 +279,11 @@ fn backup_create_destination_and_timestamp() {
       second: 0,
     }
   );
+  // The file name shows the clock on the wall; `createdAt` stays UTC.
+  let name_at = |offset| format_backup_timestamp(BackupClock::at(1_797_156_000_000, offset).local);
+  assert_eq!(name_at(420), "20261213-170000");
+  assert_eq!(name_at(-630), "20261212-233000");
+  assert_eq!(BackupClock::at(5, 420).now_ms, 5);
 }
 
 #[test]

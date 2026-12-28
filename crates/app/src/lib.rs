@@ -5,6 +5,7 @@
 
 pub mod backend;
 mod display_windows;
+mod local_time;
 pub mod single_instance;
 pub mod startup;
 mod wiring;

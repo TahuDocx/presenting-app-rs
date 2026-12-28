@@ -49,10 +49,16 @@ pub struct BackupClock {
 }
 
 impl BackupClock {
-  /// `local` = the UTC fields of `now_ms` (read them from `format_iso_timestamp(now_ms)`).
+  /// `local` = the UTC fields of `now_ms`.
   #[must_use]
   pub fn utc(now_ms: i64) -> Self {
-    let iso = format_iso_timestamp(now_ms);
+    Self::at(now_ms, 0)
+  }
+
+  /// `local` = the time at a place whose clock is `utc_offset_minutes` ahead of UTC.
+  #[must_use]
+  pub fn at(now_ms: i64, utc_offset_minutes: i32) -> Self {
+    let iso = format_iso_timestamp(now_ms + i64::from(utc_offset_minutes) * 60_000);
     Self {
       now_ms,
       local: ZipTime {

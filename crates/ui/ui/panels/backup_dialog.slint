@@ -1,0 +1,217 @@
+// ui/panels/backup_dialog.slint -- Backup Library and Restore Library Backup dialog (React BackupRestoreModal.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::backup_dialog` connects it to the state)
+// Invariant: it only shows what Rust sets; a restore always asks first, in the window's danger dialog.
+
+import { Tokens } from "../tokens.slint";
+import { UiBadge, UiButton, UiCheckbox, UiEmptyState, UiModal, UiTabs, UiVScroll } from "../primitives/mod.slint";
+
+export struct BackupRow { name: string, detail: string, has-media: bool }
+
+export global BackupBridge {
+  in property <bool> open: false;
+  in property <int> tab: 0; // 0 = Backup Now, 1 = Restore Backup
+  in property <bool> busy: false; // a backup is being written or restored
+  in property <bool> read-only: false;
+  in property <int> keep-count: 20;
+  in property <string> latest; // "" without a backup
+  in property <[BackupRow]> rows: [];
+  in-out property <bool> include-media: false; // stays while the app runs, as in React
+
+  callback tab-selected(int);
+  callback create-clicked();
+  callback save-as-clicked();
+  callback browse-clicked();
+  callback restore-clicked(int);
+  callback closed();
+}
+
+component BodyText inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-secondary;
+  wrap: word-wrap;
+}
+
+component CreatePanel inherits VerticalLayout {
+  spacing: 10px;
+
+  BodyText {
+    text: "Packs canonical songs, presentations, service playlists, templates, stage/confidence layouts, shortcuts, and library settings into a portable standard .zip archive. Excludes rebuilt SQLite indexes and bundled Bibles.";
+  }
+
+  Rectangle {
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border-default;
+    background: Tokens.bg-surface;
+    VerticalLayout {
+      padding: 10px;
+      spacing: 6px;
+      UiCheckbox {
+        label: "Include media files (images, videos, audio)";
+        checked <=> BackupBridge.include-media;
+      }
+      BodyText {
+        text: "Unchecked keeps backups tiny and fast (recommended for daily snapshots). Auto close-backups retain the newest " + BackupBridge.keep-count + " archives.";
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+      }
+    }
+  }
+
+  if BackupBridge.latest != "": HorizontalLayout {
+    spacing: 6px;
+    Image {
+      source: @image-url("../../../../resources/icons/tabler/history.svg");
+      width: 14px;
+      height: 14px;
+      colorize: Tokens.text-secondary;
+    }
+    BodyText {
+      horizontal-stretch: 1;
+      text: BackupBridge.latest;
+      font-size: Tokens.font-size-12;
+    }
+  }
+}
+
+component RestorePanel inherits VerticalLayout {
+  spacing: 10px;
+
+  if BackupBridge.read-only: Rectangle {
+    border-radius: Tokens.radius-md;
+    background: Tokens.warning-bg;
+    VerticalLayout {
+      padding: 8px;
+      BodyText {
+        text: "Library is currently read-only. Override the library lock before restoring a backup.";
+        font-size: Tokens.font-size-12;
+        color: Tokens.warning-fg;
+      }
+    }
+  }
+
+  if BackupBridge.rows.length == 0: UiEmptyState {
+    has-icon: true;
+    icon: @image-url("../../../../resources/icons/tabler/archive.svg");
+    title: "No backups in backups folder";
+    description: "Create a backup now or click Browse .zip… to restore an archive from another location.";
+  }
+
+  if BackupBridge.rows.length > 0: list := UiVScroll {
+    private property <length> row-step: 56px; // 50 px row and 6 px gap
+    private property <int> first: max(0, floor(self.scroll-y / self.row-step));
+
+    height: min(260px, self.content-h);
+    content-h: BackupBridge.rows.length * self.row-step - 6px;
+    drags: false;
+
+    for slot in max(0, min(BackupBridge.rows.length - list.first, 6)): Rectangle {
+      private property <int> idx: list.first + slot;
+      private property <BackupRow> archive: BackupBridge.rows[self.idx];
+
+      x: 0px;
+      y: self.idx * list.row-step;
+      width: list.inner-width - (list.overflow ? 6px : 0px);
+      height: 50px;
+      border-radius: Tokens.radius-md;
+      border-width: 1px;
+      border-color: Tokens.border-default;
+      background: Tokens.bg-surface;
+
+      HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        VerticalLayout {
+          horizontal-stretch: 1;
+          alignment: center;
+          spacing: 2px;
+          Text {
+            text: archive.name;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-12;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            overflow: elide;
+          }
+          Text {
+            text: archive.detail;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            overflow: elide;
+          }
+        }
+        UiBadge {
+          y: (parent.height - self.height) / 2;
+          text: archive.has-media ? "+ Media" : "Text/JSON";
+          tone: archive.has-media ? "accent" : "neutral";
+        }
+        UiButton {
+          y: (parent.height - self.height) / 2;
+          text: "Restore";
+          variant: "danger";
+          size: "sm";
+          disabled: BackupBridge.busy || BackupBridge.read-only;
+          clicked => { BackupBridge.restore-clicked(idx); }
+        }
+      }
+    }
+  }
+}
+
+component BackupForm inherits Rectangle {
+  in property <bool> covered; // the question about a restore is open above it
+
+  init => { modal.focus(); }
+  changed covered => {
+    if (!root.covered) {
+      modal.focus();
+    }
+  }
+
+  modal := UiModal {
+    open: true;
+    dialog-width: 500px;
+    title: BackupBridge.tab == 0 ? "Backup Library" : "Restore Library Backup";
+    description: "Automatic canonical text/JSON backups also run on every clean close.";
+    cancel-label: "Close";
+    second-label: BackupBridge.tab == 0 ? "Save As…" : "Browse .zip…";
+    second-icon: @image-url("../../../../resources/icons/tabler/folder-open.svg");
+    second-disabled: BackupBridge.busy || (BackupBridge.tab == 1 && BackupBridge.read-only);
+    has-confirm: BackupBridge.tab == 0;
+    confirm-label: BackupBridge.busy ? "Creating…" : "Backup Now";
+    confirm-disabled: BackupBridge.busy;
+    second-clicked => {
+      if (BackupBridge.tab == 0) {
+        BackupBridge.save-as-clicked();
+      } else {
+        BackupBridge.browse-clicked();
+      }
+    }
+    confirmed => { BackupBridge.create-clicked(); }
+    cancelled => { BackupBridge.closed(); }
+
+    HorizontalLayout {
+      alignment: start;
+      UiTabs {
+        items: ["Backup Now", "Restore Backup"];
+        active-index: BackupBridge.tab;
+        tab-selected(index) => { BackupBridge.tab-selected(index); }
+      }
+    }
+    if BackupBridge.tab == 0: CreatePanel {}
+    if BackupBridge.tab == 1: RestorePanel {}
+  }
+}
+
+export component BackupDialog inherits Rectangle {
+  in property <bool> covered;
+
+  if BackupBridge.open: BackupForm {
+    width: root.width;
+    height: root.height;
+    covered: root.covered;
+  }
+}

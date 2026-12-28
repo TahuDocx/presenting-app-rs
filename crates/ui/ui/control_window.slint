@@ -58,6 +58,8 @@ import { NewSong, SongDialogs, SongProperties } from "./panels/song_dialogs.slin
 export { NewSong, SongProperties }
 import { NoteDialog, ServiceDialogs } from "./panels/service_dialogs.slint";
 import { ShortcutsBridge, ShortcutsDialog } from "./panels/shortcuts_dialog.slint";
+import { BackupBridge, BackupDialog } from "./panels/backup_dialog.slint";
+export { BackupBridge, BackupRow } from "./panels/backup_dialog.slint";
 export { ShortcutRow, ShortcutsBridge } from "./panels/shortcuts_dialog.slint";
 export { NoteDialog }
 export { NameDialog }
@@ -214,7 +216,7 @@ export component ControlWindow inherits Window {
   }
 
   // A closed dialog gives the keyboard back to the shortcuts.
-  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || BackupBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
   changed dialog-open => {
     if (!root.dialog-open) {
@@ -689,6 +691,12 @@ export component ControlWindow inherits Window {
         }
       }
     }
+  }
+
+  BackupDialog {
+    width: root.width;
+    height: root.height;
+    covered: root.danger-open;
   }
 
   ShortcutsDialog {

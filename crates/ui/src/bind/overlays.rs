@@ -7,7 +7,7 @@ use std::rc::Rc;
 use super::{Studio, sync_rows};
 use crate::ControlWindow;
 use crate::generated::UiToastItem;
-use crate::state::control::{ControlState, DangerConfirmRequest};
+use crate::state::control::{ControlState, DangerAction, DangerConfirmRequest};
 use crate::state::toasts::ToastTone;
 
 /// Connect the toast and dialog callbacks.
@@ -18,8 +18,12 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   });
   let st = Rc::clone(studio);
   window.on_danger_confirmed(move || {
-    st.dispatch(|state, be| {
-      state.confirm_pending_danger(be);
+    let studio = Rc::clone(&st);
+    st.dispatch(move |state, be| match state.accept_danger_confirm() {
+      // Unpacking can take long: on another thread.
+      Some(DangerAction::RestoreBackup { zip_path }) => studio.restore_backup(state, be, zip_path),
+      Some(action) => state.run_danger_action(be, action),
+      None => {}
     });
   });
   let st = Rc::clone(studio);

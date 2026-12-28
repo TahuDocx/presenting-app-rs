@@ -458,6 +458,10 @@ export component UiModal inherits Rectangle {
   in property <bool> has-confirm: true; // false: only the cancel button, for a dialog that just shows something
   in property <string> extra-label: ""; // a third button in front of the others; "" hides it
   callback extra-clicked();
+  in property <string> second-label: ""; // a button with an icon between cancel and confirm; "" hides it
+  in property <image> second-icon;
+  in property <bool> second-disabled: false;
+  callback second-clicked();
   callback confirmed();
   callback cancelled();
 
@@ -601,6 +605,14 @@ export component UiModal inherits Rectangle {
           variant: "secondary";
           size: "sm";
           clicked => { root.cancelled(); }
+        }
+        if root.second-label != "": UiButton {
+          text: root.second-label;
+          disabled: root.second-disabled;
+          has-icon: true;
+          icon: root.second-icon;
+          size: "sm";
+          clicked => { root.second-clicked(); }
         }
         if root.has-confirm: UiButton {
           text: root.confirm-label;

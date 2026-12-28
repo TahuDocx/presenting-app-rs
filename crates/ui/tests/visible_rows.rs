@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use presenting_ui::{
-  ControlWindow, DeckCardData, EditBridge, MediaCardData, ServiceItemData, SlideCardData,
-  SlideGroupData, SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
+  BackupBridge, BackupRow, ControlWindow, DeckCardData, EditBridge, MediaCardData, ServiceItemData,
+  SlideCardData, SlideGroupData, SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem,
+  UiSubmenuItem,
 };
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
@@ -172,6 +173,22 @@ fn visible_rows_templates() {
   };
   let open = |w: &ControlWindow| w.set_active_bottom_tab(5);
   check("templates", row, open, |w, rows, _| w.set_templates(rows));
+}
+
+#[test]
+fn visible_rows_backups() {
+  let row = |name| BackupRow {
+    name,
+    ..BackupRow::default()
+  };
+  let open = |w: &ControlWindow| {
+    let bridge = w.global::<BackupBridge>();
+    bridge.set_tab(1);
+    bridge.set_open(true);
+  };
+  check("backups", row, open, |w, rows, _| {
+    w.global::<BackupBridge>().set_rows(rows);
+  });
 }
 
 #[test]

@@ -4,7 +4,6 @@
 
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
@@ -24,6 +23,7 @@ use slint::winit_030::WinitWindowAccessor;
 
 use crate::backend::desktop::NativeShell;
 use crate::backend::{AppBackend, BackendEvent, BackendOptions};
+use crate::local_time::utc_offset_minutes;
 use crate::{FocusSlot, display_windows};
 
 /// How long the live sound fades when the operator stops, pauses or replaces it (user, 2026-12-26; React
@@ -178,62 +178,11 @@ fn resource_dir(name: &str) -> PathBuf {
   beside.unwrap_or_else(|| PathBuf::from(source).join(name))
 }
 
-/// Local time minus UTC, in minutes; 0 when the system does not tell.
-///
-/// shortcut: read once at startup; read it again when a clock change while open must count.
-fn utc_offset_minutes() -> i32 {
-  if cfg!(windows) {
-    let key = r"HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation";
-    let text = output_of("reg", &["query", key, "/v", "ActiveTimeBias"]);
-    text.and_then(|text| parse_time_bias(&text)).unwrap_or(0)
-  } else {
-    let text = output_of("date", &["+%z"]);
-    text.and_then(|text| parse_date_offset(&text)).unwrap_or(0)
-  }
-}
-
-fn output_of(program: &str, args: &[&str]) -> Option<String> {
-  let mut command = Command::new(program);
-  command.args(args);
-  #[cfg(windows)]
-  {
-    use std::os::windows::process::CommandExt;
-    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashes up
-  }
-  let output = command.output().ok()?;
-  String::from_utf8(output.stdout).ok()
-}
-
-/// `ActiveTimeBias    REG_DWORD    0xfffffe5c` is UTC minus local time.
-fn parse_time_bias(text: &str) -> Option<i32> {
-  let hex = text.split_whitespace().last()?.strip_prefix("0x")?;
-  let bias = u32::from_str_radix(hex, 16).ok()?.cast_signed();
-  bias.checked_neg()
-}
-
-/// `+0730` or `-0330`.
-fn parse_date_offset(text: &str) -> Option<i32> {
-  let value: i32 = text.trim().parse().ok()?;
-  Some(value / 100 * 60 + value % 100)
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
   use super::*;
   use presenting_core::workspace::WindowKind;
-
-  #[test]
-  fn wiring_reads_the_utc_offset() {
-    let query = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\r\n    ActiveTimeBias    REG_DWORD    ";
-    let bias = |hex: &str| parse_time_bias(&format!("{query}{hex}\r\n"));
-    assert_eq!(bias("0xfffffe5c"), Some(420));
-    assert_eq!(bias("0x12c"), Some(-300));
-    assert_eq!(parse_time_bias("ERROR"), None);
-    assert_eq!(parse_date_offset("+0730\n"), Some(450));
-    assert_eq!(parse_date_offset("-0330\n"), Some(-210));
-    assert!(utc_offset_minutes().abs() <= 14 * 60);
-  }
 
   #[test]
   fn wiring_shows_the_demo_deck_only_for_e2e_runs() {
@@ -307,6 +256,19 @@ mod tests {
     assert!(!studio.state().outputs_open.output);
     drop(output);
     toggle(); // open while the app ends
+
+    // Alt+F4 on Control asks like the close button; without an answer Slint hides Control, and the open
+    // Output window keeps the app running without it.
+    handle.window().show().unwrap();
+    studio.dispatch(|state, _| state.cancel_danger_confirm());
+    assert!(!handle.window().get_danger_open());
+    let control = handle.window().window();
+    control.dispatch_event(slint::platform::WindowEvent::CloseRequested);
+    handle.window().invoke_backend_event();
+    assert!(control.is_visible() && handle.window().get_danger_open());
+    let question = handle.window().get_danger_description();
+    assert!(question.contains("Audience Output"), "{question}");
+    handle.window().hide().unwrap();
 
     let backend = Rc::downgrade(&studio);
     drop(studio);

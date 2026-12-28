@@ -4,7 +4,8 @@
 
 use presenting_core::ports::Backend;
 
-use super::{ControlState, DangerAction, DangerConfirmRequest, SettingsTabId};
+use super::{BackupWork, ControlState, DangerAction, DangerConfirmRequest, SettingsTabId};
+use crate::state::toasts::ToastTone;
 
 impl ControlState {
   /// Opens the settings modal on `tab` (defaulting to `General`) and refreshes displays and library lock status.
@@ -63,6 +64,13 @@ impl ControlState {
 
   /// Opens the app-close danger confirmation prompt listing any active output/remote surfaces.
   pub fn request_app_close_prompt(&mut self) {
+    if self.backup_busy == Some(BackupWork::Restore) {
+      // Leaving now would leave half of the archive in the library.
+      let detail = Some("Presenting App can be closed when it is done.");
+      let title = "A backup is being restored";
+      self.toasts.push_toast(ToastTone::Info, title, detail);
+      return;
+    }
     let mut active_surfaces = Vec::new();
     if self.outputs_open.output {
       active_surfaces.push("Audience Output");

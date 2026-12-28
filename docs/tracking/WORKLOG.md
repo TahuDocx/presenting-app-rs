@@ -1644,3 +1644,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: not part of I13.
 - **Positives / What Went Well**: an old test caught a limit that would have scrolled in a normal window.
 - **Next Steps**: checked by the user on 2026-12-28; step 15 (backup) follows.
+
+## 2026-12-28 (Backup and Restore)
+- **Category**: Feature, Fix, Test
+- **Feature / Function**: Backup Library and Restore Library Backup dialog (M33).
+- **Problem / Request**: User: step 15 of the fix plan (I17, Backup and Restore).
+- **Goal**: File > Backup Library Now… and File > Restore Backup… open the dialog of the React app.
+- **Details**:
+  - Two tabs: Backup Now with or without media, Save As…, the list of archives with a Restore button, Browse .zip….
+    A restore always asks first; a read-only library cannot be restored into.
+  - Listing, writing and unpacking archives run on another thread. The app cannot be closed while a restore runs.
+  - The names of backup files use local time, as in React; they used UTC. The time zone is read in one place (`local_time.rs`).
+  - A click on the label of a checkbox works in the whole app; only the small box did.
+  - Alt+F4 and Close in the taskbar ask before the app closes, like the close button. They hid Control without a question,
+    and an open Output window kept the app running (found by the user, M33-4).
+  - Dates are written as "28 Dec 2026, 10:15"; React asks the system for its own form.
+  - Checked in the real window with a scratch library: backup, list, restore of an older state, kill, banner after restart.
+- **Gaps Still Existing**: media files that lie outside the library's media folder are in no backup, as in React.
+- **Why the Gap**: a backup holds only the library folder.
+- **Positives / What Went Well**: the test that clicks the label found the checkbox defect.
+- **Next Steps**: M33-1 to M33-4 checked by the user on 2026-12-28; step 16 (Quick Edit, Settings) follows.

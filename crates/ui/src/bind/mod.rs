@@ -20,6 +20,7 @@ use crate::generated::UiContextMenuItem;
 use crate::state::control::ControlState;
 use crate::{ControlWindow, DisplayWindow};
 
+mod backup_dialog;
 mod bible;
 mod collections;
 mod drag;
@@ -547,6 +548,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   song_dialogs::wire(window, studio);
   presentations::wire(window, studio);
   media::wire(window, studio);
+  backup_dialog::wire(window, studio);
   bible::wire(window, studio);
   timers::wire(window, studio);
   templates::wire(window, studio);
@@ -578,6 +580,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   song_dialogs::refresh(window, state);
   presentations::refresh(window, state);
   media::refresh(window, state);
+  backup_dialog::refresh(window, state);
   bible::refresh(window, state);
   timers::refresh(window, state);
   templates::refresh(window, state);

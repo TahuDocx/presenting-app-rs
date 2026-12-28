@@ -8,7 +8,7 @@ use presenting_core::ports::Backend;
 use presenting_core::settings::Theme;
 use presenting_core::shortcuts::{ShortcutActionId, format_shortcut_label};
 use presenting_core::workspace::{StudioMode, WindowKind};
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::Studio;
 use super::service_menu::{submenu_radio, with_submenu};
@@ -20,8 +20,10 @@ use crate::{ControlWindow, Tokens};
 /// Connect the title bar's callbacks.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   let st = Rc::clone(studio);
-  window.on_menubar_command(move |id| {
-    st.dispatch(move |state, be| run_menu_item(state, be, id.as_str()));
+  window.on_menubar_command(move |id| match id.as_str() {
+    "file-backup-now" => st.open_backup_dialog(BackupModalMode::Backup),
+    "file-restore-backup" => st.open_backup_dialog(BackupModalMode::Restore),
+    _ => st.dispatch(move |state, be| run_menu_item(state, be, id.as_str())),
   });
   let st = Rc::clone(studio);
   window.on_mode_selected(move |index| {
@@ -60,6 +62,15 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       let _ = be.close_window();
     });
   });
+  // Alt+F4 and Close in the taskbar: the backend asks and then quits. Without this Slint only hides Control,
+  // and an open Output window keeps the app running.
+  let weak = window.as_weak();
+  window.window().on_close_requested(move || {
+    if let Some(window) = weak.upgrade() {
+      window.invoke_close_clicked();
+    }
+    CloseRequestResponse::KeepWindowShown
+  });
 }
 
 /// Copy the state to the title bar's properties.
@@ -96,8 +107,6 @@ fn run_menu_item(state: &mut ControlState, be: &dyn Backend, id: &str) {
   match id {
     "file-new-song" => state.open_new_song_modal(None),
     "file-new-presentation" => state.open_new_presentation_modal(),
-    "file-backup-now" => state.open_backup_modal(be, BackupModalMode::Backup),
-    "file-restore-backup" => state.open_backup_modal(be, BackupModalMode::Restore),
     "file-settings" => state.open_settings_modal(be, Some(SettingsTabId::General)),
     "edit-undo" => {
       state.undo(be);

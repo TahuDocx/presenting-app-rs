@@ -2,8 +2,9 @@
 //! Layer: ui  Rank: 3 (pure state; `core` types and `core::ports` only; no Slint, services, or std::fs)
 //! Invariant: matches React `control-store.ts` lines 3979-4013; flushes pending autosave before modal open/backup create.
 
+use presenting_core::AppResult;
 use presenting_core::content::DeckItemKind;
-use presenting_core::library_types::{BackupArchiveInfo, CreateBackupOptions};
+use presenting_core::library_types::{BackupArchiveInfo, CreateBackupOptions, RestoreBackupResult};
 use presenting_core::ports::Backend;
 use presenting_core::recovery::{RecoveryDeckKind, RecoveryInput, build_recovery_snapshot};
 use presenting_core::time::format_iso_timestamp;
@@ -12,14 +13,19 @@ use presenting_core::timers::create_default_timers;
 
 use crate::state::toasts::ToastTone;
 
-use super::{BackupModalMode, ControlState};
+use super::{BackupModalMode, BackupWork, ControlState};
 
 impl ControlState {
   /// Opens the backup modal in `mode`, flushes any pending autosave, and reloads the backups list.
   pub fn open_backup_modal(&mut self, be: &dyn Backend, mode: BackupModalMode) {
+    self.begin_backup_modal(be, mode);
+    self.load_backups(be);
+  }
+
+  /// Opens the backup modal and flushes any pending autosave; the list comes with `finish_load_backups`.
+  pub fn begin_backup_modal(&mut self, be: &dyn Backend, mode: BackupModalMode) {
     self.flush_pending_autosave(be);
     self.backup_modal_mode = Some(mode);
-    self.load_backups(be);
   }
 
   /// Closes the backup modal without clearing the cached `backups` list.
@@ -29,7 +35,16 @@ impl ControlState {
 
   /// Fetches available backup archives via `be`, reporting any error as a toast.
   pub fn load_backups(&mut self, be: &dyn Backend) {
-    match be.list_backups() {
+    self.finish_load_backups(be, be.list_backups());
+  }
+
+  /// Shows the archives that were read, or the error as a toast.
+  pub fn finish_load_backups(
+    &mut self,
+    be: &dyn Backend,
+    result: AppResult<Vec<BackupArchiveInfo>>,
+  ) {
+    match result {
       Ok(list) => self.backups = list,
       Err(err) => {
         self
@@ -45,9 +60,32 @@ impl ControlState {
     be: &dyn Backend,
     options: Option<&CreateBackupOptions>,
   ) -> Option<BackupArchiveInfo> {
+    if !self.begin_create_backup(be) {
+      return None;
+    }
+    let made = be.create_backup(options);
+    self.finish_create_backup(be, made.map(|info| (info, be.list_backups())))
+  }
+
+  /// Flushes any pending autosave and notes that a backup is being written; false while other backup work runs.
+  pub fn begin_create_backup(&mut self, be: &dyn Backend) -> bool {
+    if self.backup_busy.is_some() {
+      return false;
+    }
     self.flush_pending_autosave(be);
-    let info = match be.create_backup(options) {
-      Ok(info) => info,
+    self.backup_busy = Some(BackupWork::Create);
+    true
+  }
+
+  /// Shows the new archive and the list read after it, or the error as a toast.
+  pub fn finish_create_backup(
+    &mut self,
+    be: &dyn Backend,
+    made: AppResult<(BackupArchiveInfo, AppResult<Vec<BackupArchiveInfo>>)>,
+  ) -> Option<BackupArchiveInfo> {
+    self.backup_busy = None;
+    let (info, list) = match made {
+      Ok(made) => made,
       Err(err) => {
         self
           .toasts
@@ -55,7 +93,7 @@ impl ControlState {
         return None;
       }
     };
-    self.load_backups(be);
+    self.finish_load_backups(be, list);
     self.status_message = format!("Backup created: {}", info.file_name);
     let detail = format!("{} ({} files)", info.file_name, info.entry_count);
     self
@@ -70,8 +108,33 @@ impl ControlState {
   /// Restores files via `be`, clears history and the live selection, reloads settings, timers and
   /// every library list, and pushes a toast (success or error).
   pub fn restore_backup(&mut self, be: &dyn Backend, zip_path: &str) -> bool {
+    if !self.begin_restore_backup(be) {
+      return false;
+    }
+    self.finish_restore_backup(be, be.restore_backup(zip_path))
+  }
+
+  /// Flushes autosave and notes that a restore runs; false while other backup work runs.
+  pub fn begin_restore_backup(&mut self, be: &dyn Backend) -> bool {
+    if self.backup_busy.is_some() {
+      return false;
+    }
     self.flush_pending_autosave(be);
-    let restored = match be.restore_backup(zip_path) {
+    self.backup_busy = Some(BackupWork::Restore);
+    true
+  }
+
+  /// Clears live state and reloads the library after a restore, or shows the error as a toast.
+  ///
+  /// # Side Effects
+  /// As `restore_backup`, without the files.
+  pub fn finish_restore_backup(
+    &mut self,
+    be: &dyn Backend,
+    result: AppResult<RestoreBackupResult>,
+  ) -> bool {
+    self.backup_busy = None;
+    let restored = match result {
       Ok(restored) => restored,
       Err(err) => {
         self

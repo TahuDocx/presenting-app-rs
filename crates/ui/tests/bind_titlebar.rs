@@ -178,3 +178,13 @@ fn titlebar_window_buttons() {
     ["minimizeWindow", "maximizeWindow", "closeWindow"]
   );
 }
+
+#[test]
+fn titlebar_a_close_by_the_system_asks_too() {
+  let (backend, window, _studio) = open();
+  window.show().unwrap();
+  let events = window.window();
+  events.dispatch_event(slint::platform::WindowEvent::CloseRequested);
+  assert_eq!(backend.call_names(), ["closeWindow"]);
+  assert!(events.is_visible(), "until the user agrees");
+}
