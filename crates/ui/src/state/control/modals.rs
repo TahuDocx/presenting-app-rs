@@ -14,6 +14,9 @@ impl ControlState {
     self.settings_active_tab = tab.unwrap_or(SettingsTabId::General);
     self.load_displays(be);
     self.load_library_lock_status(be);
+    if self.settings_active_tab == SettingsTabId::Remote {
+      self.load_remote_status(be);
+    }
   }
 
   /// Closes the settings modal and stops clicker detection.

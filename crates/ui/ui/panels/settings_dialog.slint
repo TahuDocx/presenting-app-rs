@@ -7,6 +7,7 @@ import {
   UiBadge, UiButton, UiFocus, UiNumberInput, UiSelect, UiToggle, UiVScroll,
 } from "../primitives/mod.slint";
 import { KeyChip, ShortcutEditor, ShortcutsBridge } from "./shortcuts_dialog.slint";
+import { RemoteBridge, RemoteSettings } from "./remote_settings.slint";
 
 export struct SettingsRow {
   key: string,
@@ -417,7 +418,8 @@ component SettingsForm inherits Rectangle {
                 padding: 16px;
                 spacing: 12px;
                 if SettingsBridge.is-shortcuts: ShortcutEditor { list-height: 366px; }
-                if !SettingsBridge.is-shortcuts: VerticalLayout {
+                if RemoteBridge.open: RemoteSettings { }
+                if !SettingsBridge.is-shortcuts && !RemoteBridge.open: VerticalLayout {
                   spacing: 12px;
                   for card in SettingsBridge.cards: CardView { card: card; }
                 }

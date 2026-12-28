@@ -31,7 +31,6 @@ from 2026-12-26 to 2026-12-28.
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
-| Settings | File > Settings…, `Ctrl+,` | 8 of 9 tabs built and checked by the user on 2026-12-28 (steps 16b, 16c); Remote follows in 16d |
 | Wireless Remote | title bar, Window menu | |
 
 

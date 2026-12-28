@@ -44,6 +44,7 @@ mod presentations;
 mod preview;
 mod preview_menu;
 mod quick_edit;
+mod remote_settings;
 mod service;
 mod service_dialogs;
 mod service_menu;
@@ -544,6 +545,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   service_dialogs::wire(window, studio);
   shortcuts_dialog::wire(window, studio);
   settings_dialog::wire(window, studio);
+  remote_settings::wire(window, studio);
   slides::wire(window, studio);
   slide_pictures::wire(window, studio);
   preview::wire(window, studio);
@@ -579,6 +581,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   service_dialogs::refresh(window);
   shortcuts_dialog::refresh(window, state);
   settings_dialog::refresh(window, state);
+  remote_settings::refresh(window, state);
   slides::refresh(window, state);
   preview::refresh(window, state);
   inspector::refresh(window, state);

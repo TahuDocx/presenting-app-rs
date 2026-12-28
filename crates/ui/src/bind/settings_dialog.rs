@@ -588,9 +588,8 @@ fn cards(state: &ControlState, draft: &SettingsDraft, is_mac: bool) -> Vec<Card>
        queue fade curves and output device routing arrive in M21 / M34.1.",
     ),
     SettingsTabId::Reliability => reliability(state, draft),
-    SettingsTabId::Shortcuts => Vec::new(),
-    // shortcut: step 16d of the fix plan puts the rows here.
-    SettingsTabId::Remote => note("WIRELESS PHONE REMOTE", "This part is not built yet."),
+    // Their own components: `ShortcutEditor` and `RemoteSettings`.
+    SettingsTabId::Shortcuts | SettingsTabId::Remote => Vec::new(),
     SettingsTabId::Clicker => clicker(state, draft, is_mac),
   }
 }
@@ -741,7 +740,12 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bridge.on_tab_selected(move |index| {
     let tab = usize::try_from(index).ok().and_then(|at| TABS.get(at));
     if let Some((tab, ..)) = tab.copied() {
-      st.dispatch(move |state, _| state.set_settings_active_tab(tab));
+      st.dispatch(move |state, be| {
+        state.set_settings_active_tab(tab);
+        if tab == SettingsTabId::Remote {
+          state.load_remote_status(be);
+        }
+      });
     }
   });
   let st = Rc::clone(studio);

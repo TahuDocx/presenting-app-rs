@@ -1715,3 +1715,20 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Remote is the stop 16d.
 - **Positives / What Went Well**: the ignoring of the keys was already in the state code; only the screens were missing.
 - **Next Steps**: checked by the user on 2026-12-28; 16d (Remote) follows.
+
+## 2026-12-28 (Remote settings)
+- **Category**: Feature, Test
+- **Feature / Function**: Settings > Remote, the ninth and last tab (M11).
+- **Problem / Request**: User: step 16d of the fix plan (I17, Settings).
+- **Goal**: the phone remote can be switched on and set up in the app, as in React.
+- **Details**:
+  - The switch, Regenerate PIN, the network interface and Revoke act at once; the port and the PIN length wait for Apply or OK.
+  - The tab shows the address, the PIN, the QR code and the connected phones. If the server cannot start, it says why.
+  - The tab is its own component, because it has two columns; the other tabs stay cards with rows.
+  - Checked in the real window with a server that only this computer can reach: on, new PIN, off; the phone page was served.
+- **Gaps Still Existing**: the Remote button in the title bar still opens nothing (step 22). As in React, the switch acts at
+  once and forgets other changes that were not applied yet. The border around the empty QR code is solid, not dashed.
+- **Why the Gap**: the popover is its own step; Slint has no dashed borders.
+- **Positives / What Went Well**: state, server and QR code already existed; only the screen was missing.
+- **Next Steps**: checked by the user on 2026-12-28. The home router did not pass traffic between the laptop and other Wi-Fi
+  devices, so a phone is tried with M18 and M19. The Remote popover (22.1) comes next, before step 17 (user).

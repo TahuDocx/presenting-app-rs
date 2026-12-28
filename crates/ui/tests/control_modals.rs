@@ -61,7 +61,12 @@ fn control_modals_settings() {
   );
   assert_eq!(
     be.call_names(),
-    vec!["listDisplays", "getLibraryLockStatus", "logError"]
+    vec![
+      "listDisplays",
+      "getLibraryLockStatus",
+      "logError",
+      "getRemoteStatus"
+    ]
   );
 
   s.set_settings_active_tab(SettingsTabId::Bible);

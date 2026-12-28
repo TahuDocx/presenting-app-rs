@@ -1,0 +1,351 @@
+// ui/panels/remote_settings.slint -- Remote tab of the Settings dialog (React SettingsModal.tsx, tab "remote").
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::remote_settings` connects it to the state)
+// Invariant: shows texts that Rust prepared; only the port and the PIN length wait for Apply.
+
+import { Tokens } from "../tokens.slint";
+import { UiButton, UiNumberInput, UiSelect, UiToggle } from "../primitives/mod.slint";
+
+export global RemoteBridge {
+  in property <bool> open: false; // the Remote tab is on screen
+  in property <bool> enabled: false;
+  in property <string> error: "";
+  in property <string> url: "";
+  in property <bool> has-url: false; // false: `url` is only what it would be
+  in property <string> host: "";
+  in property <[string]> interfaces: []; // empty when there is nothing to choose
+  in property <int> interface-index: -1;
+  in property <string> pin: "";
+  in property <string> pin-title: "";
+  in property <int> port: 7777;
+  in property <int> pin-length: 6;
+  in property <string> rate-limit: "";
+  in property <string> phones: "";
+  in property <image> qr;
+  in property <bool> has-qr: false;
+  in property <int> revision: 0; // goes up when the controls have to take over their values again
+
+  callback enabled-switched(bool);
+  callback interface-chosen(int);
+  callback pin-clicked();
+  callback port-edited(int);
+  callback pin-length-edited(int);
+  callback revoke-clicked();
+}
+
+component UiText inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-primary;
+  vertical-alignment: center;
+}
+
+component MonoText inherits UiText {
+  font-family: Tokens.font-mono;
+}
+
+component MutedText inherits UiText {
+  font-size: Tokens.font-size-11;
+  color: Tokens.text-muted;
+}
+
+// React .studio-settings-card
+component RemoteCard inherits Rectangle {
+  in property <string> title;
+  in property <bool> centered: false;
+
+  border-radius: Tokens.radius-md;
+  border-width: 1px;
+  border-color: Tokens.border-subtle;
+  background: Tokens.bg-base;
+
+  VerticalLayout {
+    padding: 12px;
+    spacing: 10px;
+    UiText {
+      text: root.title;
+      font-size: Tokens.font-size-11;
+      font-weight: 700;
+      letter-spacing: 0.66px;
+      color: Tokens.text-muted;
+      horizontal-alignment: root.centered ? center : left;
+    }
+    @children
+  }
+}
+
+// React .studio-settings-field-row: the label at the left, a control at the right.
+component FieldRow inherits HorizontalLayout {
+  in property <string> label;
+
+  spacing: 12px;
+  UiText {
+    horizontal-stretch: 1;
+    text: root.label;
+    overflow: elide;
+  }
+  @children
+}
+
+export component RemoteSettings inherits VerticalLayout {
+  private property <bool> copied: false;
+
+  spacing: 12px;
+
+  HorizontalLayout {
+    padding: 4px;
+    padding-left: 2px;
+    padding-right: 2px;
+    spacing: 12px;
+    VerticalLayout {
+      horizontal-stretch: 1;
+      // Slint reaches the clipboard only through a text input, so this one stays out of sight. It is here because
+      // this layout has no spacing.
+      Rectangle {
+        height: 0px;
+        clipboard := TextInput {
+          visible: false;
+          width: 0px;
+          height: 0px;
+        }
+        copied-timer := Timer {
+          interval: 1500ms;
+          running: false;
+          triggered => {
+            self.running = false;
+            root.copied = false;
+          }
+        }
+      }
+      UiText {
+        text: "Wireless Phone Remote";
+        font-size: Tokens.font-size-16;
+        font-weight: 700;
+      }
+      MutedText {
+        text: "LAN HTTP + WebSocket server (PIN-gated, offline \u{b7} trusted Wi-Fi / A/V VLAN only)";
+        overflow: elide;
+      }
+    }
+    VerticalLayout {
+      alignment: center;
+      UiToggle {
+        private property <int> revision: RemoteBridge.revision;
+        changed revision => { self.checked = RemoteBridge.enabled; }
+
+        accessible-role: switch;
+        accessible-label: "Enable LAN Remote Server";
+        accessible-checked: self.checked;
+        width: 34px;
+        height: 24px;
+        checked: RemoteBridge.enabled;
+        toggled(on) => { RemoteBridge.enabled-switched(on); }
+      }
+    }
+  }
+
+  if RemoteBridge.error != "": Rectangle {
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.danger-fg;
+    background: Tokens.danger-bg;
+    HorizontalLayout {
+      padding: 8px;
+      padding-left: 10px;
+      padding-right: 10px;
+      UiText {
+        text: RemoteBridge.error;
+        font-size: Tokens.font-size-12;
+        color: Tokens.danger-fg;
+        wrap: word-wrap;
+      }
+    }
+  }
+
+  HorizontalLayout {
+    spacing: 12px;
+
+    VerticalLayout {
+      horizontal-stretch: 1;
+      spacing: 12px;
+      alignment: start;
+
+      RemoteCard {
+        title: "LAN REMOTE URL";
+        HorizontalLayout {
+          spacing: 8px;
+          MonoText {
+            horizontal-stretch: 1;
+            text: RemoteBridge.url;
+            font-size: Tokens.font-size-12;
+            overflow: elide;
+          }
+          UiButton {
+            text: root.copied ? "Copied" : "Copy";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/copy.svg");
+            disabled: !RemoteBridge.has-url;
+            clicked => {
+              clipboard.text = RemoteBridge.url;
+              clipboard.select-all();
+              clipboard.copy();
+              root.copied = true;
+              copied-timer.running = false;
+              copied-timer.running = true;
+            }
+          }
+        }
+        if RemoteBridge.interfaces.length > 0: FieldRow {
+          label: "Network Interface";
+          UiSelect {
+            private property <int> revision: RemoteBridge.revision;
+            changed revision => { self.selected-index = RemoteBridge.interface-index; }
+
+            horizontal-stretch: 0;
+            height: 32px;
+            text-px: 13px;
+            pad-x: 10px;
+            options: RemoteBridge.interfaces;
+            selected-index: RemoteBridge.interface-index;
+            changed(index) => { RemoteBridge.interface-chosen(index); }
+          }
+        }
+      }
+
+      RemoteCard {
+        title: RemoteBridge.pin-title;
+        HorizontalLayout {
+          spacing: 8px;
+          MonoText {
+            horizontal-stretch: 1;
+            text: RemoteBridge.pin;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 5.2px;
+          }
+          VerticalLayout {
+            alignment: center;
+            UiButton {
+              text: "Regenerate PIN";
+              size: "sm";
+              has-icon: true;
+              icon: @image-url("../../../../resources/icons/tabler/refresh.svg");
+              clicked => { RemoteBridge.pin-clicked(); }
+            }
+          }
+        }
+      }
+
+      RemoteCard {
+        title: "NETWORK & RATE LIMIT";
+        FieldRow {
+          label: "Server Port";
+          UiNumberInput {
+            private property <int> revision: RemoteBridge.revision;
+            changed revision => { self.value = RemoteBridge.port; }
+
+            horizontal-stretch: 0;
+            field-height: 30px;
+            min: 1;
+            max: 65535;
+            value: RemoteBridge.port;
+            changed(value) => { RemoteBridge.port-edited(value); }
+          }
+        }
+        FieldRow {
+          label: "Access PIN Length (4\u{2013}8 digits)";
+          UiNumberInput {
+            private property <int> revision: RemoteBridge.revision;
+            changed revision => { self.value = RemoteBridge.pin-length; }
+
+            horizontal-stretch: 0;
+            field-height: 30px;
+            min: 4;
+            max: 8;
+            value: RemoteBridge.pin-length;
+            changed(value) => { RemoteBridge.pin-length-edited(value); }
+          }
+        }
+        FieldRow {
+          label: "Rate Limit Lockout";
+          MonoText { text: RemoteBridge.rate-limit; }
+        }
+        HorizontalLayout {
+          spacing: 12px;
+          UiText { text: "Connected Remotes"; }
+          // Many phones: the names wrap instead of pushing the label away.
+          MonoText {
+            horizontal-stretch: 1;
+            text: RemoteBridge.phones;
+            horizontal-alignment: right;
+            wrap: word-wrap;
+          }
+        }
+        HorizontalLayout {
+          spacing: 12px;
+          MutedText {
+            horizontal-stretch: 1;
+            text: "Plaintext HTTP/WS on local subnet only";
+            overflow: elide;
+          }
+          UiButton {
+            text: "Revoke all remote sessions";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/logout.svg");
+            clicked => { RemoteBridge.revoke-clicked(); }
+          }
+        }
+      }
+    }
+
+    VerticalLayout {
+      width: 220px;
+      alignment: start;
+      RemoteCard {
+        title: "SCAN TO CONNECT";
+        centered: true;
+        HorizontalLayout {
+          alignment: center;
+          Rectangle {
+            width: 176px;
+            height: 176px;
+            border-radius: 10px;
+            // React draws a dashed border around the placeholder; Slint has none, so a solid one is used.
+            border-width: RemoteBridge.has-qr ? 0px : 1px;
+            border-color: Tokens.border-default;
+            background: RemoteBridge.has-qr ? #ffffff : Tokens.bg-canvas;
+            if RemoteBridge.has-qr: Image {
+              x: 10px;
+              y: 10px;
+              width: 156px;
+              height: 156px;
+              source: RemoteBridge.qr;
+              accessible-role: image;
+              accessible-label: "LAN Remote QR Code";
+            }
+            if !RemoteBridge.has-qr: UiText {
+              x: 16px;
+              width: parent.width - 32px;
+              text: "Enable server to generate QR";
+              font-size: Tokens.font-size-12;
+              color: Tokens.text-muted;
+              horizontal-alignment: center;
+              wrap: word-wrap;
+            }
+          }
+        }
+        MonoText {
+          text: RemoteBridge.host;
+          font-size: Tokens.font-size-12;
+          horizontal-alignment: center;
+          overflow: elide;
+        }
+        MutedText {
+          text: "PIN required on first join";
+          horizontal-alignment: center;
+        }
+      }
+    }
+  }
+}

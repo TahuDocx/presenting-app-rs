@@ -11,7 +11,7 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-28 (Presenter Clicker) — whole workspace: **1406 passed, 0 failed** over 199 test programs; clippy clean.
+Last run: 2026-12-28 (Remote settings) — whole workspace: **1413 passed, 0 failed** over 200 test programs (one test, `control_modals`, was corrected and run again by itself); clippy clean.
 
 Previous run: 2026-12-28 (Quick Edit, arrangement drag) — whole workspace: **1391 passed, 0 failed** over 198 test programs; clippy clean.
 
@@ -169,7 +169,7 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 
 ### M11 — Quick-Edit, Song Arrangements, Settings Modal & Library Lock `[manual]`
 - [x] **M11-1** In `cargo run -p presenting-app`: open `Quick Edit Lyrics…` (from `SlidesPanel` `Quick Edit` button or Song/Slide `<ContextMenu>`), edit lyrics & click `Format Lyrics` (`serializeLyrics`), save and verify `Ctrl/Cmd+Z` undoes it cleanly; in `Inspector ▸ Groups`, reorder/repeat sections via `Arrangement` chips (`+ Chorus`, move left/right, drag, `Reset Order`) and confirm jump pills & slides expand in order; open `Edit` mode and pick both a bundled and an installed OS system font in `FontPicker`.
-- [ ] **M11-2** Open `File ▸ Settings…` (`Ctrl/Cmd+,`): inspect all 9 tabs (`General · Display / Output · Media · Bible · Audio · Remote · Reliability · Shortcuts · Presenter Clicker`) with machine vs portable scope badge/footer, relocate `Library Folder` via `Change Folder…`, test `library.lock` read-only banner + `Override Lock` by seeding a `library.lock` file before launch, and drag a Media card onto a song slide card (plus `Set/Clear Slide Background` context menu) then present it with `Background Priority` set to `slide` vs `media`.
+- [x] **M11-2** Open `File ▸ Settings…` (`Ctrl/Cmd+,`): inspect all 9 tabs (`General · Display / Output · Media · Bible · Audio · Remote · Reliability · Shortcuts · Presenter Clicker`) with machine vs portable scope badge/footer, relocate `Library Folder` via `Change Folder…`, test `library.lock` read-only banner + `Override Lock` by seeding a `library.lock` file before launch, and drag a Media card onto a song slide card (plus `Set/Clear Slide Background` context menu) then present it with `Background Priority` set to `slide` vs `media`.
 - [x] **M11-3** In `Settings ▸ Presenter Clicker`: plug in a real wireless presenter clicker, click `Detect Clicker Keys`, press its buttons (check conflict warnings if it overlaps `shortcuts.json`), toggle `Ignore Presenter Clicker Keys` ON, save, then press the clicker during a live song — confirm nothing advances and the TitleBar `"Clicker ignored"` indicator flashes.
 
 ### M8 — Stage Display Window `[manual]`
