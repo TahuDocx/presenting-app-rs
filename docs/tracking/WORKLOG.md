@@ -1785,3 +1785,21 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: React has neither.
 - **Positives / What Went Well**: the window, its timer and most of the drawing came from the Stage window of the same day.
 - **Next Steps**: checked by the user on 2026-12-28 (M8.1-1, M8.1-2); step 19 (New Presentation, Quick Slide) follows.
+
+## 2026-12-28 (New Presentation and Quick Slide)
+- **Category**: Feature, Test
+- **Feature / Function**: dialogs New Presentation and Quick Text Slide (M23.2).
+- **Problem / Request**: User: start step 19 of the fix plan (I17, the last missing dialogs).
+- **Goal**: a deck can be made in the app, and a text can go live in the middle of a service, as in React.
+- **Details**:
+  - `crates/ui/ui/panels/presentation_dialogs.slint` and `crates/ui/src/bind/presentation_dialogs.rs`; the state functions existed.
+  - New Presentation: title, collection, tags and any number of slides; Enter creates. Empty slides are not saved.
+  - Quick Slide: heading, body, template, Save as Presentation, Present Live. `Ctrl+Enter` presents from a field, but not from
+    Cancel, so that nothing goes live by mistake. A read-only library turns the save button off.
+  - A failed save keeps the dialog and its text.
+  - Checked in the real window: a quick slide went live, a deck was created and opened, the template list, slides added.
+- **Gaps Still Existing**: the template "Title + Subtitle", the default for presentations, shows its fixed text "SERMON NOTES" on
+  every slide, also on a quick slide.
+- **Why the Gap**: the built-in template of React has this text; another template can be chosen in the dialog or in the settings.
+- **Positives / What Went Well**: `UiModal`, the field and the tests of New Song could be used again.
+- **Next Steps**: checked by the user on 2026-12-28 (M23.2-1, M23.2-2); step 20 (slide editor) follows.

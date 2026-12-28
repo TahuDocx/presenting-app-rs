@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I16, I18 to I20 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I20 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -18,20 +18,6 @@ from 2026-12-26 to 2026-12-28.
 - **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards,
   the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
-
-### I17. Dialogs are missing: their buttons and menu items do nothing
-
-- **Seen** 2026-12-26 (user: the unchecked items in [TEST_CASES.md](TEST_CASES.md) are not in the app). The list is
-  from code.
-- **Expected**: the dialog opens, as in the React app.
-- **Actual**: nothing opens.
-- **Cause** (from code): the click is saved in the app state, but the window has no dialog that shows it. The wire
-  plan left these dialogs out ([PLAN-wire.md](../wire/PLAN-wire.md), "Left out").
-
-| Missing dialog | Opened from | Blocks |
-|---|---|---|
-| New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
-
 
 I21 to I23 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.

@@ -41,6 +41,7 @@ mod media_preview;
 mod menu_keys;
 mod notices;
 mod overlays;
+mod presentation_dialogs;
 mod presentations;
 mod preview;
 mod preview_menu;
@@ -610,6 +611,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   song_dialogs::wire(window, studio);
   quick_edit::wire(window, studio);
   presentations::wire(window, studio);
+  presentation_dialogs::wire(window, studio);
   media::wire(window, studio);
   backup_dialog::wire(window, studio);
   bible::wire(window, studio);
@@ -645,6 +647,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   song_dialogs::refresh(window, state);
   quick_edit::refresh(window, state);
   presentations::refresh(window, state);
+  presentation_dialogs::refresh(window, state);
   media::refresh(window, state);
   backup_dialog::refresh(window, state);
   bible::refresh(window, state);

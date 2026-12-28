@@ -76,6 +76,7 @@ export component UiTextInput inherits VerticalLayout {
   in property <bool> has-leading-icon: false;
   in property <image> leading-icon;
   forward-focus: input; // lets a panel call focus() on the field
+  out property <bool> has-focus: input.has-focus;
   public function select-all() {
     input.select-all();
   }
@@ -193,6 +194,7 @@ export component UiTextarea inherits VerticalLayout {
   in property <length> pad-x: 8px;
   in property <length> pad-y: 6px;
   forward-focus: area; // lets a dialog call focus() on the field
+  out property <bool> has-focus: area.has-focus;
   callback edited(string);
   callback context-menu-requested(length, length);
 

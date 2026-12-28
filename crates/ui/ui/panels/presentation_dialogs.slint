@@ -1,0 +1,300 @@
+// ui/panels/presentation_dialogs.slint -- New Presentation and Quick Text Slide dialogs (React NewPresentationModal.tsx,
+// QuickSlideBar.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::presentation_dialogs` connects it to the state)
+// Invariant: the fields live here while the dialog is open; Rust empties them when it opens.
+
+import { Tokens } from "../tokens.slint";
+import {
+  UiButton, UiIconButton, UiModal, UiSelect, UiTextarea, UiVScroll,
+} from "../primitives/mod.slint";
+import { Field } from "song_dialogs.slint";
+
+// One slide of a new presentation while it is typed.
+export struct DraftSlide {
+  label: string,
+  heading: string,
+  body: string,
+}
+
+export global NewPresentation {
+  in property <bool> open: false;
+  in-out property <string> title: "";
+  in-out property <string> collection: "";
+  in-out property <string> tags: ""; // with commas
+  in property <[DraftSlide]> slides: [];
+  in property <bool> can-create: false;
+
+  callback edited(); // title
+  callback add-slide();
+  callback remove-slide(int);
+  callback confirmed();
+  callback cancelled();
+}
+
+export global QuickSlide {
+  in property <bool> open: false;
+  in-out property <string> heading: "";
+  in-out property <string> body: "";
+  in property <[string]> template-names: [];
+  in property <string> template-id: ""; // the chosen one; its place in the list can change
+  in property <int> template-index: -1;
+  in property <bool> has-content: false;
+  in property <bool> read-only: false;
+
+  callback edited();
+  callback template-chosen(int);
+  callback present-clicked();
+  callback save-clicked();
+  callback cancelled();
+}
+
+component MutedLabel inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-muted;
+  vertical-alignment: center;
+}
+
+component SlideCard inherits Rectangle {
+  in property <DraftSlide> slide;
+  in property <int> number;
+  in property <bool> can-remove;
+  callback changed(DraftSlide);
+  callback removed();
+  callback focused(); // one of its fields
+  callback input-context-menu(length, length);
+
+  border-radius: Tokens.radius-md;
+  border-width: 1px;
+  border-color: Tokens.border-default;
+  background: Tokens.bg-surface;
+
+  VerticalLayout {
+    padding: 9px;
+    spacing: 6px;
+
+    HorizontalLayout {
+      spacing: 6px;
+      Field {
+        text: root.slide.label;
+        placeholder: "Slide " + root.number;
+        edited(text) => { root.changed({ label: text, heading: root.slide.heading, body: root.slide.body }); }
+        accepted => { NewPresentation.confirmed(); }
+        changed has-focus => { if (self.has-focus) { root.focused(); } }
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+      if root.can-remove: VerticalLayout {
+        alignment: center;
+        UiIconButton {
+          size: "sm";
+          label: "Remove slide " + root.number;
+          icon: @image-url("../../../../resources/icons/tabler/trash.svg");
+          icon-size: 13px;
+          clicked => { root.removed(); }
+        }
+      }
+    }
+
+    Field {
+      text: root.slide.heading;
+      placeholder: "Heading (optional)";
+      edited(text) => { root.changed({ label: root.slide.label, heading: text, body: root.slide.body }); }
+      accepted => { NewPresentation.confirmed(); }
+      changed has-focus => { if (self.has-focus) { root.focused(); } }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+
+    UiTextarea {
+      text: root.slide.body;
+      box-height: 54px; // React: 2 rows of 18.2 px, 8 px padding, 1 px border
+      text-px: 13px;
+      pad-x: 10px;
+      pad-y: 8px;
+      placeholder: "Slide body lines…";
+      edited(text) => { root.changed({ label: root.slide.label, heading: root.slide.heading, body: text }); }
+      changed has-focus => { if (self.has-focus) { root.focused(); } }
+      context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+    }
+  }
+}
+
+component NewPresentationForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => { title-field.focus(); }
+
+  UiModal {
+    open: true;
+    dialog-width: 520px;
+    title: "New Presentation";
+    description: "Create a sermon, announcement, or liturgy slide deck.";
+    confirm-label: "Create Presentation";
+    confirm-disabled: !NewPresentation.can-create;
+    confirmed => { NewPresentation.confirmed(); }
+    cancelled => { NewPresentation.cancelled(); }
+
+    VerticalLayout {
+      spacing: 10px;
+
+      title-field := Field {
+        label: "Presentation Title";
+        placeholder: "e.g. Sunday Sermon — John 3";
+        text <=> NewPresentation.title;
+        edited => { NewPresentation.edited(); }
+        accepted => { NewPresentation.confirmed(); }
+        context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      HorizontalLayout {
+        spacing: 8px;
+        Field {
+          min-width: 0px; // both the same width
+          preferred-width: 0px;
+          label: "Collection";
+          placeholder: "e.g. Sermons";
+          text <=> NewPresentation.collection;
+          accepted => { NewPresentation.confirmed(); }
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+        Field {
+          min-width: 0px;
+          preferred-width: 0px;
+          label: "Tags (comma-separated)";
+          placeholder: "e.g. Sermon, Sunday AM";
+          text <=> NewPresentation.tags;
+          accepted => { NewPresentation.confirmed(); }
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+      }
+
+      HorizontalLayout {
+        MutedLabel {
+          horizontal-stretch: 1;
+          text: "Initial Slides";
+        }
+        UiButton {
+          text: "Add Slide";
+          variant: "ghost";
+          size: "sm";
+          has-icon: true;
+          icon: @image-url("../../../../resources/icons/tabler/plus.svg");
+          clicked => {
+            NewPresentation.add-slide();
+            list.reveal((NewPresentation.slides.length - 1) * list.step, list.card);
+          }
+        }
+      }
+
+      list := UiVScroll {
+        out property <length> card: 148px;
+        out property <length> step: self.card + 8px;
+        content-h: NewPresentation.slides.length * self.step - 8px;
+        height: min(self.content-h, 260px);
+        drags: false;
+
+        // shortcut: every card exists; people type a handful of slides here, not hundreds.
+        for slide[idx] in NewPresentation.slides: SlideCard {
+          x: 0px;
+          y: idx * list.step;
+          width: list.inner-width - (list.overflow ? 4px : 0px);
+          height: list.card;
+          slide: slide;
+          number: idx + 1;
+          can-remove: NewPresentation.slides.length > 1;
+          changed(typed) => { slide = typed; }
+          removed => { NewPresentation.remove-slide(idx); }
+          focused => { list.reveal(idx * list.step, list.card); }
+          input-context-menu(x, y) => { root.input-context-menu(x, y); }
+        }
+      }
+    }
+  }
+}
+
+component QuickSlideForm inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  init => { body-field.focus(); }
+
+  UiModal {
+    open: true;
+    dialog-width: 520px;
+    title: "Quick Text Slide";
+    description: "Fire an ad-hoc slide live immediately (Ctrl/Cmd+Enter) or save it as a Presentation.";
+    second-label: "Save as Presentation";
+    second-disabled: !QuickSlide.has-content || QuickSlide.read-only;
+    confirm-label: "Present Live";
+    confirm-disabled: !QuickSlide.has-content;
+    second-clicked => { QuickSlide.save-clicked(); }
+    confirmed => { QuickSlide.present-clicked(); }
+    cancelled => { QuickSlide.cancelled(); }
+
+    FocusScope {
+      focus-on-click: false;
+      focus-on-tab-navigation: false;
+      // Before the text field makes a new line of it. Only in the fields: on Cancel it must not go live.
+      capture-key-pressed(event) => {
+        if (event.modifiers.control && event.text == Key.Return) {
+          QuickSlide.present-clicked();
+          return accept;
+        }
+        return reject;
+      }
+
+      VerticalLayout {
+        spacing: 10px;
+
+        Field {
+          label: "Heading (optional)";
+          placeholder: "e.g. Nursery Notice";
+          text <=> QuickSlide.heading;
+          edited => { QuickSlide.edited(); }
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+
+        body-field := UiTextarea {
+          label: "Slide Body";
+          box-height: 91px; // React: 4 rows of 18.2 px, 8 px padding, 1 px border
+          text-px: 13px;
+          pad-x: 10px;
+          pad-y: 8px;
+          placeholder: "Type announcement or verse text…";
+          text <=> QuickSlide.body;
+          edited => { QuickSlide.edited(); }
+          context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+        }
+
+        HorizontalLayout {
+          MutedLabel {
+            horizontal-stretch: 1;
+            text: "Template";
+          }
+          UiSelect {
+            width: 200px;
+            compact: false;
+            text-px: 13px;
+            options: QuickSlide.template-names;
+            selected-index: QuickSlide.template-index;
+            changed(idx) => { QuickSlide.template-chosen(idx); }
+          }
+        }
+      }
+    }
+  }
+}
+
+export component PresentationDialogs inherits Rectangle {
+  callback input-context-menu(length, length);
+
+  if NewPresentation.open: NewPresentationForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+
+  if QuickSlide.open: QuickSlideForm {
+    width: root.width;
+    height: root.height;
+    input-context-menu(x, y) => { root.input-context-menu(x, y); }
+  }
+}
