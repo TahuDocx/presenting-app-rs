@@ -41,7 +41,7 @@ enum Status {
 }
 
 /// One video on a clock that the caller gives.
-struct Playback {
+pub(crate) struct Playback {
   request: VideoRequest,
   messages: Receiver<Message>,
   /// Messages sent by the worker and taken in here.
@@ -60,7 +60,7 @@ impl Playback {
   ///
   /// # Side Effects
   /// Starts a thread, which ends when the playback is dropped or the video is over.
-  fn open(opener: &VideoOpener, request: VideoRequest) -> Self {
+  pub(crate) fn open(opener: &VideoOpener, request: VideoRequest) -> Self {
     let (sender, messages) = mpsc::sync_channel(1); // one more waits in the blocked `send`
     let sent = Arc::<AtomicUsize>::default();
     let (opener, count, asked) = (Arc::clone(opener), Arc::clone(&sent), request.clone());
@@ -88,7 +88,7 @@ impl Playback {
   }
 
   /// Whether the worker still gets ready what can wait: two messages, or the end of the video.
-  fn is_loading(&self) -> bool {
+  pub(crate) fn is_loading(&self) -> bool {
     let has_ended = Arc::strong_count(&self.sent) == 1;
     !has_ended && self.sent.load(Ordering::Acquire) - self.taken < 2
   }
@@ -147,6 +147,38 @@ impl Playback {
       self.anchor_ms = None;
     }
     newest
+  }
+
+  /// Moves to `target_sec` in the file instead of along the clock; as `advance` otherwise.
+  pub(crate) fn go_to(&mut self, target_sec: f64) -> Option<VideoFrame> {
+    self.anchor_ms = Some(self.request.start_sec * 1000.0);
+    self.advance(target_sec * 1000.0, true)
+  }
+
+  /// Place of the last picture that `go_to` gave; `None` before the first one.
+  pub(crate) fn shown_sec(&self) -> Option<f64> {
+    let steps = f64::from(self.count.checked_sub(1)?);
+    Some(self.request.start_sec + steps * self.step_ms() / 1000.0)
+  }
+
+  /// Whether `go_to(target_sec)` has more to give, now or when the worker is ready.
+  pub(crate) fn has_more(&self, target_sec: f64) -> bool {
+    let next_ms = self.request.start_sec * 1000.0 + f64::from(self.count) * self.step_ms();
+    self.is_open() && (self.count == 0 || next_ms <= target_sec * 1000.0)
+  }
+
+  /// Whether its first picture waits.
+  pub(crate) fn is_ready(&self) -> bool {
+    self.count == 0 && self.sent.load(Ordering::Acquire) - self.taken >= 2
+  }
+
+  pub(crate) fn request(&self) -> &VideoRequest {
+    &self.request
+  }
+
+  /// Whether the file is still being opened.
+  pub(crate) fn is_opening(&self) -> bool {
+    self.status == Status::Opening
   }
 
   /// Place of the picture on screen in the file, in seconds.
@@ -232,8 +264,7 @@ impl VideoStore {
     self
       .live
       .retain(|src, _| wanted.iter().any(|(kept, _)| kept == src));
-    let fitting = WIDTHS.into_iter().find(|w| *w >= width);
-    self.width = self.width.max(fitting.unwrap_or(STAGE_WIDTH));
+    self.width = self.width.max(reading_width(width));
     let width = self.width;
     for (index, (src, is_looping)) in wanted.iter().enumerate() {
       if wanted[..index].iter().any(|(other, _)| other == src) {
@@ -323,8 +354,14 @@ impl VideoStore {
   }
 }
 
+/// Width to read a video at for frames of `width` pixels.
+pub(crate) fn reading_width(width: u32) -> u32 {
+  let fitting = WIDTHS.into_iter().find(|w| *w >= width);
+  fitting.unwrap_or(STAGE_WIDTH)
+}
+
 /// `frame` for Skia.
-fn to_image(frame: &VideoFrame) -> Option<Image> {
+pub(crate) fn to_image(frame: &VideoFrame) -> Option<Image> {
   let size = (frame.width as i32, frame.height as i32);
   let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Opaque, None);
   let row = frame.width as usize * 4;

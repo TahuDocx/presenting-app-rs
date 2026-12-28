@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I20, I22, I23 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I23 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -18,16 +18,6 @@ from 2026-12-26 to 2026-12-28.
 - **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards,
   the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
-
-I21 comes from the comparison of every manual test with the React code on 2026-12-26
-([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). It is from code, not tested in the window.
-
-### I21. A video in the Service Plan has no player
-
-- **Steps**: click a video item in the Service Plan.
-- **Expected**: the Slides panel changes to the video player: play, seek, loop, mute, volume, skip to the next item.
-- **Actual**: the Slides panel stays a slide grid. The state changes, but nothing plays.
-- **Cause**: React's `VideoPlayerPanel` and `VideoPlaybackHost` have no Rust version.
 
 ### I28. A thread of the AMD graphics driver sometimes uses a whole processor core
 
@@ -52,6 +42,18 @@ I21 comes from the comparison of every manual test with the React code on 2026-1
 - **Expected**: the click on the button is undone, as in React, where the button takes the keyboard.
 - **Probably**: the text field keeps the keyboard, so Ctrl+Z only undoes typing. A click on the canvas or on a palette row
   gives the keyboard back; Undo in the Edit menu does not depend on it.
+
+### I31. An audio item of the Service Plan stops the live video
+
+- **Seen** by the user 2026-12-28 while checking M32a.
+- **Steps**: present a video of the Service Plan, then start or pause an audio item of the same plan.
+- **Expected**: the sound starts or pauses; the video goes on, and the center panel stays the video player.
+- **Actual**: the video stops, the center panel changes to the slides, and the Output shows the last slide that was live.
+- **Cause** (from code): `select_service_item` (`state/control/service_plan.rs`) makes every clicked row the selected item, and a
+  selected item other than the live video stops the video. One click is enough, and a note, a countdown or an image does the
+  same. The last slide comes back because it stays in the output state behind the video.
+- React does the same (`selectServiceItem` in `control-store.ts`), so the fix is a difference from React.
+- **Until then**: start or pause the sound from the Media tab. That way does not stop the video (from code).
 
 ## Not built yet
 

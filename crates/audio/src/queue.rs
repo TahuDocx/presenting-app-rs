@@ -35,6 +35,8 @@ pub struct SampleQueue {
   event: Option<AudioEvent>,
   missed: u64,
   is_device_lost: bool,
+  outlives_device: bool,
+  length_sec: Option<f64>,
   fade_sec: f64,
   tail: VecDeque<f32>,  // the fading rest of a stopped sound, volume included
   tail_is_paused: bool, // the rest is of the loaded sound, which can go on
@@ -144,11 +146,29 @@ impl SampleQueue {
     }
   }
 
+  /// Keep the loaded sound when the device is lost: the reading thread goes on with another one.
+  pub fn set_outlives_device(&mut self) {
+    self.outlives_device = true;
+  }
+
+  /// Set the length of the sound of `session`, for `length_sec`.
+  pub fn set_length(&mut self, session: u64, seconds: Option<f64>) {
+    if session == self.session {
+      self.length_sec = seconds;
+    }
+  }
+
+  /// Length of the loaded sound in seconds, once it is known.
+  #[must_use]
+  pub fn length_sec(&self) -> Option<f64> {
+    self.length_sec
+  }
+
   /// The device cannot go on: ends the loaded sound, if any, with `message`.
   pub fn lose_device(&mut self, message: String) {
     self.is_device_lost = true;
     self.tail.clear();
-    if self.is_loaded && !self.is_over {
+    if self.is_loaded && !self.is_over && !self.outlives_device {
       self.finish(AudioEvent::Failed(message));
     }
   }
@@ -236,6 +256,7 @@ impl SampleQueue {
     self.heard = false;
     self.is_loaded = false;
     self.is_over = false;
+    self.length_sec = None;
     self.event = None;
   }
 

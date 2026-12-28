@@ -25,4 +25,8 @@ pub trait AudioPlayer {
   fn seek(&mut self, seconds: f64);
   /// Returns the position in the loaded sound in seconds, 0 without one.
   fn position_sec(&self) -> f64;
+  /// Returns the length of the loaded sound in seconds, once the player knows it and when it tells it.
+  fn duration_sec(&self) -> Option<f64> {
+    None
+  }
 }

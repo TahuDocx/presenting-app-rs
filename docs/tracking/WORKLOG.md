@@ -1844,3 +1844,25 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: the drag of the Edit mode could be used again, with its undo and its pace.
 - **Next Steps**: checked by the user on 2026-12-28 (M10-1 to M10-3); then the phone and search checks (steps 22 and 23, no code) and
   step 24 (service video).
+
+## 2026-12-28 (service video)
+- **Category**: Feature, Test
+- **Feature / Function**: service video player (M32a), step 24 of the fix plan, I21.
+- **Problem / Request**: User: commit step 21 and do the next step. Steps 22 and 23 have no code, so step 24 was built.
+- **Goal**: a video of the Service Plan plays on the Output with sound from the Control machine; a player takes the place of the slides.
+- **Details**:
+  - The sound is the clock (`FfmpegPlayer::for_video`). It is filled up with silence to the length of the video, so a video
+    without sound or a machine without a sound device works the same way. A lost device does not stop the video.
+  - `stage/service_video.rs` follows the published clock. For a seek, a loop or a wider window another reader gets ready while the
+    old picture stays.
+  - `ui/bind/video_host.rs` tells length, end, failure and place; the published clock is corrected from 40 ms on. The picture
+    waits until the sound is heard: before that it ran ahead by 0.3 s at the start and came back.
+  - `panels/video_player.slint`: Present, Play, Pause, Replay, seek, Loop, Mute, volume, Next Item.
+  - `audio/examples/hear_tone.rs` records when a 19 kHz tone is heard, to compare it with a flash in the picture.
+  - Measured in the real window, development build: the picture is 45 to 80 ms before the sound; 30 pictures a second in Control and
+    in the Output window (1920 x 1080) for a video with 30; loop without a gap.
+- **Gaps Still Existing**: none known to React. The Stage and Confidence windows do not show the video; React's do not either.
+- **Why the Gap**: does not apply.
+- **Positives / What Went Well**: a tone and a flash showed the jump at the start, which no test with a fake player could show.
+- **Next Steps**: checked by the user on 2026-12-28 (M32a-1 to M32a-4, and M15-1, M15-2, SR-1, which needed no code). Every manual
+  case is ticked. I31 (an audio item of the plan stops the live video) was found on the way and comes next.

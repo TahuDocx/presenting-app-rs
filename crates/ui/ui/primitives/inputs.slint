@@ -455,6 +455,7 @@ export component UiNumberInput inherits HorizontalLayout {
 
 // 15. Slider -- continuous range control (volume, opacity, scrub)
 export component UiSlider inherits Rectangle {
+  in property <string> label: ""; // for screen readers
   in-out property <float> value: 50.0;
   in property <float> min: 0.0;
   in property <float> max: 100.0;
@@ -469,6 +470,11 @@ export component UiSlider inherits Rectangle {
   min-width: 80px;
   background: transparent;
   opacity: root.disabled ? 0.45 : 1.0;
+  accessible-role: slider;
+  accessible-label: root.label;
+  accessible-value: root.value;
+  accessible-value-minimum: root.min;
+  accessible-value-maximum: root.max;
 
   track := Rectangle {
     x: 6px;

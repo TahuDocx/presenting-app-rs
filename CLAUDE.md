@@ -148,7 +148,8 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-26: Try an FFmpeg option on the exact case (one channel, surround, no sound) and read the numbers before
   it goes into code or a message; to check sound in the real app, record a tone that nothing else plays (19 kHz).
   Why: I named `center_mix_level` as the fix for quiet one-channel files, but it only changes surround files; and the
-  first recording was full of the user's own music.
+  first recording was full of the user's own music. 12-28: print the level too, not only loud or silent (`aresample` before the
+  level filter made one channel quiet); where sound and picture share a clock, test the time before the first sound (the picture ran ahead).
 - 2026-12-27: A test that waits for a worker thread polls a real "ready" signal with a time limit, never a fixed
   `sleep`; run it in 16 parallel copies before the whole check. Why: 30 ms was enough alone, but two video tests
   failed in the full run while the PC was busy.

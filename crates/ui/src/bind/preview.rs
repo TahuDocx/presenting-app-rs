@@ -17,6 +17,7 @@ use slint::{
 };
 
 use super::Studio;
+use super::video_panel::live_width;
 use crate::state::control::ControlState;
 use crate::state::output::{ClearLayerTarget, ScreenTarget};
 use crate::{ControlWindow, DisplayWindow, PreviewBridge};
@@ -230,7 +231,8 @@ impl PreviewStage {
   fn draw(&mut self, window: &ControlWindow, output: &OutputState, again: &Rc<dyn Fn()>) {
     let now_ms = self.now_ms();
     let bridge = window.global::<PreviewBridge>();
-    let width = bridge.get_stage_width() * window.window().scale_factor();
+    // One picture for the panel and the player of a service video, which is mostly larger.
+    let width = bridge.get_stage_width().max(live_width(window)) * window.window().scale_factor();
     let width = width.round() as u32; // 0 while the panel is not on screen
     let output_window = self.output.as_mut();
     let output_window = output_window.and_then(|(weak, screen)| Some((weak.upgrade()?, screen)));

@@ -1,0 +1,246 @@
+// ui/panels/video_player.slint -- Player in place of the slides for a video of the service (React VideoPlayerPanel.tsx).
+// Layer: ui  Rank: 5 (composes primitives/*, Tokens; the live picture comes from PreviewBridge)
+// Invariant: play, seek, loop and mute work only while this item is live; before that it shows its first picture.
+
+import { Tokens } from "../tokens.slint";
+import { UiBadge, UiButton, UiIconButton, UiSlider } from "../primitives/mod.slint";
+import { PreviewBridge } from "./preview_panel.slint";
+
+// State of the player; `ui::bind::video_panel` connects it.
+export global VideoBridge {
+  in property <bool> open: false; // the selected item of the service is a video
+  in property <string> title: "";
+  in property <string> badge: ""; // "Live", "Ended", or "" before it is live
+  in property <string> error: "";
+  in property <bool> playing: false;
+  in property <bool> looping: false;
+  in property <bool> muted: false;
+  in property <string> elapsed: "00:00";
+  in property <string> total: "00:00";
+  in property <float> length: 0; // seconds; 0 until it is known
+  // The sliders set these and call `sought` and `volume-changed`.
+  in-out property <float> position: 0; // seconds
+  in-out property <float> volume: 100; // percent
+  in-out property <length> stage-width: 0px; // inside the border; the stage is drawn this wide while it is live
+  // First picture of the item in the logical `width`; asked again when `revision` changes.
+  pure callback poster(width: length, revision: int) -> image;
+  in-out property <int> poster-revision: 0;
+  callback stage-resized();
+  callback present-clicked();
+  callback next-item-clicked();
+  callback play-clicked();
+  callback sought(float);
+  callback loop-clicked();
+  callback mute-clicked();
+  callback volume-changed(float);
+}
+
+component TimeText inherits Text {
+  min-width: 40px;
+  font-family: Tokens.font-mono;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-secondary;
+  horizontal-alignment: center;
+  vertical-alignment: center;
+}
+
+export component VideoPlayerPanel inherits Rectangle {
+  private property <bool> is-live: VideoBridge.badge != "";
+  private property <bool> is-ended: VideoBridge.badge == "Ended";
+
+  background: Tokens.bg-base;
+  clip: true;
+
+  VerticalLayout {
+    // Title, state, Present, Next Item
+    Rectangle {
+      height: 34px;
+
+      HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        Text {
+          horizontal-stretch: 0;
+          text: VideoBridge.title;
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-14;
+          font-weight: 600;
+          color: Tokens.text-primary;
+          vertical-alignment: center;
+          overflow: elide;
+        }
+
+        UiBadge {
+          y: (parent.height - self.height) / 2;
+          text: "Video";
+        }
+
+        if root.is-live: UiBadge {
+          y: (parent.height - self.height) / 2;
+          text: VideoBridge.badge;
+          tone: root.is-ended ? "warning" : "success";
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        if !root.is-live && VideoBridge.error == "": UiButton {
+          y: (parent.height - self.height) / 2;
+          text: "Present";
+          variant: "primary";
+          size: "sm";
+          clicked => { VideoBridge.present-clicked(); }
+        }
+
+        UiButton {
+          y: (parent.height - self.height) / 2;
+          text: "Next Item";
+          size: "sm";
+          has-icon: true;
+          icon: @image-url("../../../../resources/icons/tabler/player-skip-forward.svg");
+          clicked => { VideoBridge.next-item-clicked(); }
+        }
+      }
+
+      Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Tokens.border-subtle;
+      }
+    }
+
+    // The picture over one row of controls, both as wide as the panel's height allows
+    body := Rectangle {
+      private property <length> stage-w: max(240px, min(self.width - 20px, (self.height - 92px) * 16 / 9));
+      private property <length> stage-h: self.stage-w * 9 / 16;
+      private property <length> left: (self.width - self.stage-w) / 2;
+      private property <length> top: (self.height - self.stage-h - 10px - 34px) / 2;
+      vertical-stretch: 1;
+      background: Tokens.bg-canvas;
+      clip: true;
+
+      // The live glow (React box-shadow 0 0 0 1px) grows the frame 1 px outwards.
+      stage := Rectangle {
+        private property <length> grown: root.is-live ? 1px : 0px;
+        x: body.left - self.grown;
+        y: body.top - self.grown;
+        width: body.stage-w + 2 * self.grown;
+        height: body.stage-h + 2 * self.grown;
+        border-radius: Tokens.radius-md;
+        border-width: 1px + self.grown;
+        border-color: root.is-live ? Tokens.accent-default : Tokens.border-default;
+        background: Tokens.display-bg;
+        clip: true;
+
+        Image {
+          private property <length> shown-width: self.width;
+          x: stage.border-width;
+          y: stage.border-width;
+          width: parent.width - 2 * stage.border-width;
+          height: parent.height - 2 * stage.border-width;
+          source: root.is-live ? PreviewBridge.frame : VideoBridge.poster(self.width, VideoBridge.poster-revision);
+          image-fit: contain;
+          init => { self.report(); }
+          changed shown-width => { self.report(); }
+
+          function report() {
+            if (VideoBridge.stage-width != self.shown-width) {
+              VideoBridge.stage-width = self.shown-width;
+              VideoBridge.stage-resized();
+            }
+          }
+        }
+      }
+
+      if VideoBridge.error != "": Rectangle {
+        x: body.left;
+        y: body.top + body.stage-h + 10px;
+        width: body.stage-w;
+        height: self.preferred-height;
+        border-radius: Tokens.radius-md;
+        background: Tokens.danger-bg;
+
+        VerticalLayout {
+          padding: 8px;
+          padding-left: 10px;
+          padding-right: 10px;
+
+          Text {
+            text: VideoBridge.error;
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-13;
+            color: Tokens.danger-fg;
+            wrap: word-wrap;
+          }
+        }
+      }
+
+      if VideoBridge.error == "": HorizontalLayout {
+        x: body.left;
+        y: body.top + body.stage-h + 10px;
+        width: body.stage-w;
+        height: 34px;
+        spacing: 8px;
+
+        UiIconButton {
+          label: root.is-ended ? "Replay" : (VideoBridge.playing ? "Pause" : "Play");
+          icon: root.is-ended
+            ? @image-url("../../../../resources/icons/tabler/reload.svg")
+            : VideoBridge.playing
+              ? @image-url("../../../../resources/icons/tabler/player-pause.svg")
+              : @image-url("../../../../resources/icons/tabler/player-play.svg");
+          variant: "primary";
+          size: "md";
+          disabled: !root.is-live;
+          clicked => { VideoBridge.play-clicked(); }
+        }
+
+        TimeText { text: VideoBridge.elapsed; }
+
+        UiSlider {
+          y: (parent.height - self.height) / 2;
+          horizontal-stretch: 1;
+          label: "Seek";
+          min: 0;
+          max: VideoBridge.length > 0 ? VideoBridge.length : 1;
+          value <=> VideoBridge.position;
+          disabled: !root.is-live || VideoBridge.length <= 0;
+          changed(seconds) => { VideoBridge.sought(seconds); }
+        }
+
+        TimeText { text: VideoBridge.total; }
+
+        UiButton {
+          height: 34px;
+          text: "Loop";
+          variant: root.is-live && VideoBridge.looping ? "primary" : "ghost";
+          pad-x: 10px;
+          has-icon: true;
+          icon: @image-url("../../../../resources/icons/tabler/repeat.svg");
+          disabled: !root.is-live;
+          clicked => { VideoBridge.loop-clicked(); }
+        }
+
+        UiIconButton {
+          label: VideoBridge.muted ? "Unmute" : "Mute";
+          icon: VideoBridge.muted
+            ? @image-url("../../../../resources/icons/tabler/volume-off.svg")
+            : @image-url("../../../../resources/icons/tabler/volume.svg");
+          icon-size: 16px;
+          size: "md";
+          disabled: !root.is-live;
+          clicked => { VideoBridge.mute-clicked(); }
+        }
+
+        UiSlider {
+          y: (parent.height - self.height) / 2;
+          width: 90px;
+          label: "Volume";
+          value <=> VideoBridge.volume;
+          changed(percent) => { VideoBridge.volume-changed(percent); }
+        }
+      }
+    }
+  }
+}

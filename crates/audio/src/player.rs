@@ -2,7 +2,7 @@
 //! Layer: audio  Rank: 2 (depends on queue, decoder, output)
 //! Invariant: files, `FFmpeg` and the device are touched on the reading thread only.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
@@ -10,9 +10,10 @@ use std::time::Duration;
 
 use presenting_core::audio::{AudioEvent, AudioPlayer};
 use presenting_core::types::{AudioState, AudioStatus};
+use presenting_infra::media_probe::probe_media_file;
 
-use crate::decoder::Decoder;
-use crate::output::{DeviceOutput, Output, SharedQueue, lock};
+use crate::decoder::{Decoder, Fill};
+use crate::output::{DeviceOutput, Output, SharedQueue, TimedOutput, lock};
 
 /// Seconds of sound kept ready; also hides the start of `FFmpeg` when a loop begins again.
 const AHEAD_SEC: usize = 2;
@@ -24,6 +25,11 @@ pub type FindFile = Box<dyn Fn(&str) -> Option<PathBuf> + Send>;
 
 /// Opens what plays the queue; runs on the reading thread.
 type OpenOutput = Box<dyn Fn(SharedQueue) -> Result<Box<dyn Output>, String> + Send>;
+
+/// Opens the system's default device.
+fn open_device() -> OpenOutput {
+  Box::new(|queue| Ok(Box::new(DeviceOutput::open(queue)?)))
+}
 
 /// A sound to read from `seconds` on, for `session` of the queue.
 struct Load {
@@ -54,14 +60,24 @@ impl FfmpegPlayer {
   /// Starts the reading thread, which opens the sound device and ends with the player.
   #[must_use]
   pub fn new(find: FindFile) -> Self {
-    Self::with_output(
-      find,
-      Box::new(|queue| Ok(Box::new(DeviceOutput::open(queue)?))),
-    )
+    Self::with_output(find, open_device(), false)
   }
 
-  fn with_output(find: FindFile, open: OpenOutput) -> Self {
+  /// A silent player for the sound of videos. The sound lasts as long as the video, so its position is
+  /// the clock for the pictures, also for a video without sound and without a sound device.
+  ///
+  /// # Side Effects
+  /// As `new`.
+  #[must_use]
+  pub fn for_video(find: FindFile) -> Self {
+    Self::with_output(find, open_device(), true)
+  }
+
+  fn with_output(find: FindFile, open: OpenOutput, is_video: bool) -> Self {
     let queue = SharedQueue::default();
+    if is_video {
+      lock(&queue).set_outlives_device();
+    }
     let (commands, received) = mpsc::channel();
     let shared = Arc::clone(&queue);
     thread::spawn(move || {
@@ -69,9 +85,12 @@ impl FfmpegPlayer {
         queue: shared,
         find,
         open,
+        is_video,
         output: None,
+        is_timed: false,
         is_running: false,
         track: None,
+        measured: None,
       };
       reader.run(&received);
     });
@@ -160,11 +179,16 @@ impl AudioPlayer for FfmpegPlayer {
   fn position_sec(&self) -> f64 {
     lock(&self.queue).position_sec()
   }
+
+  fn duration_sec(&self) -> Option<f64> {
+    lock(&self.queue).length_sec()
+  }
 }
 
 /// The file being read.
 struct Track {
   path: PathBuf,
+  fill: Option<Fill>, // `None` for a sound file
   session: u64,
   start_sec: f64,
   decoder: Option<Decoder>, // `None` before the first block and after the end of the file
@@ -172,14 +196,32 @@ struct Track {
   is_read: bool,            // to the end at least once
 }
 
+impl Track {
+  /// A file to read from `start_sec` on; the first `read` starts `FFmpeg`.
+  fn new(path: PathBuf, fill: Option<Fill>, session: u64, start_sec: f64) -> Self {
+    Self {
+      path,
+      fill,
+      session,
+      start_sec,
+      decoder: None,
+      has_samples: false,
+      is_read: false,
+    }
+  }
+}
+
 /// The reading thread.
 struct Reader {
   queue: SharedQueue,
   find: FindFile,
   open: OpenOutput,
+  is_video: bool,
   output: Option<Box<dyn Output>>, // stays open between sounds: opening can take over a second
+  is_timed: bool,                  // `output` stands in for a missing device
   is_running: bool,
   track: Option<Track>,
+  measured: Option<(PathBuf, Fill)>, // the last video, so a seek does not measure it again
 }
 
 impl Reader {
@@ -211,6 +253,7 @@ impl Reader {
       let last = first.into_iter().chain(commands.try_iter());
       if lock(&self.queue).take_device_lost() {
         (self.output, self.is_running) = (None, false);
+        self.go_on_without_device();
       }
       match last.filter(|c| !matches!(c, Command::Look)).last() {
         Some(Command::Load(load)) => self.load(&load),
@@ -235,14 +278,43 @@ impl Reader {
     }
   }
 
-  /// Open the device unless it is open.
+  /// Open the device unless it is open. For a video, a timer stands in when there is none.
   fn open_output(&mut self) -> Result<(), String> {
     if self.output.is_none() {
-      let output = (self.open)(Arc::clone(&self.queue))?;
+      let opened = (self.open)(Arc::clone(&self.queue));
+      self.is_timed = self.is_video && opened.is_err();
+      let output = match opened {
+        Err(message) if self.is_video => {
+          tracing::warn!(%message, "Videos play without sound");
+          Box::new(TimedOutput::new(Arc::clone(&self.queue)))
+        }
+        opened => opened?,
+      };
       lock(&self.queue).set_rate(output.rate());
       self.output = Some(output);
     }
     Ok(())
+  }
+
+  /// The device was lost: read the video again from its place, for another device or the timer.
+  fn go_on_without_device(&mut self) {
+    let Some(track) = self.track.take_if(|_| self.is_video) else {
+      return;
+    };
+    let (session, start_sec) = {
+      let mut queue = lock(&self.queue);
+      if queue.session() != track.session {
+        return; // another place or video is on its way
+      }
+      let place = queue.position_sec();
+      (queue.begin(place), place)
+    };
+    if let Err(message) = self.open_output() {
+      return lock(&self.queue).fail(session, message);
+    }
+    let length = track.fill.and_then(|fill| fill.length_sec);
+    lock(&self.queue).set_length(session, length);
+    self.track = Some(Track::new(track.path, track.fill, session, start_sec));
   }
 
   /// Find the file; the first `read` starts `FFmpeg`.
@@ -256,16 +328,44 @@ impl Reader {
 
   fn prepare(&mut self, load: &Load) -> Result<Track, String> {
     let path = (self.find)(&load.src).filter(|path| path.is_file());
-    let path = path.ok_or("The sound file was not found.")?;
+    let path = path.ok_or(if self.is_video {
+      "The video file was not found."
+    } else {
+      "The sound file was not found."
+    })?;
+    if self.is_timed {
+      (self.output, self.is_running) = (None, false); // perhaps there is a device now
+    }
     self.open_output()?;
-    Ok(Track {
-      path,
-      session: load.session,
-      start_sec: load.seconds,
-      decoder: None,
-      has_samples: false,
-      is_read: false,
-    })
+    let fill = if self.is_video {
+      Some(self.measure(&path)?)
+    } else {
+      None
+    };
+    lock(&self.queue).set_length(load.session, fill.and_then(|fill| fill.length_sec));
+    Ok(Track::new(path, fill, load.session, load.seconds))
+  }
+
+  /// Length of the video at `path`, and whether it has sound.
+  fn measure(&mut self, path: &Path) -> Result<Fill, String> {
+    if let Some((known, fill)) = &self.measured
+      && known == path
+    {
+      return Ok(*fill);
+    }
+    let found = probe_media_file(path).map_err(|error| error.message)?;
+    if found.video_codec.is_none() {
+      return Err("The file is not a video that can be read.".to_string());
+    }
+    let fill = Fill {
+      length_sec: found.duration_sec.filter(|seconds| *seconds > 0.0),
+      has_sound: found.audio_codec.is_some(),
+    };
+    if !fill.has_sound && fill.length_sec.is_none() {
+      return Err("The length of the video is not known.".to_string());
+    }
+    self.measured = Some((path.to_path_buf(), fill));
+    Ok(fill)
   }
 
   /// Whether the file has more to read and the queue has room for it.
@@ -287,7 +387,7 @@ impl Reader {
       Some(decoder) => decoder,
       None => {
         track.has_samples = false;
-        match Decoder::open(&track.path, track.start_sec, output.rate()) {
+        match Decoder::open(&track.path, track.start_sec, output.rate(), track.fill) {
           Ok(decoder) => decoder,
           Err(message) => return lock(&self.queue).fail(track.session, message),
         }
@@ -313,7 +413,6 @@ impl Reader {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-  use std::path::Path;
   use std::process::Command as Process;
   use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
   use std::time::Instant;
@@ -347,6 +446,10 @@ mod tests {
 
   /// A player on a fake device; a `src` is a file name in `dir`.
   fn bench() -> Bench {
+    bench_for(false)
+  }
+
+  fn bench_for(is_video: bool) -> Bench {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().to_path_buf();
     let running = Arc::new(AtomicBool::new(false));
@@ -358,6 +461,7 @@ mod tests {
         count.fetch_add(1, Ordering::SeqCst);
         Ok(Box::new(FakeOutput(Arc::clone(&flag))))
       }),
+      is_video,
     );
     Bench {
       player,
@@ -572,6 +676,107 @@ mod tests {
     assert!(close(&b.hear(0.25), 0.2), "the next sound plays");
   }
 
+  /// Write a video of `seconds` with a sound of `sound_sec`, or without one.
+  fn video(path: &Path, seconds: f64, sound_sec: Option<f64>) {
+    let mut command = Process::new(get_ffmpeg_path());
+    command.args(["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i"]);
+    command.arg(format!("color=red:s=32x32:r=10:d={seconds}"));
+    if let Some(sound_sec) = sound_sec {
+      command.args(["-f", "lavfi", "-i"]);
+      command.arg(format!("aevalsrc=0.4:s={RATE}:d={sound_sec}"));
+    }
+    let codecs = ["-c:v", "mpeg4", "-c:a", "pcm_s16le", "-f", "matroska"];
+    let output = command.args(codecs).arg(path).output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+  }
+
+  #[test]
+  fn the_sound_of_a_video_lasts_as_long_as_its_pictures() {
+    let mut b = bench_for(true);
+    video(&b.dir.path().join("short.mkv"), 2.0, Some(1.0));
+    video(&b.dir.path().join("silent.mkv"), 2.0, None);
+    for (name, first) in [("short.mkv", 0.4), ("silent.mkv", 0.0)] {
+      b.apply(Some(name), Playing, false);
+      assert!(close(&b.hear(0.5), first), "{name}");
+      let length = b.player.duration_sec().unwrap();
+      assert!((length - 2.0).abs() < 0.05, "{name}: {length}");
+      b.player.seek(1.25);
+      assert!(close(&b.hear(0.5), 0.0), "{name}: silence after the sound");
+      assert!((b.player.position_sec() - 1.75).abs() < 0.01, "{name}");
+      assert_eq!(b.event(), AudioEvent::Ended, "{name}");
+      let end = b.player.position_sec();
+      assert!((end - 2.0).abs() < 0.05, "{name}: {end}");
+    }
+    // The next round begins at once. `event` above plays faster than the file is read.
+    let missed = b.player.missed_frames();
+    b.apply(Some("short.mkv"), Playing, true);
+    b.hear(1.5);
+    let rounds = b.hear(1.25); // from 1.5 s to 0.75 s of the next round
+    assert!(close(&rounds[5_000..], 0.4), "the second round");
+    assert_eq!(b.player.missed_frames(), missed);
+    b.apply(None, Idle, false);
+    assert_eq!(b.player.duration_sec(), None);
+  }
+
+  #[test]
+  fn a_video_that_is_gone_or_no_video_says_so() {
+    let mut b = bench_for(true);
+    std::fs::write(b.dir.path().join("text.mkv"), "not a video").unwrap();
+    for name in ["gone", "text.mkv"] {
+      b.apply(Some(name), Playing, false);
+      assert!(matches!(b.event(), AudioEvent::Failed(_)), "{name}");
+    }
+  }
+
+  #[test]
+  fn a_video_goes_on_when_the_device_is_lost() {
+    let mut b = bench_for(true);
+    video(&b.dir.path().join("a.mkv"), 4.0, Some(4.0));
+    b.apply(Some("a.mkv"), Playing, false);
+    b.hear(1.0);
+    wait("the device", || b.running.load(Ordering::SeqCst));
+    lock(&b.player.queue).lose_device("gone".into());
+    wait("the next device", || b.opened.load(Ordering::SeqCst) == 2);
+    assert!(close(&b.hear(0.5), 0.4));
+    let place = b.player.position_sec();
+    assert!((place - 1.5).abs() < 0.01, "{place}");
+    assert_eq!(b.player.poll(), None);
+  }
+
+  #[test]
+  fn without_a_device_a_video_still_runs_and_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.mkv");
+    video(&path, 0.6, Some(0.6));
+    let mut player = FfmpegPlayer::with_output(
+      Box::new(move |_| Some(path.clone())),
+      Box::new(|_| Err("No sound device was found.".to_string())),
+      true,
+    );
+    let state = |status| AudioState {
+      src: Some("a".into()),
+      status,
+      volume: 1.0,
+      loop_playback: None,
+    };
+    player.apply(&state(Playing));
+    wait("the first sound", || player.position_sec() > 0.0);
+    let start = Instant::now();
+    player.apply(&state(Paused));
+    thread::sleep(Duration::from_millis(100));
+    let place = player.position_sec();
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(player.position_sec(), place, "it stands while paused");
+    player.apply(&state(Playing));
+    let mut event = None;
+    wait("the end", || {
+      event = player.poll();
+      event.is_some()
+    });
+    assert_eq!(event, Some(AudioEvent::Ended));
+    assert!(start.elapsed().as_secs_f64() > 0.5, "at its own speed");
+  }
+
   #[test]
   fn without_a_device_the_reason_is_told() {
     let dir = tempfile::tempdir().unwrap();
@@ -580,6 +785,7 @@ mod tests {
     let mut player = FfmpegPlayer::with_output(
       Box::new(move |_| Some(path.clone())),
       Box::new(|_| Err("No sound device was found.".to_string())),
+      false,
     );
     player.apply(&AudioState {
       src: Some("a".into()),

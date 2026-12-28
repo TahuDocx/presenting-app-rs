@@ -21,14 +21,15 @@ use skia_safe::{
 
 use crate::background::{BackgroundFade, Cover};
 use crate::dissolve::{Dissolve, DissolveOptions};
-use crate::elements::{Tools, draw_element, draw_source, picture_of, with_timer_text};
+use crate::elements::{Tools, VIDEO_COLOR, draw_element, draw_source, picture_of, with_timer_text};
 use crate::layers::{
   LayerKeys, LayerPlan, fade_duration_ms, foreground_elements, is_covered, plan_layers, safe_area,
 };
-use crate::media::{PictureLoader, PictureStore};
+use crate::media::{PictureLoader, PictureStore, draw_picture};
 use crate::overlays::{
   draw_overlays, place_message, place_overlays, prop_picture, timer_displays, timer_text,
 };
+use crate::service_video::ServiceVideo;
 use crate::surface::draw_on;
 use crate::text::{FontBook, TextLook, with_opacity};
 use crate::video::VideoStore;
@@ -167,6 +168,9 @@ impl Shown {
 /// Without `with_videos`, a video shows one still picture.
 pub struct StageRenderer {
   tools: Tools,
+  service_video: ServiceVideo,
+  /// The service video has another picture than in the last frame.
+  has_video_news: bool,
   /// Small pictures for thumbnails, so a large grid never pushes out or delays a live picture.
   card_pictures: PictureStore,
   shown: Option<Shown>,
@@ -194,6 +198,8 @@ impl StageRenderer {
         pictures: PictureStore::new(loader, STAGE_WIDTH),
         videos: VideoStore::default(),
       },
+      service_video: ServiceVideo::default(),
+      has_video_news: false,
       shown: None,
       content_layers: Vec::new(),
       clock: WallClock::default(),
@@ -205,14 +211,31 @@ impl StageRenderer {
   /// This renderer, but videos on stage move; `opener` reads them.
   #[must_use]
   pub fn with_videos(mut self, opener: VideoOpener) -> Self {
+    self.service_video = ServiceVideo::new(Arc::clone(&opener));
     self.tools.videos = VideoStore::new(opener);
     self
+  }
+
+  /// Brings the service video to the time of the clock.
+  fn follow_video(&mut self) {
+    let playback = self.shown.as_ref().and_then(|shown| {
+      let is_shown = plan_layers(&shown.state, false).video;
+      shown
+        .state
+        .video_playback
+        .as_ref()?
+        .as_ref()
+        .filter(|_| is_shown)
+    });
+    self.has_video_news |= self.service_video.follow(playback, self.clock.epoch_ms);
   }
 
   /// True while a picture, or the next pictures of a video, are still being read.
   #[must_use]
   pub fn is_loading(&self) -> bool {
-    self.tools.pictures.is_loading() || self.tools.videos.is_loading()
+    self.tools.pictures.is_loading()
+      || self.tools.videos.is_loading()
+      || self.service_video.is_loading()
   }
 
   /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
@@ -292,10 +315,12 @@ impl StageRenderHost for StageRenderer {
       }
     }
     self.timers = timer_displays(&next, &self.clock);
+    self.follow_video();
   }
 
   fn set_clock(&mut self, clock: WallClock) {
     self.clock = clock;
+    self.follow_video();
     let Some(shown) = &self.shown else {
       return;
     };
@@ -312,11 +337,12 @@ impl StageRenderHost for StageRenderer {
   }
 
   fn is_playing(&self) -> bool {
-    self.tools.videos.is_playing()
+    self.tools.videos.is_playing() || self.service_video.is_moving()
   }
 
   fn needs_frame(&self, now_ms: i64) -> bool {
     self.is_stale
+      || self.has_video_news
       || self.tools.videos.is_due(now_ms)
       || self.tools.pictures.has_news()
       || self.shown.as_ref().is_some_and(Shown::is_animating)
@@ -329,6 +355,9 @@ impl StageRenderHost for StageRenderer {
       self.content_layers.clear();
     }
     let mut frame = StageFrame::black(width);
+    self.service_video.fit(frame.width);
+    self.follow_video(); // opens at the first frame, when the width is known
+    self.has_video_news = false;
     let Some(mut shown) = self.shown.take() else {
       return frame;
     };
@@ -361,6 +390,7 @@ impl StageRenderHost for StageRenderer {
     self.content_layers.drain(..too_many);
 
     let tools = &mut self.tools;
+    let service_video = &self.service_video;
     let clock = self.clock;
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let drawn = draw_on(&mut frame, |canvas| {
@@ -370,6 +400,14 @@ impl StageRenderHost for StageRenderer {
         with_opacity(canvas, opacity, || draw_background(tools, canvas, spec));
       }
       draw_slide_backgrounds(tools, canvas, &shown.state, false);
+      if plan_layers(&shown.state, false).video {
+        canvas.draw_color(Color4f::from(Color::BLACK), None);
+        if let Some(image) = service_video.image() {
+          draw_picture(canvas, image, stage_area(), BackgroundFit::Contain);
+        } else if !service_video.is_on() {
+          draw_video_still(tools, canvas, &shown.state);
+        }
+      }
       canvas.restore();
       for (image, opacity) in outgoing.iter().chain(&active) {
         let mut paint = Paint::default();
@@ -415,6 +453,10 @@ impl StageRenderHost for StageRenderer {
         draw_background(tools, canvas, spec);
       }
       draw_slide_backgrounds(tools, canvas, state, true);
+      if plan.video {
+        canvas.draw_color(Color4f::from(VIDEO_COLOR), None);
+        draw_video_still(tools, canvas, state);
+      }
       if plan.content {
         draw_content(tools, canvas, state, &clock);
       }
@@ -461,7 +503,9 @@ fn pictures_of(state: &OutputState, is_thumbnail: bool) -> Vec<(&str, Background
   let props = state.props.iter().flatten().filter(|prop| prop.visible);
   let props = props.filter(|_| plan.overlays || !is_thumbnail);
   let props = props.filter_map(prop_picture);
+  let video = service_video_src(state).filter(|_| plan.video);
   backgrounds
+    .chain(video.map(|src| (src, BackgroundKind::Video)))
     .chain(elements.filter_map(picture_of))
     .chain(props.map(|src| (src, BackgroundKind::Image)))
     .collect()
@@ -495,6 +539,20 @@ fn stage_area() -> Rect {
 fn draw_background(tools: &mut Tools, canvas: &Canvas, spec: &BackgroundSpec) {
   let fit = spec.fit.unwrap_or(BackgroundFit::Cover);
   draw_source(tools, canvas, &spec.src, spec.kind, stage_area(), fit);
+}
+
+/// Address of the live service video.
+fn service_video_src(state: &OutputState) -> Option<&str> {
+  let video = state.video_playback.as_ref()?.as_ref()?;
+  Some(&video.src)
+}
+
+/// The still picture of the service video, for cards and without moving videos.
+fn draw_video_still(tools: &mut Tools, canvas: &Canvas, state: &OutputState) {
+  if let Some(src) = service_video_src(state) {
+    let (kind, fit) = (BackgroundKind::Video, BackgroundFit::Contain);
+    draw_source(tools, canvas, src, kind, stage_area(), fit);
+  }
 }
 
 /// Backgrounds that belong to the slide: inside the safe area, never fading.

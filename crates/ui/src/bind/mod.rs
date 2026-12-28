@@ -63,6 +63,8 @@ mod stage_mode;
 mod templates;
 mod timers;
 mod titlebar;
+mod video_host;
+mod video_panel;
 
 /// Backend shared with worker threads.
 pub type SharedBackend = Arc<dyn Backend + Send + Sync>;
@@ -90,6 +92,10 @@ pub struct Studio {
   canvas_pace: edit_canvas::CanvasPace,
   sound: RefCell<Option<sound::Sound>>, // `None` until `set_sound`
   clip_timer: Timer,                    // runs only while the pane's clip moves
+  video_host: RefCell<Option<video_host::VideoHost>>, // `None` until `set_video_sound`
+  video_timer: Timer,                   // runs only while the sound of a service video begins
+  poster: RefCell<edit_pictures::Drawn>, // first picture of the selected service video
+  wanted_place: Cell<Option<f64>>,      // of a dragged seek bar, until the video goes there
   me: Weak<Studio>,
 }
 
@@ -126,6 +132,10 @@ impl Studio {
       canvas_pace: edit_canvas::CanvasPace::default(),
       sound: RefCell::new(None),
       clip_timer: Timer::default(),
+      video_host: RefCell::new(None),
+      video_timer: Timer::default(),
+      poster: RefCell::default(),
+      wanted_place: Cell::new(None),
       me: me.clone(),
     });
     wire(window, &studio);
@@ -156,6 +166,9 @@ impl Studio {
     if let Some(sound) = self.sound.borrow_mut().as_mut() {
       sound.follow(&state);
     }
+    if let Some(host) = self.video_host.borrow_mut().as_mut() {
+      host.follow(&state);
+    }
     state.sync_edit_drafts();
     state.sync_settings_draft();
     if let Some(window) = self.window.upgrade() {
@@ -168,11 +181,16 @@ impl Studio {
       }
       let changed = self.edit_pictures.borrow_mut().sync(&state);
       edit_pictures::show_again(&window, changed);
+      let poster = video_panel::poster_state(&state);
+      if self.poster.borrow_mut().show(poster) {
+        video_panel::show_poster_again(&window);
+      }
     }
     drop(state);
     self.draw_stage();
     self.draw_text_windows();
     self.show_sound();
+    self.watch_video();
   }
 
   /// Change only the open draft of the Edit mode or Stage mode and redraw only that panel: a full
@@ -202,6 +220,72 @@ impl Studio {
   pub fn set_sound(&self, live: Box<dyn AudioPlayer>, preview: Box<dyn AudioPlayer>) {
     self.sound.replace(Some(sound::Sound::new(live, preview)));
     self.dispatch(|_, _| {});
+  }
+
+  /// Play the sound of the service video with `player` from now on; its place is the clock for the picture.
+  ///
+  /// # Side Effects
+  /// Starts the sound of the video that is live now.
+  pub fn set_video_sound(&self, player: Box<dyn AudioPlayer>) {
+    let host = video_host::VideoHost::new(player);
+    self.video_host.replace(Some(host));
+    self.dispatch(|_, _| {});
+  }
+
+  fn is_video_starting(&self) -> bool {
+    self.video_host.try_borrow().is_ok_and(|host| {
+      let host = host.as_ref();
+      host.is_some_and(video_host::VideoHost::is_starting)
+    })
+  }
+
+  /// Look often at the sound of the service video until it is heard: only then its place is right.
+  fn watch_video(&self) {
+    match (self.is_video_starting(), self.video_timer.running()) {
+      (true, false) => {
+        let me = self.me.clone();
+        let look = move || {
+          if let Some(studio) = me.upgrade() {
+            studio.poll_video();
+          }
+        };
+        self
+          .video_timer
+          .start(TimerMode::Repeated, preview::FRAME_TIME, look);
+      }
+      (false, true) => self.video_timer.stop(),
+      _ => {}
+    }
+  }
+
+  /// Hand over what the sound of the service video tells.
+  fn poll_video(&self) {
+    let next = || {
+      let state = self.state.try_borrow().ok()?;
+      let mut host = self.video_host.try_borrow_mut().ok()?;
+      host.as_mut()?.poll(&state, (self.clock.get())())
+    };
+    let was_starting = self.is_video_starting();
+    while let Some(report) = next() {
+      self.dispatch(move |state, be| video_host::apply(state, be, report));
+    }
+    self.watch_video();
+    if was_starting && !self.is_video_starting() {
+      self.draw_stage(); // the picture waited too
+    }
+  }
+
+  /// First picture of the selected service video; empty without a renderer.
+  fn poster_picture(&self, width: u32) -> slint::Image {
+    let (Ok(mut stage), Ok(mut poster)) =
+      (self.stage.try_borrow_mut(), self.poster.try_borrow_mut())
+    else {
+      return slint::Image::default();
+    };
+    let stage = stage.as_mut();
+    stage.map_or_else(slint::Image::default, |stage| {
+      poster.get(stage.host(), width)
+    })
   }
 
   /// Play the videos of the Media tab's pane with `clip` from now on. Call it after `set_sound`.
@@ -419,6 +503,10 @@ impl Studio {
     }
     let changed = self.edit_pictures.borrow_mut().drop_incomplete();
     edit_pictures::show_again(&window, changed);
+    let has_waited = self.poster.borrow_mut().drop_incomplete();
+    if has_waited {
+      video_panel::show_poster_again(&window);
+    }
   }
 
   /// Bring the preview picture up to date. While an action runs, `dispatch` does it afterwards.
@@ -434,7 +522,10 @@ impl Studio {
           studio.draw_stage();
         }
       });
-      stage.show(&window, &state.output.output_state, &again);
+      let output = &state.output.output_state;
+      let held = self.video_host.try_borrow().ok();
+      let held = held.and_then(|host| host.as_ref()?.hold(output));
+      stage.show(&window, held.as_ref().unwrap_or(output), &again);
     }
   }
 
@@ -498,6 +589,7 @@ impl Studio {
   pub fn tick(self: &Rc<Self>) {
     self.collect_jobs();
     self.poll_sound();
+    self.poll_video();
     self.draw_stage(); // a picture may have been loaded, or a timer shows another second
     self.draw_text_windows();
     self.refresh_cards();
@@ -505,6 +597,9 @@ impl Studio {
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
       stage_mode::tick(&window, &state, now_ms);
+      if self.wanted_place.get().is_none() {
+        video_panel::tick(&window, &state, now_ms);
+      }
       let changed = self.edit_pictures.borrow_mut().tick();
       edit_pictures::show_again(&window, changed);
     }
@@ -633,6 +728,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   settings_dialog::wire(window, studio);
   remote_settings::wire(window, studio);
   slides::wire(window, studio);
+  video_panel::wire(window, studio);
   slide_pictures::wire(window, studio);
   preview::wire(window, studio);
   inspector::wire(window, studio);
@@ -670,6 +766,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   settings_dialog::refresh(window, state);
   remote_settings::refresh(window, state);
   slides::refresh(window, state);
+  video_panel::refresh(window, state);
   preview::refresh(window, state);
   inspector::refresh(window, state);
   songs::refresh(window, state);

@@ -17,6 +17,19 @@ const MONO_LEVEL: &str = r"volume=if(eq(nb_channels\,1)\,sqrt(2)\,1):precision=f
 /// Bytes of one stereo frame of `f32` samples.
 const FRAME_BYTES: usize = CHANNELS * 4;
 
+/// Keeps the sound at its place in the video when it begins later than the pictures. Comes after
+/// `MONO_LEVEL`: this filter may already make stereo.
+const IN_PLACE: &str = "aresample=async=1:first_pts=0";
+
+/// The sound of a video, filled up with silence to the length of the video.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fill {
+  /// Length of the video in seconds; `None` when nobody knows it, then nothing is filled up.
+  pub length_sec: Option<f64>,
+  /// False when the video has no sound: everything is silence.
+  pub has_sound: bool,
+}
+
 /// A running `FFmpeg` that writes samples.
 pub struct Decoder {
   child: Child,
@@ -25,26 +38,37 @@ pub struct Decoder {
 }
 
 impl Decoder {
-  /// Start reading `path` at `seconds`, resampled to `rate`.
+  /// Start reading `path` at `seconds`, resampled to `rate`; `fill` for the sound of a video.
   ///
   /// # Errors
   /// Returns a text for the user when `FFmpeg` cannot be started.
   ///
   /// # Side Effects
   /// Starts a process.
-  pub fn open(path: &Path, seconds: f64, rate: u32) -> Result<Self, String> {
+  pub fn open(path: &Path, seconds: f64, rate: u32, fill: Option<Fill>) -> Result<Self, String> {
     let mut command = Command::new(get_ffmpeg_path());
+    command.args(["-nostdin", "-v", "quiet"]);
+    if fill.is_some_and(|fill| !fill.has_sound) {
+      command.args(["-f", "lavfi", "-i", "anullsrc"]);
+    } else {
+      command
+        .args(["-ss", &format!("{seconds:.3}"), "-i"])
+        .arg(path);
+      let filter = match fill {
+        Some(Fill {
+          length_sec: Some(_),
+          ..
+        }) => format!("{MONO_LEVEL},{IN_PLACE},apad"),
+        Some(_) => format!("{MONO_LEVEL},{IN_PLACE}"),
+        None => MONO_LEVEL.to_string(),
+      };
+      command.args(["-map", "0:a:0", "-af", &filter]);
+    }
+    if let Some(length) = fill.and_then(|fill| fill.length_sec) {
+      command.args(["-t", &format!("{:.3}", (length - seconds).max(0.0))]);
+    }
     command
-      .args([
-        "-nostdin",
-        "-v",
-        "quiet",
-        "-ss",
-        &format!("{seconds:.3}"),
-        "-i",
-      ])
-      .arg(path)
-      .args(["-map", "0:a:0", "-af", MONO_LEVEL, "-f", "f32le"])
+      .args(["-f", "f32le"])
       .args(["-ac", &CHANNELS.to_string(), "-ar", &rate.to_string()])
       .arg("pipe:1")
       .stdin(Stdio::null())

@@ -16,7 +16,7 @@ use crate::video::VideoStore;
 /// Width of an element's border in stage pixels.
 const BORDER: f32 = 2.0;
 /// Colour in place of a video that has no still picture.
-const VIDEO_COLOR: Color = Color::from_rgb(0x14, 0x12, 0x0F);
+pub(crate) const VIDEO_COLOR: Color = Color::from_rgb(0x14, 0x12, 0x0F);
 
 /// What drawing needs besides the canvas.
 pub struct Tools {

@@ -32,7 +32,7 @@ const CARD_LINES: [&str; 2] = [
 
 /// One picture and what it shows.
 #[derive(Default)]
-struct Drawn {
+pub(super) struct Drawn {
   shows: Option<OutputState>,
   width: u32,
   /// The picture, and whether it is complete.
@@ -41,7 +41,7 @@ struct Drawn {
 
 impl Drawn {
   /// Show `state` from now on; true when that is something else.
-  fn show(&mut self, state: Option<OutputState>) -> bool {
+  pub(super) fn show(&mut self, state: Option<OutputState>) -> bool {
     if self.shows == state {
       return false;
     }
@@ -50,7 +50,8 @@ impl Drawn {
     true
   }
 
-  fn get(&mut self, host: &mut dyn StageRenderHost, width: u32) -> Image {
+  /// The picture, `width` pixels wide; empty when it shows nothing.
+  pub(super) fn get(&mut self, host: &mut dyn StageRenderHost, width: u32) -> Image {
     let Some(state) = &self.shows else {
       return Image::default();
     };
@@ -66,7 +67,7 @@ impl Drawn {
   }
 
   /// Forget a picture that waited for a media file; true when there was one.
-  fn drop_incomplete(&mut self) -> bool {
+  pub(super) fn drop_incomplete(&mut self) -> bool {
     self
       .image
       .take_if(|(_, is_complete)| !*is_complete)

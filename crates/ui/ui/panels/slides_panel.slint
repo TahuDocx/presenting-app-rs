@@ -9,6 +9,7 @@ import { ArrangementChipData, SlideCardData } from "../models.slint";
 import {
   FocusRing, UiBadge, UiButton, UiChip, UiDivider, UiEmptyState, UiListFocus, UiTabs, UiVScroll,
 } from "../primitives/mod.slint";
+import { VideoBridge, VideoPlayerPanel } from "./video_player.slint";
 
 // One card of List mode: consecutive slides of one section.
 export struct SlideGroupData {
@@ -87,7 +88,13 @@ export component SlidesPanel inherits Rectangle {
   background: Tokens.bg-base;
   clip: true;
 
-  VerticalLayout {
+  // A video of the service has no slides: the player takes their place.
+  if VideoBridge.open: VideoPlayerPanel {
+    width: parent.width;
+    height: parent.height;
+  }
+
+  if !VideoBridge.open: VerticalLayout {
     spacing: 0px;
 
     // Header: Row 1 = Deck title + count badge + actions + Grid|List; Row 2 = arrangement jump chips

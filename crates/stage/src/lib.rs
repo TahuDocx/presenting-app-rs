@@ -11,6 +11,7 @@ pub mod layers;
 pub mod media;
 pub mod overlays;
 pub mod renderer;
+pub mod service_video;
 pub mod stage_display;
 pub mod surface;
 pub mod text;

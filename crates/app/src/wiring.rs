@@ -90,6 +90,11 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
     Box::new(FfmpegPlayer::new(find).with_fade(fade))
   });
   handle.studio().set_sound(live, preview);
+  let library = Arc::downgrade(&backend);
+  let find = Box::new(move |url: &str| library.upgrade()?.media_path(url));
+  handle
+    .studio()
+    .set_video_sound(Box::new(FfmpegPlayer::for_video(find)));
   let clip = StageClip::new(video_opener(&backend));
   handle.studio().set_clip(Box::new(clip));
 
