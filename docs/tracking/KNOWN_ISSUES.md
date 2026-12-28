@@ -31,7 +31,7 @@ from 2026-12-26 to 2026-12-28.
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
-| Settings | File > Settings…, `Ctrl+,` | 7 of 9 tabs built and checked by the user on 2026-12-28 (step 16b); Presenter Clicker and Remote follow in 16c and 16d |
+| Settings | File > Settings…, `Ctrl+,` | 8 of 9 tabs built and checked by the user on 2026-12-28 (steps 16b, 16c); Remote follows in 16d |
 | Wireless Remote | title bar, Window menu | |
 
 
@@ -67,10 +67,6 @@ I19 to I24 come from the comparison of every manual test with the React code on 
   presentation the editor is empty instead of showing React's card.
 - **Stage mode**: connected 2026-12-27 (`7f9437d`), but boxes cannot be dragged or resized on the canvas (from code).
   Planned for step 21.
-
-### I24. Small parts of the main window are missing
-
-- **Title bar**: no "Clicker blocked" / "Clicker ignored" badge when clicker rejection is on.
 
 ### I28. A thread of the AMD graphics driver sometimes uses a whole processor core
 

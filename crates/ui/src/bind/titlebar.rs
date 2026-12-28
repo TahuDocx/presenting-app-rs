@@ -43,6 +43,10 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
     st.dispatch(|state, _| state.set_remote_popover_open(!state.remote_popover_open));
   });
   let st = Rc::clone(studio);
+  window.on_clicker_clicked(move || {
+    st.dispatch(|state, be| state.open_settings_modal(be, Some(SettingsTabId::Clicker)));
+  });
+  let st = Rc::clone(studio);
   window.on_theme_toggled(move || st.dispatch(|state, be| state.toggle_theme(be)));
   let st = Rc::clone(studio);
   window.on_minimize_clicked(move || {
@@ -83,6 +87,8 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   window.set_output_open(state.outputs_open.output);
   window.set_stage_open(state.outputs_open.stage);
   window.set_confidence_open(state.outputs_open.confidence);
+  window.set_clicker_blocked(state.settings.library.clicker_rejection.enabled);
+  window.set_clicker_ignored(state.clicker_ignored_visible);
   window.set_remote_running(state.remote_status.as_ref().is_some_and(|s| s.running));
   window
     .global::<Tokens>()

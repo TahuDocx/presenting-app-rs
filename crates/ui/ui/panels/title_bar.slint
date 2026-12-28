@@ -20,6 +20,9 @@ export component TitleBarPanel inherits Rectangle {
   in-out property <bool> stage-open: false;
   in-out property <bool> confidence-open: false;
   in-out property <bool> remote-active: false;
+  in property <bool> clicker-blocked: false;
+  in property <bool> clicker-ignored: false;
+  callback clicker-clicked();
   in property <bool> is-macos: false;
 
   callback menu-item-selected(string);
@@ -122,6 +125,32 @@ export component TitleBarPanel inherits Rectangle {
       horizontal-stretch: 0;
       spacing: 4px;
       alignment: end;
+
+      // React .studio-clicker-indicator: ghost button around a badge
+      if root.clicker-blocked: Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: clicker-row.preferred-width;
+        height: 26px;
+        border-radius: Tokens.radius-md;
+        background: clicker-touch.has-hover ? Tokens.bg-hover : transparent;
+
+        clicker-row := HorizontalLayout {
+          padding-left: 4px;
+          padding-right: 4px;
+          UiBadge {
+            y: (parent.height - self.height) / 2;
+            text: root.clicker-ignored ? "Clicker ignored" : "Clicker blocked";
+            tone: root.clicker-ignored ? "warning" : "neutral";
+          }
+        }
+        UiFocus {
+          activated => { root.clicker-clicked(); }
+        }
+        clicker-touch := TouchArea {
+          mouse-cursor: pointer;
+          clicked => { root.clicker-clicked(); }
+        }
+      }
 
       UiButton {
         y: (parent.height - self.height) / 2;

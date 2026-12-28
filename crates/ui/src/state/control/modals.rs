@@ -22,9 +22,12 @@ impl ControlState {
     self.clicker_detect_active = false;
   }
 
-  /// Sets the active tab inside the settings modal.
+  /// Sets the active tab inside the settings modal; clicker detection ends outside its own tab.
   pub fn set_settings_active_tab(&mut self, tab: SettingsTabId) {
     self.settings_active_tab = tab;
+    if tab != SettingsTabId::Clicker {
+      self.clicker_detect_active = false;
+    }
   }
 
   /// Fetches connected displays via `be`, reporting errors as toasts.

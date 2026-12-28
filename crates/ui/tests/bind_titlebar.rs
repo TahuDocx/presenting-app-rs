@@ -6,6 +6,7 @@ mod support;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use i_slint_backend_testing::ElementHandle;
 use presenting_core::settings::{LibrarySettings, Theme};
 use presenting_core::types::ShowState;
 use presenting_core::workspace::StudioMode;
@@ -13,7 +14,8 @@ use presenting_ui::bind::Studio;
 use presenting_ui::state::control::{BackupModalMode, SettingsTabId};
 use presenting_ui::{ControlWindow, Tokens};
 use serde_json::json;
-use slint::{ComponentHandle, Model};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model};
 use support::FakeBackend;
 
 fn open() -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
@@ -165,6 +167,35 @@ fn titlebar_menu_commands() {
   assert_eq!(backend.calls_to("forceTestError").len(), 0);
   run("help-force-ipc-error");
   assert_eq!(backend.calls_to("forceTestError").len(), 1);
+}
+
+#[test]
+fn titlebar_clicker_badge_shows_an_ignored_key_and_opens_its_settings() {
+  let (backend, window, studio) = open();
+  let shown = |label: &str| ElementHandle::find_by_accessible_label(&window, label).next();
+  assert!(shown("Clicker blocked").is_none());
+  studio.set_clock(|| 1000);
+  studio.dispatch(|state, _| {
+    let clicker = &mut state.settings.library.clicker_rejection;
+    clicker.enabled = true;
+    clicker.keys = vec!["PageDown".to_string()];
+  });
+  assert!(shown("Clicker blocked").is_some());
+  let is_used = window.invoke_key_captured(Key::PageDown.into(), false, false, false, false);
+  assert!(is_used);
+  assert!(shown("Clicker ignored").is_some() && shown("Clicker blocked").is_none());
+
+  backend.ok("listDisplays", json!([]));
+  let badge = shown("Clicker ignored").unwrap();
+  let (at, size) = (badge.absolute_position(), badge.size());
+  let position = LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+  let button = PointerEventButton::Left;
+  let events = window.window();
+  events.dispatch_event(WindowEvent::PointerMoved { position });
+  events.dispatch_event(WindowEvent::PointerPressed { position, button });
+  events.dispatch_event(WindowEvent::PointerReleased { position, button });
+  assert!(studio.state().settings_modal_open);
+  assert_eq!(studio.state().settings_active_tab, SettingsTabId::Clicker);
 }
 
 #[test]

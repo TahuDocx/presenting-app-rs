@@ -117,6 +117,9 @@ export component ControlWindow inherits Window {
   in-out property <bool> context-menu-open: false;
   in-out property <length> context-menu-x: 0px;
   in-out property <length> context-menu-y: 0px;
+  in property <bool> clicker-blocked: false; // the keys of a presenter clicker are ignored
+  in property <bool> clicker-ignored: false; // one was pressed a moment ago
+  callback clicker-clicked();
   out property <string> context-menu-kind: ""; // service | slide | song | ...
   out property <int> context-menu-index: -1; // row under the pointer
   property <bool> context-slide-has-bg: false; // set before opening the slide menu; React lists Clear Slide Background only then
@@ -439,6 +442,9 @@ export component ControlWindow inherits Window {
         stage-open <=> root.stage-open;
         confidence-open <=> root.confidence-open;
         remote-active <=> root.remote-running;
+        clicker-blocked: root.clicker-blocked;
+        clicker-ignored: root.clicker-ignored;
+        clicker-clicked => { root.clicker-clicked(); }
         is-macos: root.is-macos;
         menu-item-selected(id) => {
           if (id == "view-gallery") {

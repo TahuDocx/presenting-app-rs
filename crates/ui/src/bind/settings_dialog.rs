@@ -12,10 +12,15 @@ use presenting_core::settings::{
   BackgroundPriority, CrossItemNext, EmptyBackground, EndOfDeckAction, InitialOutputMode,
   MediaClickBehavior, SongEmptySlideMode, Theme,
 };
+use presenting_core::shortcuts::{
+  find_clicker_shortcut_conflicts, format_shortcut_label, normalize_clicker_keys,
+  parse_keyboard_event_to_shortcut,
+};
 use serde_json::json;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::Studio;
+use crate::shortcuts::{KeyChord, chord_to_event};
 use crate::state::control::{
   ControlState, DangerAction, DangerConfirmRequest, SettingsDraft, SettingsTabId,
 };
@@ -115,12 +120,22 @@ enum Kind {
   },
   Mono,
   Note,
+  Detect {
+    is_active: bool,
+    has_keys: bool,
+  },
+  /// Names that can be removed; without any the label is shown.
+  Chips(Vec<String>),
+  /// The label as a warning with these lines.
+  Warning(Vec<String>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct Row {
   key: &'static str,
   label: String,
+  /// Small text under the label.
+  hint: &'static str,
   kind: Kind,
 }
 
@@ -139,6 +154,7 @@ fn row(key: &'static str, label: impl Into<String>, kind: Kind) -> Row {
   Row {
     key,
     label: label.into(),
+    hint: "",
     kind,
   }
 }
@@ -465,6 +481,92 @@ fn reliability(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
   ]
 }
 
+fn clicker(state: &ControlState, draft: &SettingsDraft, is_mac: bool) -> Vec<Card> {
+  let clicker = &draft.library.clicker_rejection;
+  let is_active = state.clicker_detect_active;
+  let names = clicker.keys.iter();
+  let names = names
+    .map(|key| format_shortcut_label(key, is_mac))
+    .collect();
+  let mut rows = vec![
+    Row {
+      hint: "While on, detected clicker keys are ignored everywhere in Presenting App.",
+      ..row(
+        "clickerEnabled",
+        "Ignore Presenter Clicker Keys",
+        Kind::Toggle(clicker.enabled),
+      )
+    },
+    row(
+      "clickerDetect",
+      if is_active {
+        "Press clicker buttons\u{2026} (Esc to stop)"
+      } else {
+        "Detect Clicker Keys"
+      },
+      Kind::Detect {
+        is_active,
+        has_keys: !clicker.keys.is_empty(),
+      },
+    ),
+    row(
+      "clickerKeys",
+      "No clicker keys detected yet. Click \u{201c}Detect Clicker Keys\u{201d} and press Next / Prev / \
+       Blank on the speaker's clicker.",
+      Kind::Chips(names),
+    ),
+  ];
+  let conflicts = find_clicker_shortcut_conflicts(&clicker.keys, &state.shortcuts);
+  if !conflicts.is_empty() {
+    let lines = conflicts.iter().map(|conflict| {
+      format!(
+        "{} \u{2014} {} (rebind shortcut or turn off rejection while operating)",
+        format_shortcut_label(&conflict.binding, is_mac),
+        conflict.action_label
+      )
+    });
+    let title = "Conflicts with active Keyboard Shortcuts";
+    rows.push(row(
+      "clickerConflicts",
+      title,
+      Kind::Warning(lines.collect()),
+    ));
+  }
+  vec![Card {
+    title: "PRESENTER CLICKER REJECTION \u{2014} TIER 1 (KEY-LEVEL)",
+    rows,
+  }]
+}
+
+/// While the Presenter Clicker tab detects keys, take this one; true when it did. Escape ends the detection.
+pub(super) fn detect_clicker_key(
+  studio: &Studio,
+  chord: &KeyChord,
+  is_repeat: bool,
+  is_mac: bool,
+) -> bool {
+  let is_active = studio.state.try_borrow();
+  if !is_active.is_ok_and(|state| state.clicker_detect_active) {
+    return false;
+  }
+  let has_modifier = chord.ctrl || chord.shift || chord.alt || chord.meta;
+  if chord.key == "Escape" && !has_modifier {
+    studio.dispatch(|state, _| state.set_clicker_detect_active(false));
+    return true;
+  }
+  let binding = parse_keyboard_event_to_shortcut(&chord_to_event(chord), is_mac);
+  if let Some(binding) = binding.filter(|_| !is_repeat) {
+    studio.dispatch(|state, _| {
+      if let Some(draft) = &mut state.settings_draft {
+        let keys = &mut draft.library.clicker_rejection.keys;
+        keys.push(binding);
+        *keys = normalize_clicker_keys(keys);
+      }
+    });
+  }
+  true
+}
+
 /// A card with only a text.
 fn note(title: &'static str, text: &str) -> Vec<Card> {
   vec![Card {
@@ -473,7 +575,7 @@ fn note(title: &'static str, text: &str) -> Vec<Card> {
   }]
 }
 
-fn cards(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
+fn cards(state: &ControlState, draft: &SettingsDraft, is_mac: bool) -> Vec<Card> {
   match state.settings_active_tab {
     SettingsTabId::General => general(state, draft),
     SettingsTabId::Display => display(state, draft),
@@ -487,12 +589,9 @@ fn cards(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
     ),
     SettingsTabId::Reliability => reliability(state, draft),
     SettingsTabId::Shortcuts => Vec::new(),
-    // shortcut: steps 16c and 16d of the fix plan put the rows here.
+    // shortcut: step 16d of the fix plan puts the rows here.
     SettingsTabId::Remote => note("WIRELESS PHONE REMOTE", "This part is not built yet."),
-    SettingsTabId::Clicker => note(
-      "PRESENTER CLICKER REJECTION \u{2014} TIER 1 (KEY-LEVEL)",
-      "This part is not built yet.",
-    ),
+    SettingsTabId::Clicker => clicker(state, draft, is_mac),
   }
 }
 
@@ -545,6 +644,7 @@ fn edit(state: &mut ControlState, key: &str, value: i32) {
     "showVerseNumbers" => library.show_verse_numbers = is_on,
     "autosaveIntervalMs" => library.autosave_interval_ms = count,
     "backupKeepN" => library.backup_keep_n = count,
+    "clickerEnabled" => library.clicker_rejection.enabled = is_on,
     _ => {}
   }
 }
@@ -577,6 +677,7 @@ fn press_button(studio: &Studio, state: &mut ControlState, be: &dyn Backend, key
       }
     }
     "searchIndex" => studio.rebuild_search_index(state),
+    "clickerDetect" => state.set_clicker_detect_active(!state.clicker_detect_active),
     "lock" => {
       let request = DangerConfirmRequest {
         title: "Override Library Lock".to_string(),
@@ -656,10 +757,27 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       "libraryFolder" => {
         state.relocate_library_folder(be, None);
       }
+      "clickerDetect" => {
+        if let Some(draft) = &mut state.settings_draft {
+          draft.library.clicker_rejection.keys.clear();
+        }
+      }
       _ => {
         if let Some(draft) = &mut state.settings_draft {
           draft.library.media_folder = None;
         }
+      }
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_chip_removed(move |_, index| {
+    st.dispatch(move |state, _| {
+      let draft = state.settings_draft.as_mut();
+      let keys = draft.map(|draft| &mut draft.library.clicker_rejection.keys);
+      if let (Some(keys), Ok(at)) = (keys, usize::try_from(index))
+        && at < keys.len()
+      {
+        keys.remove(at);
       }
     });
   });
@@ -671,22 +789,44 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bridge.on_closed(move || st.dispatch(|state, _| state.close_settings_modal()));
 }
 
+fn texts(all: &[String]) -> ModelRc<SharedString> {
+  let all: Vec<SharedString> = all.iter().map(SharedString::from).collect();
+  ModelRc::new(VecModel::from(all))
+}
+
 fn slint_row(row: &Row) -> SettingsRow {
   let base = SettingsRow {
     key: row.key.into(),
     label: row.label.as_str().into(),
+    hint: row.hint.into(),
     ..SettingsRow::default()
   };
   match &row.kind {
-    Kind::Select { options, index } => {
-      let options: Vec<SharedString> = options.iter().map(SharedString::from).collect();
-      SettingsRow {
-        kind: "select".into(),
-        options: ModelRc::new(VecModel::from(options)),
-        index: *index,
-        ..base
-      }
-    }
+    Kind::Select { options, index } => SettingsRow {
+      kind: "select".into(),
+      options: texts(options),
+      index: *index,
+      ..base
+    },
+    Kind::Detect {
+      is_active,
+      has_keys,
+    } => SettingsRow {
+      kind: "detect".into(),
+      value: i32::from(*is_active),
+      second: if *has_keys { "Clear Keys" } else { "" }.into(),
+      ..base
+    },
+    Kind::Chips(names) => SettingsRow {
+      kind: "chips".into(),
+      options: texts(names),
+      ..base
+    },
+    Kind::Warning(lines) => SettingsRow {
+      kind: "warning".into(),
+      options: texts(lines),
+      ..base
+    },
     Kind::Number {
       value,
       min,
@@ -818,7 +958,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_scope(badge.into());
   bridge.set_scope_detail(detail.into());
   bridge.set_has_changes(state.settings_have_changes());
-  show_cards(&bridge, cards(state, draft));
+  show_cards(&bridge, cards(state, draft, window.get_is_macos()));
   bridge.set_revision(bridge.get_revision().wrapping_add(1));
   bridge.set_open(true);
 }

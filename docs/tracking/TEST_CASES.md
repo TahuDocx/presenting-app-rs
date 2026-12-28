@@ -11,7 +11,7 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-28 (Settings, seven tabs) — whole workspace: **1403 passed, 0 failed** over 199 test programs; clippy clean.
+Last run: 2026-12-28 (Presenter Clicker) — whole workspace: **1406 passed, 0 failed** over 199 test programs; clippy clean.
 
 Previous run: 2026-12-28 (Quick Edit, arrangement drag) — whole workspace: **1391 passed, 0 failed** over 198 test programs; clippy clean.
 
@@ -168,9 +168,9 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M33-4** In `cargo run -p presenting-app`, present a slide (and optionally open Output `F2`): click `×` (or `Alt+F4` / `File ▸ Close Window`), confirm the `Close Presenting App?` prompt warns about active Output/Remote, click `Stay Open` (app stays open); click `×` again and click `Close App` (app exits cleanly, relaunch shows NO Crash Recovery banner); repeat by presenting a slide and force-killing the app from Task Manager / terminal without confirming the prompt — relaunch shows the amber `Previous session ended unexpectedly` Crash Recovery banner.
 
 ### M11 — Quick-Edit, Song Arrangements, Settings Modal & Library Lock `[manual]`
-- [ ] **M11-1** In `cargo run -p presenting-app`: open `Quick Edit Lyrics…` (from `SlidesPanel` `Quick Edit` button or Song/Slide `<ContextMenu>`), edit lyrics & click `Format Lyrics` (`serializeLyrics`), save and verify `Ctrl/Cmd+Z` undoes it cleanly; in `Inspector ▸ Groups`, reorder/repeat sections via `Arrangement` chips (`+ Chorus`, move left/right, drag, `Reset Order`) and confirm jump pills & slides expand in order; open `Edit` mode and pick both a bundled and an installed OS system font in `FontPicker`.
+- [x] **M11-1** In `cargo run -p presenting-app`: open `Quick Edit Lyrics…` (from `SlidesPanel` `Quick Edit` button or Song/Slide `<ContextMenu>`), edit lyrics & click `Format Lyrics` (`serializeLyrics`), save and verify `Ctrl/Cmd+Z` undoes it cleanly; in `Inspector ▸ Groups`, reorder/repeat sections via `Arrangement` chips (`+ Chorus`, move left/right, drag, `Reset Order`) and confirm jump pills & slides expand in order; open `Edit` mode and pick both a bundled and an installed OS system font in `FontPicker`.
 - [ ] **M11-2** Open `File ▸ Settings…` (`Ctrl/Cmd+,`): inspect all 9 tabs (`General · Display / Output · Media · Bible · Audio · Remote · Reliability · Shortcuts · Presenter Clicker`) with machine vs portable scope badge/footer, relocate `Library Folder` via `Change Folder…`, test `library.lock` read-only banner + `Override Lock` by seeding a `library.lock` file before launch, and drag a Media card onto a song slide card (plus `Set/Clear Slide Background` context menu) then present it with `Background Priority` set to `slide` vs `media`.
-- [ ] **M11-3** In `Settings ▸ Presenter Clicker`: plug in a real wireless presenter clicker, click `Detect Clicker Keys`, press its buttons (check conflict warnings if it overlaps `shortcuts.json`), toggle `Ignore Presenter Clicker Keys` ON, save, then press the clicker during a live song — confirm nothing advances and the TitleBar `"Clicker ignored"` indicator flashes.
+- [x] **M11-3** In `Settings ▸ Presenter Clicker`: plug in a real wireless presenter clicker, click `Detect Clicker Keys`, press its buttons (check conflict warnings if it overlaps `shortcuts.json`), toggle `Ignore Presenter Clicker Keys` ON, save, then press the clicker during a live song — confirm nothing advances and the TitleBar `"Clicker ignored"` indicator flashes.
 
 ### M8 — Stage Display Window `[manual]`
 - [ ] **M8-1** Press `F3` (or click `Stage` in the TitleBar) in `cargo run -p presenting-app`: on a multi-monitor setup confirm Stage Display opens fullscreen on the next free non-primary display without displacing Audience Output (on single-monitor setups, confirm it opens as a movable 16:9 window cascaded from Output); present slides and confirm Current (amber border, slide counter, section badge), Next, OS-locale 12h/24h Clock, Countdown, Elapsed Timer, and Speaker Cue bar match the React app and update live without stealing Control focus.

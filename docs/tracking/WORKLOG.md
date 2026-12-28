@@ -1699,3 +1699,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: they are the stops 16c and 16d.
 - **Positives / What Went Well**: a test that clicks a button right after typing found that the number was lost.
 - **Next Steps**: checked by the user on 2026-12-28; 16c (Presenter Clicker and its badge) follows.
+
+## 2026-12-28 (Presenter Clicker)
+- **Category**: Feature, Test
+- **Feature / Function**: Settings > Presenter Clicker, clicker badge in the title bar (M11).
+- **Problem / Request**: User: step 16c of the fix plan (I17 Settings, I24 badge).
+- **Goal**: the keys of a speaker's clicker do nothing in the app, as in React.
+- **Details**:
+  - Detect Clicker Keys takes every key that is pressed until Escape or a second click. Each key is a chip with an ×.
+  - A key that is also a shortcut is listed in a warning, with the name of the action.
+  - The badge says "Clicker blocked" while the switch is on, and "Clicker ignored" for a moment after a blocked key. A click on
+    it opens the Clicker tab.
+  - Checked in the real window with keys sent by a script: detect, warning, save, badge, and the click on the badge.
+- **Gaps Still Existing**: the Remote tab says "This part is not built yet.".
+- **Why the Gap**: Remote is the stop 16d.
+- **Positives / What Went Well**: the ignoring of the keys was already in the state code; only the screens were missing.
+- **Next Steps**: checked by the user on 2026-12-28; 16d (Remote) follows.

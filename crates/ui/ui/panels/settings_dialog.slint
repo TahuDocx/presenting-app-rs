@@ -6,13 +6,14 @@ import { Tokens } from "../tokens.slint";
 import {
   UiBadge, UiButton, UiFocus, UiNumberInput, UiSelect, UiToggle, UiVScroll,
 } from "../primitives/mod.slint";
-import { ShortcutEditor, ShortcutsBridge } from "./shortcuts_dialog.slint";
+import { KeyChip, ShortcutEditor, ShortcutsBridge } from "./shortcuts_dialog.slint";
 
 export struct SettingsRow {
   key: string,
-  kind: string, // select, number, toggle, button, path, lock, mono or note
+  kind: string, // select, number, toggle, button, path, lock, mono, note, detect, chips or warning
   label: string,
-  options: [string], // select
+  hint: string, // small text under the label
+  options: [string], // select; chips and warning: one entry each
   index: int, // select
   value: int, // number; toggle: 0 or 1
   min: int,
@@ -42,6 +43,7 @@ export global SettingsBridge {
   callback edited(string, int); // key, option, number or 0/1
   callback button-clicked(string);
   callback second-clicked(string);
+  callback chip-removed(string, int);
   callback apply-clicked();
   callback ok-clicked();
   callback closed();
@@ -84,10 +86,90 @@ component RowView inherits HorizontalLayout {
     color: root.setting.kind == "path" ? Tokens.text-secondary : Tokens.text-muted;
     overflow: elide;
   }
-  if root.setting.kind != "note" && root.setting.kind != "path" && root.setting.kind != "mono": RowText {
+  if root.setting.kind == "select" || root.setting.kind == "number" || root.setting.kind == "toggle"
+    || root.setting.kind == "button" || root.setting.kind == "lock": VerticalLayout {
     horizontal-stretch: 1;
+    alignment: center;
+    spacing: 2px;
+    RowText {
+      text: root.setting.label;
+      overflow: elide;
+    }
+    if root.setting.hint != "": RowText {
+      text: root.setting.hint;
+      font-size: Tokens.font-size-11;
+      color: Tokens.text-muted;
+      wrap: word-wrap;
+    }
+  }
+
+  // React .studio-settings-clicker-detect
+  if root.setting.kind == "detect": UiButton {
     text: root.setting.label;
-    overflow: elide;
+    size: "sm";
+    variant: root.setting.value != 0 ? "primary" : "secondary";
+    clicked => { SettingsBridge.button-clicked(root.setting.key); }
+  }
+
+  // React .studio-settings-clicker-keys
+  if root.setting.kind == "chips": Rectangle {
+    horizontal-stretch: 1;
+    border-radius: Tokens.radius-sm;
+    border-width: 1px;
+    border-color: Tokens.border-subtle;
+    background: Tokens.bg-canvas;
+    VerticalLayout {
+      padding: 8px;
+      if root.setting.options.length == 0: RowText {
+        text: root.setting.label;
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+        wrap: word-wrap;
+      }
+      if root.setting.options.length > 0: FlexboxLayout {
+        spacing: 6px;
+        for name[at] in root.setting.options: KeyChip {
+          text: name;
+          action: "the clicker keys";
+          removed => { SettingsBridge.chip-removed(root.setting.key, at); }
+        }
+      }
+    }
+  }
+
+  // React .studio-settings-conflict-box
+  if root.setting.kind == "warning": Rectangle {
+    horizontal-stretch: 1;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.warning-fg;
+    background: Tokens.warning-bg;
+    VerticalLayout {
+      padding: 10px;
+      spacing: 6px;
+      HorizontalLayout {
+        spacing: 6px;
+        Image {
+          source: @image-url("../../../../resources/icons/tabler/alert-triangle.svg");
+          width: 14px;
+          height: 14px;
+          colorize: Tokens.warning-fg;
+        }
+        RowText {
+          horizontal-stretch: 1;
+          text: root.setting.label;
+          font-size: Tokens.font-size-12;
+          font-weight: 600;
+          color: Tokens.warning-fg;
+        }
+      }
+      for line in root.setting.options: RowText {
+        text: "\u{2022} " + line;
+        font-size: Tokens.font-size-12;
+        color: Tokens.warning-fg;
+        wrap: word-wrap;
+      }
+    }
   }
 
   if root.setting.text != "": RowText {
@@ -150,6 +232,7 @@ component RowView inherits HorizontalLayout {
     variant: "ghost";
     clicked => { SettingsBridge.second-clicked(root.setting.key); }
   }
+  if root.setting.kind == "detect": Rectangle { horizontal-stretch: 1; }
 }
 
 component CardView inherits Rectangle {

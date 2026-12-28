@@ -24,7 +24,7 @@ export global ShortcutsBridge {
 }
 
 // A key combination with a button that removes it (React Chip: 24 px high, 12 px mono text).
-component KeyChip inherits Rectangle {
+export component KeyChip inherits Rectangle {
   in property <string> text;
   in property <string> action;
   callback removed();

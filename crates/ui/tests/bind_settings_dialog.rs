@@ -462,6 +462,76 @@ fn settings_numbers_can_be_typed() {
 }
 
 #[test]
+fn settings_clicker_keys_are_detected_and_removed() {
+  let bench = open(SettingsTabId::Clicker);
+  let draft = || {
+    let draft = bench.studio.state().settings_draft.clone().unwrap();
+    draft.library.clicker_rejection
+  };
+  let keys = |key: &str| {
+    let options = bench.row(key).options;
+    options.iter().map(String::from).collect::<Vec<_>>()
+  };
+  assert!(keys("clickerKeys").is_empty());
+  assert!(
+    bench
+      .row("clickerKeys")
+      .label
+      .starts_with("No clicker keys detected yet."),
+    "{}",
+    bench.row("clickerKeys").label
+  );
+  bench.edit("clickerEnabled", 1);
+  assert!(draft().enabled);
+
+  // While detecting, a key goes nowhere else: Return does not press the button that has the focus.
+  bench.click("Detect Clicker Keys");
+  assert!(bench.studio.state().clicker_detect_active);
+  bench.tap(Key::PageDown);
+  bench.tap(Key::PageUp);
+  bench.tap(Key::PageDown);
+  bench.tap(Key::Return);
+  bench.tap(Key::RightArrow);
+  assert!(bench.is_open());
+  assert_eq!(draft().keys, ["PageDown", "PageUp", "Enter", "ArrowRight"]);
+  bench.tap(Key::Escape);
+  assert!(bench.is_open(), "Escape only ends the detection");
+  assert!(!bench.studio.state().clicker_detect_active);
+
+  // The arrow is a shortcut too.
+  let conflicts = keys("clickerConflicts");
+  assert_eq!(
+    conflicts,
+    ["\u{2192} \u{2014} Next Slide (rebind shortcut or turn off rejection while operating)"]
+  );
+  bench.bridge().invoke_chip_removed("clickerKeys".into(), 3);
+  assert_eq!(draft().keys, ["PageDown", "PageUp", "Enter"]);
+  assert!(bench.rows().iter().all(|row| row.key != "clickerConflicts"));
+
+  let patch =
+    json!({"clickerRejection": {"enabled": true, "keys": ["PageDown", "PageUp", "Enter"]}});
+  bench.library_saves(&patch);
+  bench.click("Apply");
+  assert_eq!(
+    bench.backend.calls_to("saveLibrarySettings"),
+    [json!([patch])]
+  );
+  bench.click("Clear Keys");
+  assert!(draft().keys.is_empty());
+}
+
+#[test]
+fn settings_another_tab_ends_the_detection() {
+  let bench = open(SettingsTabId::Clicker);
+  bench.click("Detect Clicker Keys");
+  bench.click("Bible");
+  assert!(!bench.studio.state().clicker_detect_active);
+  bench.tap(Key::PageDown);
+  let draft = bench.studio.state().settings_draft.clone().unwrap();
+  assert!(draft.library.clicker_rejection.keys.is_empty());
+}
+
+#[test]
 fn settings_shortcuts_tab_records_a_key() {
   let bench = open(SettingsTabId::Shortcuts);
   assert!(bench.bridge().get_cards().row_count() == 0);

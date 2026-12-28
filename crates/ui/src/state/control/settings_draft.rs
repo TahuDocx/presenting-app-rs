@@ -20,7 +20,7 @@ const MACHINE_KEYS: [&str; 6] = [
 ];
 
 /// Library settings the dialog can change.
-const LIBRARY_KEYS: [&str; 18] = [
+const LIBRARY_KEYS: [&str; 19] = [
   "theme",
   "mediaFolder",
   "logoMedia",
@@ -39,6 +39,7 @@ const LIBRARY_KEYS: [&str; 18] = [
   "mediaClickBehavior",
   "backgroundPriority",
   "emptyBackground",
+  "clickerRejection",
 ];
 
 /// The settings as the open dialog shows them.
