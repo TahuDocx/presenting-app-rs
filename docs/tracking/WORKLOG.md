@@ -1866,3 +1866,20 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: a tone and a flash showed the jump at the start, which no test with a fake player could show.
 - **Next Steps**: checked by the user on 2026-12-28 (M32a-1 to M32a-4, and M15-1, M15-2, SR-1, which needed no code). Every manual
   case is ticked. I31 (an audio item of the plan stops the live video) was found on the way and comes next.
+
+## 2026-12-28 (sounds beside a service video)
+
+- **Category**: Bug fix, Test
+- **Feature / Function**: Service Plan, service video (I31, D32).
+- **Problem / Request**: User: starting or pausing an audio item of the plan cancelled the video and showed the last slide.
+- **Goal**: a sound can start and pause while a video plays.
+- **Details**:
+  - `select_service_item` leaves a video alone for items that do not take its place. The video stays the selected row.
+  - `Next Item` goes on from the video to any item. A sound that plays already goes on; presenting it again would pause it.
+  - Tests: `control_beside_video.rs`; one step of `control_service_select.rs` that asked for the old behaviour was removed.
+- **Gaps Still Existing**: one click on a song still stops the video, as in React.
+- **Why the Gap**: the song's slides take the place of the player.
+- **Positives / What Went Well**: a test showed a second error: after a click on an earlier sound, Next Item led back to the start.
+- **Next Steps**: checked by the user on 2026-12-29: the video and an audio item play together. New entries: no fade to and from a video
+  (I32, user) and a double click that counted as one (I33, found in a test run). The list "Not Built Yet" of TEST_CASES.md was brought
+  up to date. The controls for a playing audio item come next.

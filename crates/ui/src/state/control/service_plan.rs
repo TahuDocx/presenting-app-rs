@@ -11,7 +11,7 @@ use presenting_core::service_plan::{
   MoveDirection, insert_service_item_at, move_service_item_in_list, reorder_list,
 };
 use presenting_core::settings::MediaClickBehavior;
-use presenting_core::types::{BackgroundFit, BackgroundKind, BackgroundSpec};
+use presenting_core::types::{AudioStatus, BackgroundFit, BackgroundKind, BackgroundSpec};
 use presenting_core::video_sync::{is_video_service_item, resolve_service_video_src};
 use serde_json::{Value, json};
 
@@ -379,24 +379,94 @@ impl ControlState {
 
   /// Selects a service item in the active playlist, stopping or keeping live video and routing by kind (React `selectServiceItem`).
   ///
+  /// Unlike React, an item that does not take the place of a video leaves the live video alone, and a selected
+  /// video stays selected, so its player stays and the next item counts from it (user, 2026-12-28).
+  ///
   /// # Side Effects
   /// Updates `active_service_item_id`, `status_message`, output playback/background, and active deck/selection state.
   pub fn select_service_item(&mut self, be: &dyn Backend, item_id: &str, present_first: bool) {
-    let Some(item) = self
-      .active_playlist
-      .as_ref()
-      .and_then(|playlist| playlist.items.iter().find(|entry| entry.id == item_id))
-      .cloned()
-    else {
+    let Some(item) = self.service_item(item_id).cloned() else {
       return;
     };
+    let is_beside_video = !self.takes_place_of_video(&item, present_first);
+    let selected = self.active_service_item_id.as_deref();
+    let selected = selected.and_then(|id| self.service_item(id));
+    let keeps_player = is_beside_video && selected.is_some_and(is_video_service_item);
+    if !keeps_player {
+      self.active_service_item_id = Some(item.id.clone());
+    }
+    self.open_service_item(be, &item, present_first, is_beside_video);
+  }
 
+  /// Goes on to the item `item_id` and presents it; it leaves a video, whatever the item is. A sound that
+  /// plays already goes on: presenting it again would pause it.
+  ///
+  /// # Side Effects
+  /// As `select_service_item`.
+  pub(super) fn advance_to_service_item(&mut self, be: &dyn Backend, item_id: &str) {
+    let Some(item) = self.service_item(item_id).cloned() else {
+      return;
+    };
     self.active_service_item_id = Some(item.id.clone());
+    if self.is_playing_sound(&item) {
+      self.video_stop(be);
+    } else {
+      self.open_service_item(be, &item, true, false);
+    }
+  }
 
+  /// Whether the sound of `item` is the live audio, playing now.
+  fn is_playing_sound(&self, item: &ServiceItem) -> bool {
+    let is_sound = item.kind == ServiceItemKind::Audio || item.media_kind == Some(MediaKind::Audio);
+    let known = item.media_id.as_deref().and_then(|id| {
+      let mut library = self.media_items.iter();
+      library.find(|media| media.record.id == id)
+    });
+    let src = known.map(|media| media.media_url.as_str());
+    let src = src.or(item.media_src.as_deref());
+    let audio = &self.output.output_state.audio;
+    is_sound && audio.status == AudioStatus::Playing && src.is_some() && audio.src.as_deref() == src
+  }
+
+  fn service_item(&self, item_id: &str) -> Option<&ServiceItem> {
+    let items = &self.active_playlist.as_ref()?.items;
+    items.iter().find(|entry| entry.id == item_id)
+  }
+
+  /// Whether choosing `item` puts something else on the output or in the center panel. Sounds, notes,
+  /// countdowns and the preview of a picture do not.
+  fn takes_place_of_video(&self, item: &ServiceItem, present_first: bool) -> bool {
+    match item.kind {
+      ServiceItemKind::Audio | ServiceItemKind::Note | ServiceItemKind::Countdown => false,
+      ServiceItemKind::Media => match item.media_kind {
+        Some(MediaKind::Audio) => false,
+        Some(MediaKind::Video) => true,
+        _ => self.presents_media(present_first),
+      },
+      ServiceItemKind::Song | ServiceItemKind::Presentation | ServiceItemKind::Verse => true,
+    }
+  }
+
+  /// Whether choosing a media item presents it instead of previewing it.
+  fn presents_media(&self, present_first: bool) -> bool {
+    let behavior = self.settings.library.media_click_behavior;
+    present_first || behavior == MediaClickBehavior::SingleClickShow
+  }
+
+  /// Routes `item` by its kind.
+  fn open_service_item(
+    &mut self,
+    be: &dyn Backend,
+    item: &ServiceItem,
+    present_first: bool,
+    is_beside_video: bool,
+  ) {
     // Leaving the live video's item stops it; re-selecting that same video item keeps it playing.
-    if let Some(live_video) = self.output.output_state.video_playback.clone().flatten() {
-      let keeps_video = is_video_service_item(&item)
-        && resolve_service_video_src(&item, &self.media_items)
+    if let Some(live_video) = self.output.output_state.video_playback.clone().flatten()
+      && !is_beside_video
+    {
+      let keeps_video = is_video_service_item(item)
+        && resolve_service_video_src(item, &self.media_items)
           .src
           .as_deref()
           == Some(live_video.src.as_str());
@@ -406,9 +476,8 @@ impl ControlState {
     }
 
     // A video item is the whole show: no deck behind it, so the center panel becomes the video player.
-    if is_video_service_item(&item) {
-      let should_present_video = present_first
-        || self.settings.library.media_click_behavior == MediaClickBehavior::SingleClickShow;
+    if is_video_service_item(item) {
+      let should_present_video = self.presents_media(present_first);
       self.active_song_slug = None;
       self.active_song = None;
       self.active_presentation_slug = None;
@@ -420,7 +489,7 @@ impl ControlState {
       self.video_error = None;
       self.status_message = format!("Video: {}", item.title);
       if should_present_video {
-        self.video_present(be, &item);
+        self.video_present(be, item);
       }
       return;
     }
@@ -462,8 +531,7 @@ impl ControlState {
         .filter(|id| !id.is_empty())
         .and_then(|id| self.media_items.iter().find(|m| m.record.id == id))
         .cloned();
-      let should_present = present_first
-        || self.settings.library.media_click_behavior == MediaClickBehavior::SingleClickShow;
+      let should_present = self.presents_media(present_first);
 
       if let Some(m) = matched.as_ref() {
         self.preview_media_id = Some(m.record.id.clone());

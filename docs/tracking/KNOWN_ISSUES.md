@@ -6,7 +6,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
 ([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I23 and I25 to I27 were checked by the user
-from 2026-12-26 to 2026-12-28.
+from 2026-12-26 to 2026-12-28, I31 on 2026-12-29.
 
 ## App
 
@@ -43,17 +43,22 @@ from 2026-12-26 to 2026-12-28.
 - **Probably**: the text field keeps the keyboard, so Ctrl+Z only undoes typing. A click on the canvas or on a palette row
   gives the keyboard back; Undo in the Edit menu does not depend on it.
 
-### I31. An audio item of the Service Plan stops the live video
+### I32. No fade between a service video and other items
 
-- **Seen** by the user 2026-12-28 while checking M32a.
-- **Steps**: present a video of the Service Plan, then start or pause an audio item of the same plan.
-- **Expected**: the sound starts or pauses; the video goes on, and the center panel stays the video player.
-- **Actual**: the video stops, the center panel changes to the slides, and the Output shows the last slide that was live.
-- **Cause** (from code): `select_service_item` (`state/control/service_plan.rs`) makes every clicked row the selected item, and a
-  selected item other than the live video stops the video. One click is enough, and a note, a countdown or an image does the
-  same. The last slide comes back because it stays in the output state behind the video.
-- React does the same (`selectServiceItem` in `control-store.ts`), so the fix is a difference from React.
-- **Until then**: start or pause the sound from the Media tab. That way does not stop the video (from code).
+- **Seen** by the user 2026-12-29: a change from a video to any other item, or back, has no fade.
+- **Steps**: open the Output window, present a video of the Service Plan, then double-click a song; then the video again.
+- **Expected**: both changes fade, as they do between two slides.
+- **Actual**: the video disappears at once and only the song's text fades in over black; the video covers the song at once.
+- **Cause** (from code): the renderer (`crates/stage/src/renderer.rs`) draws the video without a fade, and `ServiceVideo::follow`
+  drops its last picture as soon as the video is no longer live. Its sound stops at once too.
+- React has no fade here either (`OutputVideoLayer` in `OutputView.tsx`), so a fix is a difference from React.
+
+### I33. A double click can count as one click
+
+- **Seen** 2026-12-29 in one of three scripted runs: the first double click on a video and the first one on a song only selected the
+  item. Later double clicks in the same run, and all in the other two runs, presented it.
+- **Probably**: Slint counts two clicks as a double click only within 500 ms, by the time it handles them. When the first click takes
+  longer than that, the second one starts a new count. Not measured yet.
 
 ## Not built yet
 

@@ -198,7 +198,7 @@ impl ControlState {
           .map(|item| (item.id.clone(), item.title.clone()));
         if let Some((id, title)) = next_item {
           self.status_message = format!("Advanced to: {title}");
-          self.select_service_item(be, &id, true);
+          self.advance_to_service_item(be, &id);
         } else {
           self.status_message = "End of service playlist".to_string();
         }

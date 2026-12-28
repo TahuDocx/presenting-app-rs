@@ -185,9 +185,9 @@ impl ControlState {
     let advanced_status = format!("Advanced to: {}", next.title);
     if async_select {
       self.status_message = advanced_status;
-      self.select_service_item(be, &next.id, true);
+      self.advance_to_service_item(be, &next.id);
     } else {
-      self.select_service_item(be, &next.id, true);
+      self.advance_to_service_item(be, &next.id);
       self.status_message = advanced_status;
     }
   }

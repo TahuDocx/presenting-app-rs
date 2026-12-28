@@ -593,12 +593,6 @@ fn control_service_select_video() {
       .is_some()
   );
   assert_eq!(state.output.output_state.rev, 1);
-  state.select_service_item(&be, "i-note", false);
-  assert_eq!(
-    state.output.output_state.video_playback.clone().flatten(),
-    None
-  );
-  assert_eq!(state.output.output_state.rev, 2);
 
   let be = setup_backend();
   let mut state = setup_state();

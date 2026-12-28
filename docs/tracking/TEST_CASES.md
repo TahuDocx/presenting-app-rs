@@ -11,7 +11,11 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-28 (Remote panel) — whole workspace: **1419 passed, 0 failed** over 201 test programs; clippy clean.
+Last run: 2026-12-28 (sounds beside a service video) — whole workspace: **1488 passed, 0 failed** over 209 test programs; clippy clean.
+
+Previous run: 2026-12-28 (service video) — whole workspace: **1484 passed, 0 failed** over 208 test programs; clippy clean.
+
+Previous run: 2026-12-28 (Remote panel) — whole workspace: **1419 passed, 0 failed** over 201 test programs; clippy clean.
 
 Previous run: 2026-12-28 (Quick Edit, arrangement drag) — whole workspace: **1391 passed, 0 failed** over 198 test programs; clippy clean.
 
@@ -219,8 +223,10 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 
 ## ⬜ Not Built Yet
 
-- **Phase 0 (MVP)**: `M0.1` remainder (`crates/stage` `wgpu` renderer + broadcast hub + dev harness; pure types/diff done), `M0.2` (design tokens + offline `.ttf`/`.otf` fonts + Tabler SVGs + 22 UI primitives).
-- **Phase 1 (MVP)**: `M1` (ProPresenter-style studio shell + integrated titlebar/menubar + collapsible bottom bin), `M2` (`SlidesGrid` + `PreviewPanel` + context menus), `M3` (Songs + `core::lyrics` parser), `M3.1` (New song + Song Properties), `M4` (Pre-built SQLite FTS5 Bibles), `M5` (Media + native decode + optional FFmpeg transcode + Service Playlists), `M6` (Show states + shortcuts), `M6.1` (Tags/smart filters + `notify` folder watcher).
-- **Phase 2 (MVP)**: `M7` (Output window), `M8` (Stage window), `M8.1` (Confidence window), `M9` (Template Edit mode + auto-shrink), `M23` (Rich Slide Editor), `M23.2` (Generic Presentations + Quick Text Slide), `M10` (Stage editor + countdown), `M11` (Quick-edit + arrangements + Settings modal + `library.lock`), `M33` (Undo/Redo + Autosave + Backup/Restore + Crash Recovery).
-- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M13` (Countdown overlay), `M14` (Running-message ticker), `M15` (SQLite FTS5 Search), `M18–M19` (LAN Wireless Phone Remote), `M42` (Windows + macOS + Linux packaging & verification).
-- **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M32.1`, `M33.1–M41`, `M43–M44` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).
+Updated 2026-12-29. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+- **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
+- **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
+- **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
+- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M13` (Countdown overlay), `M14` (Running-message ticker), `M33.4` (Portable machine transfer, relative media paths & service bundles), `M42` (Windows + macOS + Linux packaging & verification). `M15`, `M18` and `M19` are built.
+- **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

@@ -402,9 +402,16 @@ fn the_player_takes_the_place_of_the_slides() {
   );
   assert!(b.button("Present").is_none());
 
-  // An image is a slide-like item: the slides are back.
+  // One click on an image only previews it; presented, it takes the place of the video.
   b.studio
     .dispatch(|state, be| state.select_service_item(be, "pic", false));
+  assert!(b.bridge().get_open());
+  assert_eq!(
+    (b.bridge().get_badge(), b.told().1),
+    ("Live".into(), Playing)
+  );
+  b.studio
+    .dispatch(|state, be| state.select_service_item(be, "pic", true));
   assert!(!b.bridge().get_open());
   assert!(b.button("+ Quick Slide").is_some());
   assert_eq!(b.told().1, Idle);
