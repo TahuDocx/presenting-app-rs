@@ -1680,3 +1680,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Settings has 9 tabs and is checked in parts.
 - **Positives / What Went Well**: the test with 20 sections found that a long list could not be dragged.
 - **Next Steps**: checked by the user on 2026-12-28; 16b (Settings) follows.
+
+## 2026-12-28 (Settings, seven tabs)
+- **Category**: Feature, Test
+- **Feature / Function**: Settings dialog: General, Display / Output, Media, Bible, Audio, Reliability, Shortcuts (M11).
+- **Problem / Request**: User: step 16b of the fix plan (I17, Settings).
+- **Goal**: the settings of this computer and of the library can be changed in the app, as in React.
+- **Details**:
+  - Changes are kept until Apply or OK, over all tabs; only what changed is saved. Cancel and Escape forget them. A failed save
+    keeps the dialog open. In a read-only library only the settings of this computer are saved.
+  - The library folder, the search index and Override Lock act at once, as in React. The index is built on another thread.
+  - Rust describes every tab as cards with rows; one component draws them. The Shortcuts tab reuses the shortcut editor.
+  - Number fields take typed numbers in the whole app; before, only the - and + buttons worked. The number counts at every key,
+    so a click on OK right after typing does not lose it; Escape brings the old one back.
+  - Checked in the real window: all seven tabs, and a theme and a typed number from two tabs that reached the settings file.
+- **Gaps Still Existing**: Presenter Clicker and Remote say "This part is not built yet."; Stage and Confidence displays can be
+  chosen, but their windows come in steps 17 and 18.
+- **Why the Gap**: they are the stops 16c and 16d.
+- **Positives / What Went Well**: a test that clicks a button right after typing found that the number was lost.
+- **Next Steps**: checked by the user on 2026-12-28; 16c (Presenter Clicker and its badge) follows.

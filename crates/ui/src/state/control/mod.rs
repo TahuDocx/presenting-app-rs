@@ -44,6 +44,7 @@ mod playlist_save;
 mod presentations;
 mod remote;
 mod service_plan;
+mod settings_draft;
 mod settings_lock;
 mod shell;
 mod shortcut_dispatch;
@@ -68,6 +69,7 @@ pub use edit_draft::{
 pub use playlist_save::{
   PLAYLIST_HISTORY_SCOPE, PlaylistMutationOptions, PlaylistRuntime, sync_playlist_summary_in_list,
 };
+pub use settings_draft::SettingsDraft;
 pub use stage_draft::{
   PaletteEntry, STAGE_HISTORY_SCOPE, STAGE_PALETTE, StageItemPatch, stage_accent_hex,
   stage_kind_name, stage_kind_title,
@@ -475,6 +477,10 @@ pub struct ControlState {
   pub backup_modal_mode: Option<BackupModalMode>,
   /// `backups`.
   pub backups: Vec<BackupArchiveInfo>,
+  /// Unsaved changes of the Settings dialog; `None` while it is closed.
+  pub settings_draft: Option<SettingsDraft>,
+  /// The search index is being built again.
+  pub is_rebuilding_index: bool,
   /// Backup work that runs now.
   pub backup_busy: Option<BackupWork>,
   /// `recoverySnapshot`.
@@ -581,6 +587,8 @@ impl ControlState {
       remote_status: None,
       remote_popover_open: false,
       backup_modal_mode: None,
+      settings_draft: None,
+      is_rebuilding_index: false,
       backup_busy: None,
       backups: Vec::new(),
       recovery_snapshot: None,

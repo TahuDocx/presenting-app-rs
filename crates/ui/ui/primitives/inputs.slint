@@ -284,9 +284,34 @@ export component UiNumberInput inherits HorizontalLayout {
   in property <length> label-width: 0px; // minimum width of the inline label, so X/Y/W/H fields share one width
   callback changed(int);
 
+  private property <bool> editing: false; // the number is being typed
+  private property <string> shown: root.divisor > 1 ? ("" + root.value / root.divisor) : ("" + root.value);
+
   function step-by(direction: int) {
     root.value = clamp(root.value + direction * root.step, root.min, root.max);
     root.changed(root.value);
+  }
+
+  private property <int> before; // the value when typing began
+
+  function set-value(wanted: int) {
+    if (wanted != root.value) {
+      root.value = wanted;
+      root.changed(root.value);
+    }
+  }
+
+  function start-typing() {
+    root.before = root.value;
+    root.editing = true;
+  }
+
+  // The value follows every key, so a click on OK does not lose it; the text stays as typed. React writes the
+  // limited value back into the text, which turns the first digit into the smallest allowed number.
+  function take(typed: string) {
+    if (typed.is-float()) {
+      root.set-value(clamp(round(typed.to-float() * root.divisor), root.min, root.max));
+    }
   }
 
   spacing: Tokens.space-6;
@@ -315,6 +340,7 @@ export component UiNumberInput inherits HorizontalLayout {
       steps: true;
       vertical-up: true;
       stepped(direction) => { root.step-by(direction); }
+      activated => { root.start-typing(); }
     }
 
     HorizontalLayout {
@@ -345,11 +371,52 @@ export component UiNumberInput inherits HorizontalLayout {
           padding-right: 8px;
           alignment: center;
           Text {
-            text: root.suffix != "" ? (root.value + root.suffix) : (root.divisor > 1 ? ("" + root.value / root.divisor) : ("" + root.value));
+            opacity: root.editing ? 0 : 1; // it keeps the width of the field
+            text: root.shown + root.suffix;
             font-family: Tokens.font-mono;
             font-size: Tokens.font-size-12;
             color: Tokens.text-primary;
             vertical-alignment: center;
+          }
+        }
+        TouchArea {
+          mouse-cursor: text;
+          clicked => { root.start-typing(); }
+        }
+        if root.editing: TextInput {
+          x: 2px;
+          width: parent.width - 4px;
+          text: root.shown;
+          single-line: true;
+          font-family: Tokens.font-mono;
+          font-size: Tokens.font-size-12;
+          color: Tokens.text-primary;
+          selection-background-color: Tokens.accent-subtle;
+          selection-foreground-color: Tokens.text-primary;
+          horizontal-alignment: center;
+          vertical-alignment: center;
+          init => {
+            self.focus();
+            self.select-all();
+          }
+          edited => { root.take(self.text); }
+          accepted => {
+            root.editing = false;
+            focus-scope.focus();
+          }
+          key-pressed(event) => {
+            if (event.text == Key.Escape) {
+              root.set-value(root.before);
+              root.editing = false;
+              focus-scope.focus();
+              return accept;
+            }
+            return reject;
+          }
+          changed has-focus => {
+            if (!self.has-focus) {
+              root.editing = false;
+            }
           }
         }
       }

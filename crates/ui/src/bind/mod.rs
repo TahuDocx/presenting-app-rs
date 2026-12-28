@@ -47,6 +47,7 @@ mod quick_edit;
 mod service;
 mod service_dialogs;
 mod service_menu;
+mod settings_dialog;
 mod shortcuts_dialog;
 mod slide_pictures;
 mod slides;
@@ -149,6 +150,7 @@ impl Studio {
       sound.follow(&state);
     }
     state.sync_edit_drafts();
+    state.sync_settings_draft();
     if let Some(window) = self.window.upgrade() {
       refresh(&window, &state);
       if self.cards.borrow_mut().sync(&state) {
@@ -541,6 +543,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   service::wire(window, studio);
   service_dialogs::wire(window, studio);
   shortcuts_dialog::wire(window, studio);
+  settings_dialog::wire(window, studio);
   slides::wire(window, studio);
   slide_pictures::wire(window, studio);
   preview::wire(window, studio);
@@ -575,6 +578,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   service::refresh(window, state);
   service_dialogs::refresh(window);
   shortcuts_dialog::refresh(window, state);
+  settings_dialog::refresh(window, state);
   slides::refresh(window, state);
   preview::refresh(window, state);
   inspector::refresh(window, state);

@@ -80,6 +80,8 @@ component KeyChip inherits Rectangle {
 
 // The arrow choice and the list of actions; the Settings dialog shows it too.
 export component ShortcutEditor inherits VerticalLayout {
+  in property <length> list-height: 420px; // more scrolls
+
   spacing: 10px;
 
   HorizontalLayout {
@@ -106,7 +108,7 @@ export component ShortcutEditor inherits VerticalLayout {
   UiDivider {}
 
   scroll := UiVScroll {
-    height: min(420px, list.preferred-height);
+    height: min(root.list-height, list.preferred-height);
     content-h: list.preferred-height;
     drags: false;
 

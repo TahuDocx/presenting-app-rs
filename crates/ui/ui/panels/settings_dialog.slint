@@ -1,0 +1,405 @@
+// ui/panels/settings_dialog.slint -- Settings dialog (React SettingsModal.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::settings_dialog` connects it to the state)
+// Invariant: Rust describes every tab as cards with rows; a row says what it is by `kind` and reports by `key`.
+
+import { Tokens } from "../tokens.slint";
+import {
+  UiBadge, UiButton, UiFocus, UiNumberInput, UiSelect, UiToggle, UiVScroll,
+} from "../primitives/mod.slint";
+import { ShortcutEditor, ShortcutsBridge } from "./shortcuts_dialog.slint";
+
+export struct SettingsRow {
+  key: string,
+  kind: string, // select, number, toggle, button, path, lock, mono or note
+  label: string,
+  options: [string], // select
+  index: int, // select
+  value: int, // number; toggle: 0 or 1
+  min: int,
+  max: int,
+  step: int,
+  text: string, // muted text in front of the button
+  button: string, // "" without a button
+  second: string, // button of a path row that goes back to the default
+  icon: string, // folder, refresh or ""
+  disabled: bool,
+}
+
+export struct SettingsCard { title: string, rows: [SettingsRow] }
+
+export global SettingsBridge {
+  in property <bool> open: false;
+  in property <[string]> tabs: [];
+  in property <int> tab: 0;
+  in property <bool> is-shortcuts: false; // the tab shows the shortcut editor instead of cards
+  in property <string> scope: "";
+  in property <string> scope-detail: "";
+  in property <[SettingsCard]> cards: [];
+  in property <bool> has-changes: false;
+  in property <int> revision: 0; // goes up when the controls have to take over their rows again
+
+  callback tab-selected(int);
+  callback edited(string, int); // key, option, number or 0/1
+  callback button-clicked(string);
+  callback second-clicked(string);
+  callback apply-clicked();
+  callback ok-clicked();
+  callback closed();
+}
+
+component RowText inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-primary;
+  vertical-alignment: center;
+}
+
+component RowView inherits HorizontalLayout {
+  in property <SettingsRow> setting;
+
+  spacing: 12px;
+
+  if root.setting.kind == "lock": VerticalLayout {
+    alignment: center;
+    Image {
+      source: @image-url("../../../../resources/icons/tabler/lock.svg");
+      width: 15px;
+      height: 15px;
+      colorize: Tokens.text-primary;
+    }
+  }
+
+  if root.setting.kind == "note": RowText {
+    horizontal-stretch: 1;
+    text: root.setting.label;
+    font-size: Tokens.font-size-11;
+    color: Tokens.text-muted;
+    wrap: word-wrap;
+  }
+  if root.setting.kind == "path" || root.setting.kind == "mono": RowText {
+    horizontal-stretch: 1;
+    text: root.setting.label;
+    font-family: Tokens.font-mono;
+    font-size: root.setting.kind == "path" ? Tokens.font-size-12 : Tokens.font-size-11;
+    color: root.setting.kind == "path" ? Tokens.text-secondary : Tokens.text-muted;
+    overflow: elide;
+  }
+  if root.setting.kind != "note" && root.setting.kind != "path" && root.setting.kind != "mono": RowText {
+    horizontal-stretch: 1;
+    text: root.setting.label;
+    overflow: elide;
+  }
+
+  if root.setting.text != "": RowText {
+    text: root.setting.text;
+    font-size: Tokens.font-size-11;
+    color: Tokens.text-muted;
+  }
+
+  if root.setting.kind == "select": UiSelect {
+    private property <int> revision: SettingsBridge.revision;
+    changed revision => { self.selected-index = root.setting.index; }
+
+    horizontal-stretch: 0;
+    height: 32px;
+    text-px: 13px;
+    pad-x: 10px;
+    options: root.setting.options;
+    selected-index: root.setting.index;
+    changed(index) => { SettingsBridge.edited(root.setting.key, index); }
+  }
+
+  if root.setting.kind == "number": UiNumberInput {
+    private property <int> revision: SettingsBridge.revision;
+    changed revision => { self.value = root.setting.value; }
+
+    horizontal-stretch: 0;
+    field-height: 30px;
+    min: root.setting.min;
+    max: root.setting.max;
+    step: root.setting.step;
+    value: root.setting.value;
+    changed(value) => { SettingsBridge.edited(root.setting.key, value); }
+  }
+
+  if root.setting.kind == "toggle": UiToggle {
+    private property <int> revision: SettingsBridge.revision;
+    changed revision => { self.checked = root.setting.value != 0; }
+
+    horizontal-stretch: 0;
+    width: 34px;
+    height: 24px;
+    checked: root.setting.value != 0;
+    toggled(on) => { SettingsBridge.edited(root.setting.key, on ? 1 : 0); }
+  }
+
+  if root.setting.button != "": UiButton {
+    text: root.setting.button;
+    size: "sm";
+    variant: root.setting.kind == "lock" ? "danger" : "secondary";
+    has-icon: root.setting.icon != "";
+    icon: root.setting.icon == "folder"
+      ? @image-url("../../../../resources/icons/tabler/folder.svg")
+      : @image-url("../../../../resources/icons/tabler/refresh.svg");
+    disabled: root.setting.disabled;
+    clicked => { SettingsBridge.button-clicked(root.setting.key); }
+  }
+  if root.setting.second != "": UiButton {
+    text: root.setting.second;
+    size: "sm";
+    variant: "ghost";
+    clicked => { SettingsBridge.second-clicked(root.setting.key); }
+  }
+}
+
+component CardView inherits Rectangle {
+  in property <SettingsCard> card;
+
+  border-radius: Tokens.radius-md;
+  border-width: 1px;
+  border-color: Tokens.border-subtle;
+  background: Tokens.bg-base;
+
+  VerticalLayout {
+    padding: 12px;
+    spacing: 10px;
+    Text {
+      text: root.card.title;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-11;
+      font-weight: 700;
+      letter-spacing: 0.66px;
+      color: Tokens.text-muted;
+    }
+    for entry in root.card.rows: RowView { setting: entry; }
+  }
+}
+
+component SettingsForm inherits Rectangle {
+  in property <bool> covered; // a question is open above it
+
+  background: Tokens.overlay-scrim;
+
+  init => { cancel-button.focus(); }
+  changed covered => {
+    if (!root.covered) {
+      cancel-button.focus();
+    }
+  }
+
+  TouchArea { clicked => { SettingsBridge.closed(); } }
+
+  dialog := Rectangle {
+    x: (parent.width - self.width) / 2;
+    y: (parent.height - self.height) / 2;
+    width: min(900px, parent.width - 48px);
+    height: frame.height;
+    border-radius: Tokens.radius-lg;
+    border-width: 1px;
+    border-color: Tokens.border-default;
+    background: Tokens.bg-base;
+
+    TouchArea {}
+
+    // Before the first and after the last control: Tab stays in the dialog.
+    FocusScope {
+      width: 1px;
+      height: 1px;
+      focus-on-click: false;
+      focus-gained => { ok-button.focus(); }
+    }
+
+    FocusScope {
+      focus-on-click: false;
+      focus-on-tab-navigation: false;
+      // The next key of the shortcut editor is taken before any control.
+      capture-key-pressed(event) => {
+        return ShortcutsBridge.key-captured(event.text, event.modifiers.control, event.modifiers.shift,
+                                            event.modifiers.alt, event.modifiers.meta, event.repeat)
+          ? accept : reject;
+      }
+      key-pressed(event) => {
+        if (event.text == Key.Escape) {
+          SettingsBridge.closed();
+          return accept;
+        }
+        // No shortcut runs behind the dialog.
+        return event.text == Key.Tab || event.text == Key.Backtab ? reject : accept;
+      }
+
+      frame := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: dialog.width;
+        height: self.preferred-height;
+        padding: 1px;
+
+        HorizontalLayout {
+          padding: 16px;
+          padding-bottom: 12px;
+          spacing: 8px;
+          Text {
+            text: "Settings";
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-16;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            vertical-alignment: center;
+          }
+          VerticalLayout {
+            alignment: center;
+            UiBadge { text: SettingsBridge.scope; }
+          }
+          Rectangle { horizontal-stretch: 1; }
+          Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: Tokens.radius-sm;
+            background: close-touch.has-hover ? Tokens.bg-hover : transparent;
+            Image {
+              source: @image-url("../../../../resources/icons/tabler/x.svg");
+              width: 14px;
+              height: 14px;
+              colorize: Tokens.text-secondary;
+            }
+            close-focus := UiFocus {
+              radius: Tokens.radius-sm;
+              activated => { SettingsBridge.closed(); }
+            }
+            close-touch := TouchArea {
+              mouse-cursor: pointer;
+              clicked => { SettingsBridge.closed(); }
+            }
+          }
+        }
+
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+        HorizontalLayout {
+          height: max(280px, min(460px, root.height * 0.64));
+
+          // The tabs
+          Rectangle {
+            width: 200px;
+            VerticalLayout {
+              padding: 10px;
+              padding-top: 12px;
+              spacing: 2px;
+              alignment: start;
+              for name[index] in SettingsBridge.tabs: Rectangle {
+                private property <bool> is-current: index == SettingsBridge.tab;
+                height: 32px;
+                border-radius: Tokens.radius-md;
+                border-width: 1px;
+                border-color: self.is-current ? Tokens.select-border : transparent;
+                background: self.is-current ? Tokens.select-bg : (tab-touch.has-hover ? Tokens.bg-hover : transparent);
+                Text {
+                  x: 10px;
+                  text: name;
+                  font-family: Tokens.font-ui;
+                  font-size: Tokens.font-size-13;
+                  font-weight: parent.is-current ? 600 : 500;
+                  color: parent.is-current || tab-touch.has-hover ? Tokens.text-primary : Tokens.text-secondary;
+                }
+                UiFocus {
+                  inside: true;
+                  activated => { SettingsBridge.tab-selected(index); }
+                }
+                tab-touch := TouchArea {
+                  mouse-cursor: pointer;
+                  clicked => { SettingsBridge.tab-selected(index); }
+                }
+              }
+            }
+          }
+          Rectangle { width: 1px; background: Tokens.border-subtle; }
+
+          Rectangle {
+            horizontal-stretch: 1;
+            background: Tokens.bg-elevated;
+            clip: true;
+
+            scroll := UiVScroll {
+              private property <int> tab: SettingsBridge.tab;
+              changed tab => { self.scroll-to(0px); }
+
+              content-h: content.preferred-height;
+              drags: false;
+              content := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                // Not the scroll area's inner width: the bar would change the height that decides about the bar.
+                width: scroll.width;
+                height: self.preferred-height;
+                padding: 16px;
+                spacing: 12px;
+                if SettingsBridge.is-shortcuts: ShortcutEditor { list-height: 366px; }
+                if !SettingsBridge.is-shortcuts: VerticalLayout {
+                  spacing: 12px;
+                  for card in SettingsBridge.cards: CardView { card: card; }
+                }
+              }
+            }
+          }
+        }
+
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+
+        HorizontalLayout {
+          padding: 16px;
+          padding-top: 12px;
+          spacing: 8px;
+          Text {
+            horizontal-stretch: 1;
+            text: SettingsBridge.scope-detail;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-11;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+          }
+          if SettingsBridge.is-shortcuts: UiButton {
+            text: "Reset Defaults";
+            variant: "ghost";
+            size: "sm";
+            clicked => { ShortcutsBridge.reset-clicked(); }
+          }
+          cancel-button := UiButton {
+            text: "Cancel";
+            size: "sm";
+            clicked => { SettingsBridge.closed(); }
+          }
+          UiButton {
+            text: "Apply";
+            size: "sm";
+            disabled: !SettingsBridge.has-changes;
+            clicked => { SettingsBridge.apply-clicked(); }
+          }
+          ok-button := UiButton {
+            text: "OK";
+            variant: "primary";
+            size: "sm";
+            clicked => { SettingsBridge.ok-clicked(); }
+          }
+        }
+      }
+    }
+
+    FocusScope {
+      width: 1px;
+      height: 1px;
+      focus-on-click: false;
+      focus-gained => { close-focus.focus(); }
+    }
+  }
+}
+
+export component SettingsDialog inherits Rectangle {
+  in property <bool> covered;
+
+  if SettingsBridge.open: SettingsForm {
+    width: root.width;
+    height: root.height;
+    covered: root.covered;
+  }
+}
