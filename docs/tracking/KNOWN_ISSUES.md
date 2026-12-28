@@ -57,14 +57,12 @@ I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 202
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
 
-### I19. Output, Stage and Confidence windows do not open
+### I19. Stage and Confidence windows do not open
 
-- **Steps**: click Output, Stage or Confidence in the title bar, press F2 to F4, or use the Window menu.
+- **Steps**: click Stage or Confidence in the title bar, press F3 or F4, or use the Window menu.
 - **Expected**: the window opens on its display and the button shows a lit dot.
-- **Actual**: an error toast; no window opens.
-- **Cause**: the app has no code for `toggleWindow`, so the call returns "Port not wired: toggleWindow"
-  ([app.rs](../../crates/core/src/ports/app.rs) line 42). The windows are Phase 2 work
-  ([PLAN-stage.md](../wire/PLAN-stage.md)).
+- **Actual**: the message "The Stage window is not built yet."; no window opens. Planned for steps 17 and 18.
+- The Output window (F2) was part of this entry; it is built and was checked by the user on 2026-12-28.
 - **Blocks**: M1-3.
 
 ### I21. A video in the Service Plan has no player
@@ -92,6 +90,14 @@ I19 to I24 come from the comparison of every manual test with the React code on 
 ### I24. Small parts of the main window are missing
 
 - **Title bar**: no "Clicker blocked" / "Clicker ignored" badge when clicker rejection is on.
+
+### I28. A thread of the AMD graphics driver sometimes uses a whole processor core
+
+- **Seen** 2026-12-27 on the maintainer's PC: after the first click, a thread started by `amdxc64.dll` often runs at 100 %
+  while the app does nothing. In other runs it does not happen.
+- The last commit before step 12 does it too, with only the Control window. With Slint's software drawing
+  (`SLINT_BACKEND=winit-skia-software`) the app uses 1 %.
+- **Not known**: the exact cause, and whether another driver version or OpenGL drawing avoids it.
 
 ## Not built yet
 

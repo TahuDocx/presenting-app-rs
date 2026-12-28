@@ -2,6 +2,8 @@
 //! Layer: ui  Rank: 4 (see `ui::bind`)
 //! Invariant: every button changes the output state; the panel shows only what that state says.
 
+use std::cell::Cell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -9,12 +11,15 @@ use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageFrame, StageRenderHost};
 use presenting_core::types::{AudioStatus, OutputState, ShowState};
-use slint::{ComponentHandle, Image, SharedPixelBuffer, Timer, TimerMode};
+use slint::{
+  ComponentHandle, Image, PhysicalSize, RenderingState, Rgba8Pixel, SharedPixelBuffer, Timer,
+  TimerMode,
+};
 
 use super::Studio;
 use crate::state::control::ControlState;
 use crate::state::output::{ClearLayerTarget, ScreenTarget};
-use crate::{ControlWindow, PreviewBridge};
+use crate::{ControlWindow, DisplayWindow, PreviewBridge};
 
 /// Connect the panel's callbacks and the transport of the window.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
@@ -96,10 +101,88 @@ pub(super) fn is_clear_active(state: &ControlState) -> bool {
 /// Time between two frames of a fade or a video.
 pub(super) const FRAME_TIME: Duration = Duration::from_millis(16);
 
-/// The renderer behind the preview picture and the width it drew last.
+/// How long a new picture waits for a window that is not drawn, for example a minimized one.
+const PATIENCE: Duration = Duration::from_millis(250);
+
+/// Whether a window has drawn the last picture it got. Without waiting, a busy window falls some
+/// pictures behind: nobody sees those, and they hold every buffer.
+#[derive(Default)]
+struct Pace {
+  /// Slint tells when the window was drawn; the headless backend does not, and nothing waits there.
+  is_watched: bool,
+  /// When the picture was sent that the window has not drawn yet.
+  sent_ms: Rc<Cell<Option<i64>>>,
+  /// A newer picture waits for the window.
+  is_behind: Rc<Cell<bool>>,
+}
+
+impl Pace {
+  /// Listens to `window` from the first call on; `again` runs once it is ready for a waiting picture.
+  fn watch(&mut self, window: &slint::Window, again: &Rc<dyn Fn()>) {
+    if self.is_watched {
+      return;
+    }
+    let (sent_ms, is_behind) = (Rc::clone(&self.sent_ms), Rc::clone(&self.is_behind));
+    let again = Rc::clone(again);
+    let watched = window.set_rendering_notifier(move |step, _| {
+      if matches!(step, RenderingState::AfterRendering) {
+        sent_ms.set(None);
+        if is_behind.get() {
+          let again = Rc::clone(&again);
+          Timer::single_shot(Duration::ZERO, move || again()); // not while the window is drawn
+        }
+      }
+    });
+    self.is_watched = watched.is_ok();
+  }
+
+  fn sent(&self, now_ms: i64) {
+    self.sent_ms.set(self.is_watched.then_some(now_ms));
+  }
+
+  fn is_waiting(&self, now_ms: i64) -> bool {
+    let sent_ms = self.sent_ms.get();
+    sent_ms.is_some_and(|sent_ms| now_ms - sent_ms < PATIENCE.as_millis() as i64)
+  }
+}
+
+/// One place that shows the stage, with its last picture.
+#[derive(Default)]
+struct Screen {
+  /// Width of the last picture; 0 while the place is not on screen.
+  width: u32,
+  picture: Picture,
+  pace: Pace,
+}
+
+impl Screen {
+  /// The picture to show now at `width` pixels, or `None` to keep the last one.
+  fn next(
+    &mut self,
+    host: &mut dyn StageRenderHost,
+    now_ms: i64,
+    width: u32,
+    is_due: bool,
+  ) -> Option<Image> {
+    let was_behind = self.pace.is_behind.get();
+    let is_behind = width > 0 && (was_behind || is_due || width != self.width);
+    self.width = width;
+    if !is_behind || self.pace.is_waiting(now_ms) {
+      self.pace.is_behind.set(is_behind);
+      return None;
+    }
+    self.pace.is_behind.set(false);
+    self.pace.sent(now_ms);
+    Some(self.picture.next(&host.render(now_ms, width)))
+  }
+}
+
+/// The renderer behind the preview and the Output window. One for both: they show the same moment, and
+/// a video is read once.
 pub(super) struct PreviewStage {
   host: Box<dyn StageRenderHost>,
-  width: u32,
+  preview: Screen,
+  output: Option<(slint::Weak<DisplayWindow>, Screen)>,
   /// Clock of the fades: the system clock can jump.
   start: Instant,
   /// Runs only while something moves.
@@ -110,23 +193,39 @@ impl PreviewStage {
   pub(super) fn new(host: Box<dyn StageRenderHost>) -> Self {
     Self {
       host,
-      width: 0,
+      preview: Screen::default(),
+      output: None,
       start: Instant::now(),
       timer: Timer::default(),
     }
   }
 
-  /// Bring the picture up to date and, while it moves, call `again` for the next frame.
+  /// Draw for `output` too from now on, or no longer.
+  pub(super) fn set_output(&mut self, output: Option<&DisplayWindow>) {
+    self.output = output.map(|window| (window.as_weak(), Screen::default()));
+  }
+
+  /// Bring the pictures up to date and, while it moves, call `again` for the next frame.
   pub(super) fn show(
     &mut self,
     window: &ControlWindow,
     output: &OutputState,
-    again: impl FnMut() + 'static,
+    again: &Rc<dyn Fn()>,
   ) {
-    self.draw(window, output);
-    let is_moving = self.host.is_playing() || self.host.needs_frame(self.now_ms());
+    self.draw(window, output, again);
+    let output = self.output.as_ref();
+    let output_is_behind = output.map(|(_, screen)| screen.pace.is_behind.get());
+    let is_behind = self.preview.pace.is_behind.get() || output_is_behind == Some(true);
+    let is_moving = is_behind || self.host.is_playing() || self.host.needs_frame(self.now_ms());
+    let interval = next_look(self.preview.pace.is_behind.get(), output_is_behind);
     match (is_moving, self.timer.running()) {
-      (true, false) => self.timer.start(TimerMode::Repeated, FRAME_TIME, again),
+      (true, false) => {
+        let again = Rc::clone(again);
+        self
+          .timer
+          .start(TimerMode::Repeated, interval, move || again());
+      }
+      (true, true) if self.timer.interval() != interval => self.timer.set_interval(interval),
       (false, true) => self.timer.stop(),
       _ => {}
     }
@@ -136,22 +235,34 @@ impl PreviewStage {
     i64::try_from(self.start.elapsed().as_millis()).unwrap_or(i64::MAX)
   }
 
-  /// Draw `output` as wide as the panel shows it, unless the last picture is still right.
-  fn draw(&mut self, window: &ControlWindow, output: &OutputState) {
+  /// Draw `output` as wide as the panel and the Output window show it, unless their last picture is
+  /// still right.
+  fn draw(&mut self, window: &ControlWindow, output: &OutputState, again: &Rc<dyn Fn()>) {
     let now_ms = self.now_ms();
     let bridge = window.global::<PreviewBridge>();
     let width = bridge.get_stage_width() * window.window().scale_factor();
-    let width = width.round() as u32;
-    if width == 0 {
-      return; // the panel is not on screen
-    }
-    self.host.set_state(output);
-    if width == self.width && !self.host.needs_frame(now_ms) {
+    let width = width.round() as u32; // 0 while the panel is not on screen
+    let output_window = self.output.as_mut();
+    let output_window = output_window.and_then(|(weak, screen)| Some((weak.upgrade()?, screen)));
+    let output_width = output_window
+      .as_ref()
+      .map_or(0, |(window, _)| fitting_width(window.window().size()));
+    if width == 0 && output_width == 0 {
       return;
     }
-    self.width = width;
-    let frame = self.host.render(now_ms, width);
-    bridge.set_frame(to_image(&frame));
+    self.host.set_state(output);
+    let is_due = self.host.needs_frame(now_ms); // asked once: the first picture answers it
+    let host = self.host.as_mut();
+    if let Some((window, screen)) = output_window {
+      screen.pace.watch(window.window(), again);
+      if let Some(picture) = screen.next(host, now_ms, output_width, is_due) {
+        window.set_frame(picture);
+      }
+    }
+    self.preview.pace.watch(window.window(), again);
+    if let Some(picture) = self.preview.next(host, now_ms, width, is_due) {
+      bridge.set_frame(picture);
+    }
   }
 
   /// The renderer, for the slide cards.
@@ -160,10 +271,63 @@ impl PreviewStage {
   }
 }
 
+/// Time until the pictures are looked at again while something moves. `output` is `None` while the window
+/// is closed.
+///
+/// A window that is behind calls when it is ready. A quick timer would hold it up: Windows draws a window
+/// only when no timer is due. One window that is never drawn, for example a minimized one, must not slow
+/// the other one down.
+fn next_look(preview_is_behind: bool, output_is_behind: Option<bool>) -> Duration {
+  if preview_is_behind && output_is_behind != Some(false) {
+    PATIENCE
+  } else {
+    FRAME_TIME
+  }
+}
+
+/// Width of the largest 16:9 picture inside a window of this size.
+fn fitting_width(size: PhysicalSize) -> u32 {
+  let by_height = u64::from(size.height) * 16 / 9;
+  size.width.min(u32::try_from(by_height).unwrap_or(u32::MAX))
+}
+
 /// `frame` as a picture for Slint.
 pub(super) fn to_image(frame: &StageFrame) -> Image {
-  let pixels = SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height);
-  Image::from_rgba8_premultiplied(pixels)
+  Image::from_rgba8_premultiplied(to_pixels(frame))
+}
+
+fn to_pixels(frame: &StageFrame) -> SharedPixelBuffer<Rgba8Pixel> {
+  SharedPixelBuffer::clone_from_slice(&frame.rgba, frame.width, frame.height)
+}
+
+/// Buffers of a `Picture`, 8 MB each for full HD: the picture on screen, the one before it, one to fill.
+const BUFFERS: usize = 3;
+
+/// A picture that changes all the time. It fills its buffers in turn: Slint holds a picture until the
+/// window is drawn again (see `Pace`). Writing into a buffer that is still held copies
+/// it first, which takes 50 ms for full HD in a build without optimization; a free one takes 0.2 ms.
+#[derive(Default)]
+struct Picture {
+  /// The oldest first.
+  buffers: VecDeque<SharedPixelBuffer<Rgba8Pixel>>,
+}
+
+impl Picture {
+  /// `frame` for Slint. Images given out before keep their pixels.
+  fn next(&mut self, frame: &StageFrame) -> Image {
+    let size = (frame.width, frame.height);
+    let is_full = self.buffers.len() == BUFFERS;
+    let oldest = is_full.then(|| self.buffers.pop_front()).flatten();
+    let pixels = match oldest.filter(|spare| (spare.width(), spare.height()) == size) {
+      Some(mut spare) => {
+        spare.make_mut_bytes().copy_from_slice(&frame.rgba);
+        spare
+      }
+      None => to_pixels(frame),
+    };
+    self.buffers.push_back(pixels.clone());
+    Image::from_rgba8_premultiplied(pixels)
+  }
 }
 
 /// Copy the state to the panel's properties.
@@ -196,4 +360,116 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_show_state(screen.into());
   let slides = build_flat_deck_slides(state.active_deck.as_ref());
   bridge.set_has_slides(!slides.is_empty());
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_changing_picture_shows_each_frame_and_leaves_the_earlier_ones_alone() {
+    let mut picture = Picture::default();
+    // The size changes in the middle; every buffer is used twice in each size.
+    let frames: Vec<(u8, u32)> = (1..=24)
+      .map(|value| (value, if value < 13 { 32 } else { 16 }))
+      .collect();
+    let images: Vec<Image> = frames
+      .iter()
+      .map(|(value, width)| {
+        let mut frame = StageFrame::black(*width);
+        frame.rgba.fill(*value);
+        picture.next(&frame)
+      })
+      .collect();
+    for ((value, width), image) in frames.iter().zip(&images) {
+      let pixels = image.to_rgba8_premultiplied().unwrap();
+      assert_eq!(pixels.width(), *width);
+      assert!(pixels.as_bytes().iter().all(|byte| byte == value));
+    }
+  }
+
+  /// Notes the time of every picture it draws.
+  #[derive(Default)]
+  struct FakeStage(Vec<i64>);
+
+  impl StageRenderHost for FakeStage {
+    fn set_state(&mut self, _state: &OutputState) {}
+    fn set_clock(&mut self, _clock: presenting_core::stage_host::WallClock) {}
+    fn needs_frame(&self, _now_ms: i64) -> bool {
+      false
+    }
+    fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
+      self.0.push(now_ms);
+      StageFrame::black(width)
+    }
+    fn render_thumbnail(
+      &mut self,
+      _state: &OutputState,
+      width: u32,
+    ) -> presenting_core::stage_host::Thumbnail {
+      presenting_core::stage_host::Thumbnail {
+        frame: StageFrame::black(width),
+        is_complete: true,
+      }
+    }
+    fn thumbnails_changed(&mut self) -> bool {
+      false
+    }
+  }
+
+  #[test]
+  fn a_new_picture_waits_until_the_last_one_was_drawn() {
+    let mut host = FakeStage::default();
+    let mut screen = Screen::default();
+    screen.pace.is_watched = true;
+    let was_drawn = Rc::clone(&screen.pace.sent_ms);
+    let mut next = |now, width, is_due| screen.next(&mut host, now, width, is_due).is_some();
+
+    assert!(next(0, 32, false), "the first picture");
+    assert!(!next(16, 32, true), "the window has not drawn it yet");
+    assert!(!next(32, 32, false));
+    was_drawn.set(None);
+    assert!(next(48, 32, false), "the change from before is not lost");
+    was_drawn.set(None);
+    assert!(!next(64, 32, false), "nothing changed");
+
+    // A minimized window is never drawn: go on slowly.
+    assert!(next(80, 32, true));
+    assert!(!next(329, 32, true));
+    assert!(next(330, 32, false));
+
+    // Off screen nothing is drawn or awaited; back on screen it shows the present state.
+    was_drawn.set(None);
+    assert!(!next(500, 0, true));
+    assert!(next(516, 32, false));
+    assert_eq!(host.0, [0, 48, 80, 330, 516]);
+    assert!(!screen.pace.is_behind.get());
+  }
+
+  #[test]
+  fn a_minimized_control_window_does_not_slow_the_output_down() {
+    assert_eq!(next_look(true, Some(false)), FRAME_TIME);
+    assert_eq!(next_look(false, Some(true)), FRAME_TIME);
+    assert_eq!(next_look(true, Some(true)), PATIENCE);
+    assert_eq!(next_look(true, None), PATIENCE);
+    assert_eq!(next_look(false, None), FRAME_TIME);
+  }
+
+  #[test]
+  fn a_picture_uses_its_buffers_again_while_the_last_ones_are_still_held() {
+    let mut picture = Picture::default();
+    let mut places = Vec::new();
+    let mut shown = Vec::new();
+    for _ in 0..=2 * BUFFERS {
+      let image = picture.next(&StageFrame::black(32));
+      places.push(image.to_rgba8_premultiplied().unwrap().as_bytes().as_ptr());
+      shown.push(image);
+      if shown.len() == BUFFERS {
+        shown.remove(0);
+      }
+    }
+    assert_eq!(places[..BUFFERS], places[BUFFERS..2 * BUFFERS]);
+    assert_eq!(places[0], places[2 * BUFFERS]);
+  }
 }

@@ -31,6 +31,7 @@ use presenting_core::types::{
   BackgroundPriority, InitialOutputMode, OutputState, create_initial_output_state,
   resolve_empty_background, resolve_logo_media,
 };
+use presenting_core::workspace::{WindowKind, WindowsOpenPatch, WindowsOpenState};
 use presenting_infra::config::{load_library_settings, load_machine_settings};
 use presenting_infra::lock::{LockOptions, acquire_library_lock, current_host, current_user};
 use presenting_infra::paths::{DataPaths, resolve_data_paths};
@@ -50,6 +51,8 @@ pub enum BackendEvent {
   RemoteCommand(RemoteCommand),
   /// `remote:status`.
   RemoteStatus(RemoteServerStatus),
+  /// `windows:state`: a display window was closed by the system.
+  WindowsChanged(WindowsOpenPatch),
   /// `window:closeRequested`: ask the user before closing.
   CloseRequested,
 }
@@ -94,6 +97,16 @@ pub trait DesktopShell: Send + Sync {
   fn toggle_maximized(&self) {}
   /// Close the control window and end the app.
   fn quit(&self) {}
+  /// Open the display window `kind` when it is closed, close it when it is open; true when it is open
+  /// now. `monitor` is the display the user chose for it.
+  ///
+  /// # Errors
+  /// Returns `Internal` when the window cannot be created.
+  fn toggle_window(&self, _kind: WindowKind, _monitor: Option<&str>) -> AppResult<bool> {
+    not_wired("toggleWindow")
+  }
+  /// Put the display window `kind` on its display again, when it is open.
+  fn place_window(&self, _kind: WindowKind, _monitor: Option<&str>) {}
   /// Connected displays.
   ///
   /// # Errors
@@ -125,6 +138,7 @@ struct State {
   machine: MachineSettings,
   library: LibrarySettings,
   output: OutputState,
+  windows: WindowsOpenState,
   lock: LibraryLockStatus,
   recovery: Option<RecoverySessionSnapshot>,
   close_guard: CloseGuard,
@@ -268,6 +282,7 @@ impl AppBackend {
     let library = load_library_settings(&paths, lock.read_only)?;
     let state = State {
       output: initial_output(&machine, &library),
+      windows: WindowsOpenState::default(),
       recovery: read_recovery_session(&paths),
       paths,
       machine,

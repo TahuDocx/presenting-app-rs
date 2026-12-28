@@ -1,17 +1,20 @@
-//! app::backend::desktop -- `NativeShell`: file dialogs, file manager, window buttons and displays.
+//! app::backend::desktop -- `NativeShell`: file dialogs, file manager, windows and displays.
 //! Layer: app  Rank: 4 (rfd, slint window; no services)
-//! Invariant: dialogs and `list_displays` run on the UI thread; without a window they still answer.
+//! Invariant: dialogs, `list_displays` and the display windows run on the UI thread; without a window they still answer.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use presenting_core::displays::{DisplayInfo, ScreenRect};
 use presenting_core::error::AppResult;
+use presenting_core::ports::not_wired;
+use presenting_core::workspace::WindowKind;
 use slint::ComponentHandle;
+use slint::winit_030::winit::monitor::MonitorHandle;
 use slint::winit_030::{WinitWindowAccessor, winit};
 
 use super::{DesktopShell, FileFilter};
-use crate::FocusSlot;
+use crate::{FocusSlot, display_windows};
 
 /// Shell of the running app; `window` is filled once the Control window exists.
 pub struct NativeShell {
@@ -31,7 +34,7 @@ fn display_label(index: usize, bounds: ScreenRect, is_primary: bool) -> String {
 }
 
 /// Monitor bounds in logical pixels.
-fn logical_bounds(monitor: &winit::monitor::MonitorHandle) -> ScreenRect {
+fn logical_bounds(monitor: &MonitorHandle) -> ScreenRect {
   let scale = monitor.scale_factor();
   let position = monitor.position().to_logical::<i32>(scale);
   let size = monitor.size().to_logical::<i32>(scale);
@@ -43,7 +46,8 @@ fn logical_bounds(monitor: &winit::monitor::MonitorHandle) -> ScreenRect {
   }
 }
 
-fn list_monitors(window: &winit::window::Window) -> Vec<DisplayInfo> {
+/// The connected displays with their winit handles.
+pub(crate) fn list_monitors(window: &winit::window::Window) -> Vec<(DisplayInfo, MonitorHandle)> {
   let primary = window.primary_monitor();
   window
     .available_monitors()
@@ -51,15 +55,17 @@ fn list_monitors(window: &winit::window::Window) -> Vec<DisplayInfo> {
     .map(|(index, monitor)| {
       let bounds = logical_bounds(&monitor);
       let is_primary = primary.as_ref() == Some(&monitor);
-      DisplayInfo {
+      let info = DisplayInfo {
         // On Windows a device path such as `\\.\DISPLAY1`: stable, but no label for people.
         id: monitor.name().unwrap_or_else(|| (index + 1).to_string()),
         label: display_label(index, bounds, is_primary),
         bounds,
-        // shortcut: winit has no work area; use the real one once windowed outputs exist.
+        // shortcut: winit has no work area. A windowed output is 540 px high in the middle of the
+        // display, so it stays clear of the taskbar anyway.
         work_area: bounds,
         is_primary,
-      }
+      };
+      (info, monitor)
     })
     .collect()
 }
@@ -171,12 +177,26 @@ impl DesktopShell for NativeShell {
     });
   }
 
+  fn toggle_window(&self, _kind: WindowKind, monitor: Option<&str>) -> AppResult<bool> {
+    match display_windows::current() {
+      Some(windows) => windows.toggle(monitor),
+      None => not_wired("toggleWindow"),
+    }
+  }
+
+  fn place_window(&self, _kind: WindowKind, monitor: Option<&str>) {
+    if let Some(windows) = display_windows::current() {
+      windows.place(monitor);
+    }
+  }
+
   fn list_displays(&self) -> AppResult<Vec<DisplayInfo>> {
     // Empty until the window opens; `wiring` asks again then.
     let displays = self
       .window_now()
       .and_then(|window| window.window().with_winit_window(list_monitors));
-    Ok(displays.unwrap_or_default())
+    let displays = displays.unwrap_or_default().into_iter();
+    Ok(displays.map(|(info, _)| info).collect())
   }
 }
 

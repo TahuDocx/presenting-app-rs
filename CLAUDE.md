@@ -151,6 +151,15 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   failed in the full run while the PC was busy.
 - 2026-12-27: Before `git add -f` on an ignored folder, print the list of new files and stop above ~10. Why: Windows had
   emptied the temp folder; my rewritten `save_wire.sh` put 1,200 log files on the `wire` branch (local, redone).
+- 2026-12-27: A second window is checked in the real app for (1) who has the keyboard after it opens, and after its display
+  goes and comes back (a test build can call the only display a projector), and (2) pictures per second at 1920 px in the
+  dev build that the user runs. Reuse Slint pixel buffers: a new full HD one takes 19 ms there, a used one 0.2 ms, one that
+  the window still holds 50 ms. (3) Measure fades, video to video, 24 to
+  60 fps and Control minimized, and count what the window drew (`AfterRendering`), not what was prepared. A quick timer
+  makes it worse: Windows draws a window only when no timer is due. Why: 1350
+  tests were green while Output took the keys from Control on replug, and every fade paused for 60 ms after hand-over.
+- 2026-12-27: Read "commits ahead" from `git status -sb` when I state it, never from a summary. Why: I said 14, it was 16;
+  another session had committed two.
 - 2026-12-22: Compare CPU blend speed only with source and target in the same pixel order, and crop layers
   to the drawn rows. Why: the first stage spike blended BGRA layers into an RGBA frame, full size: 52 fps
   instead of 96.

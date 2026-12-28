@@ -1584,3 +1584,27 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: User requested stopping after Step 5 with no further wiring and no commit/push.
 - **Positives / What Went Well**: Switching after card `260` from full `wire.py` (~20 min/card) to targeted single-binary TDD + `wire.py` lint/doc/fmt/status helpers + milestone gates cut execution time drastically while preserving 100% of red-before-green, doc, allow, and workspace-test checks. Caught MSVC `vswhere.exe` sandbox gap (`vcvars64.bat`) and `[System.IO.File]::Copy` stale-mtime trap early.
 - **Next Steps**: Wait for user review, real-window checks, and commit instructions.
+
+## 2026-12-27 (Audience Output window)
+- **Category**: Feature, Performance, Test
+- **Feature / Function**: Output window (M7): title bar button, F2, Window menu, display choice.
+- **Problem / Request**: User: step 12 of the fix plan (I19, Output only).
+- **Goal**: Output opens full screen on a second display, or as a movable 16:9 window, and shows what is live, as in React.
+- **Details**:
+  - Without a second display it opens 960 x 540 in the middle of the main one and can be dragged. Mouse pointer is hidden.
+  - The list of displays is compared once a second: unplugged, the window moves to the main display; plugged in again, it
+    fills the display again. A choice in Window > Output Display takes effect at once. Control keeps the keyboard.
+  - Closing it from the system turns the button off. Closing the app closes it. Stage and Confidence say "not built yet".
+  - One renderer draws for the preview and the window; a video is read once. Text layers of both sizes are kept.
+  - Pictures reuse three buffers, and a new one waits until the window has drawn the last one. Before, every fade had
+    pauses of about 60 ms (a copy into a buffer still in use), found when the user asked about dropped frames.
+  - Pictures that the Output window really drew, full HD, development build: text fades 58 to 65 per second; video of 24,
+    25, 30, 50 and 60 per second: 24.1, 25.1, 30.0, 49.4 and 48.3; video to video 23 to 31 (13 to 25 before), no black.
+  - 34 manual cases (M7 to SR) copied from the React app, unticked.
+  - Checked in the real window, also with a test build that treated the only display as a projector: full screen, unplug,
+    plug in again, video with lyrics at 30 pictures per second. 1352 tests passed, 0 failed; clippy clean.
+- **Gaps Still Existing**: 60 per second video and video to video fades lose pictures; the first picture of a new text takes about 40 ms in the development build; no real second display was connected; the 16:9 shape is not kept while an edge is dragged (black
+  bars instead); telling the phones that Output is open has no test in the app crate; I28 (AMD driver thread).
+- **Why the Gap**: one display on this PC; winit has no lock for a window's shape.
+- **Positives / What Went Well**: the projector test build found the lost keyboard before the user did.
+- **Next Steps**: M7-1 and M7-2 checked by the user on 2026-12-28; step 13 (template editor) follows.

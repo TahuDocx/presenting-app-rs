@@ -4,6 +4,7 @@
 //!   `PRESENTING_APP_E2E=1`.
 
 pub mod backend;
+mod display_windows;
 pub mod single_instance;
 pub mod startup;
 mod wiring;

@@ -22,9 +22,9 @@ use presenting_ui::{ControlHandle, ControlWindow};
 use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
 
-use crate::FocusSlot;
 use crate::backend::desktop::NativeShell;
 use crate::backend::{AppBackend, BackendEvent, BackendOptions};
+use crate::{FocusSlot, display_windows};
 
 /// How long the live sound fades when the operator stops, pauses or replaces it (user, 2026-12-26; React
 /// stops it at once).
@@ -95,8 +95,9 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
 
   let studio = Rc::clone(handle.studio());
   let session = EndSession(Arc::clone(&backend));
+  let windows = display_windows::install(&handle, &backend);
   handle.window().on_backend_event(move || {
-    let _owned = &session;
+    let _owned = (&windows, &session);
     while let Ok(event) = events.try_recv() {
       apply_event(&studio, event);
     }
@@ -162,6 +163,7 @@ fn apply_event(studio: &Studio, event: BackendEvent) {
     BackendEvent::TranscodeProgress(progress) => state.handle_media_transcode_progress(progress),
     BackendEvent::RemoteCommand(command) => state.handle_remote_command(be, &command),
     BackendEvent::RemoteStatus(status) => state.handle_remote_status(status),
+    BackendEvent::WindowsChanged(patch) => state.handle_windows_state(patch),
     BackendEvent::CloseRequested => state.request_app_close_prompt(),
   });
 }
@@ -219,6 +221,7 @@ fn parse_date_offset(text: &str) -> Option<i32> {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
   use super::*;
+  use presenting_core::workspace::WindowKind;
 
   #[test]
   fn wiring_reads_the_utc_offset() {
@@ -260,9 +263,58 @@ mod tests {
     apply_event(&studio, BackendEvent::CloseRequested);
     assert!(handle.window().get_danger_open());
 
+    // The Output window opens, gets the picture of the preview's renderer, and closes with the toggle.
+    let toggle = || studio.dispatch(|state, be| state.toggle_output_window(be, WindowKind::Output));
+    toggle();
+    let output = display_windows::current().unwrap().output_window().unwrap();
+    assert!(studio.state().outputs_open.output);
+    assert_eq!(output.get_window_title(), "Audience Output");
+    let frame = output.get_frame().size();
+    assert!(
+      frame.width > 0 && frame.width * 9 == frame.height * 16,
+      "{frame:?}"
+    );
+    toggle();
+    assert!(!studio.state().outputs_open.output);
+    assert!(
+      display_windows::current()
+        .unwrap()
+        .output_window()
+        .is_none()
+    );
+
+    let pixels = || output.get_frame().to_rgba8_premultiplied().unwrap();
+    let last = pixels();
+    studio.dispatch(|state, be| {
+      let logo = presenting_ui::state::output::ScreenTarget::Logo;
+      state.output.toggle_screen_override(be, logo);
+    });
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
+    studio.tick();
+    assert!(
+      pixels().as_bytes() == last.as_bytes(),
+      "no frames after closing"
+    );
+
+    // Closed by the system.
+    toggle();
+    let output = display_windows::current().unwrap().output_window().unwrap();
+    output
+      .window()
+      .dispatch_event(slint::platform::WindowEvent::CloseRequested);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+    handle.window().invoke_backend_event();
+    assert!(!studio.state().outputs_open.output);
+    drop(output);
+    toggle(); // open while the app ends
+
     let backend = Rc::downgrade(&studio);
     drop(studio);
     drop(handle);
     assert!(backend.upgrade().is_none(), "the window owns the session");
+    assert!(
+      display_windows::current().is_none(),
+      "and the Output window"
+    );
   }
 }

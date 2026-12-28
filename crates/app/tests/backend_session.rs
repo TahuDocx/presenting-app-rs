@@ -6,6 +6,7 @@ mod support;
 use presenting_app::backend::BackendEvent;
 use presenting_core::ports::Backend;
 use presenting_core::recovery::RecoverySessionSnapshot;
+use presenting_core::workspace::{WindowKind, WindowsOpenPatch};
 use serde_json::json;
 use support::{Fixture, assert_locked};
 
@@ -37,6 +38,7 @@ fn appsession_window_calls_and_monitors() {
 
   let machine = be.set_output_display(Some("2")).unwrap();
   assert_eq!(machine.output_monitor.as_deref(), Some("2"));
+  assert_eq!(fx.take_calls(), ["place_window Output Some(\"2\")"]);
   be.set_stage_display(Some("3")).unwrap();
   let machine = be.set_confidence_display(Some("4")).unwrap();
   assert_eq!(machine.stage_monitor.as_deref(), Some("3"));
@@ -45,6 +47,49 @@ fn appsession_window_calls_and_monitors() {
     be.set_output_display(Some("")).unwrap().output_monitor,
     None
   );
+}
+
+#[test]
+fn appsession_opens_places_and_closes_the_output_window() {
+  let fx = Fixture::new();
+  let be: &dyn Backend = &*fx.backend;
+  let output = |open| WindowsOpenPatch {
+    output: Some(open),
+    ..WindowsOpenPatch::default()
+  };
+  assert_eq!(be.toggle_window(WindowKind::Output).unwrap(), output(true));
+  assert_eq!(be.toggle_window(WindowKind::Output).unwrap(), output(false));
+  be.set_output_display(Some("2")).unwrap();
+  be.toggle_window(WindowKind::Output).unwrap();
+  fx.backend.place_windows();
+  assert_eq!(
+    fx.take_calls(),
+    [
+      "toggle_window Output None",
+      "toggle_window Output None",
+      "place_window Output Some(\"2\")",
+      "toggle_window Output Some(\"2\")",
+      "place_window Output Some(\"2\")",
+    ]
+  );
+
+  // The system closed it: the state must hear about it.
+  assert_eq!(fx.take_events(), []);
+  fx.backend.window_closed(WindowKind::Output);
+  assert_eq!(
+    fx.take_events(),
+    [BackendEvent::WindowsChanged(output(false))]
+  );
+
+  for kind in [WindowKind::Stage, WindowKind::Confidence] {
+    let err = be.toggle_window(kind).unwrap_err();
+    assert!(
+      err.message.ends_with("is not built yet."),
+      "{}",
+      err.message
+    );
+  }
+  assert_eq!(fx.take_calls(), [""; 0]);
 }
 
 #[test]

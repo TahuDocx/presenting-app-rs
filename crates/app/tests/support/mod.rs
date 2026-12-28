@@ -3,16 +3,19 @@
 
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use presenting_app::backend::{AppBackend, BackendEvent, BackendOptions, DesktopShell, FileFilter};
 use presenting_core::error::{AppErrorCode, AppResult};
+use presenting_core::workspace::WindowKind;
 
 /// Shell that records every call and answers dialogs with `answer`.
 #[derive(Default)]
 pub struct FakeShell {
   pub calls: Mutex<Vec<String>>,
   pub answer: Mutex<Option<PathBuf>>,
+  pub toggles: AtomicUsize,
 }
 
 impl FakeShell {
@@ -72,6 +75,15 @@ impl DesktopShell for FakeShell {
   }
   fn quit(&self) {
     self.note("quit".to_string());
+  }
+  /// Opens at the first call, closes at the second, and so on.
+  fn toggle_window(&self, kind: WindowKind, monitor: Option<&str>) -> AppResult<bool> {
+    self.note(format!("toggle_window {kind:?} {monitor:?}"));
+    let calls = self.toggles.fetch_add(1, Ordering::Relaxed);
+    Ok(calls.is_multiple_of(2))
+  }
+  fn place_window(&self, kind: WindowKind, monitor: Option<&str>) {
+    self.note(format!("place_window {kind:?} {monitor:?}"));
   }
 }
 

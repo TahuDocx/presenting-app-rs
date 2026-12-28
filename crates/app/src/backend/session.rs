@@ -15,7 +15,7 @@ use presenting_core::ports::app::AppPort;
 use presenting_core::ports::backup::BackupPort;
 use presenting_core::recovery::RecoverySessionSnapshot;
 use presenting_core::settings::MachineSettings;
-use presenting_core::workspace::AppInfo;
+use presenting_core::workspace::{AppInfo, WindowKind, WindowsOpenPatch};
 use presenting_infra::config::load_library_settings;
 use presenting_infra::lock::{current_host, refresh_library_lock, release_library_lock};
 use presenting_services::backup::{self, BackupClock};
@@ -105,6 +105,45 @@ impl AppBackend {
     release_library_lock(&paths.library_lock, own_pid(), &current_host());
   }
 
+  /// Put the open display windows where they belong; call it when the displays changed.
+  pub fn place_windows(&self) {
+    let monitor = self.core.state().machine.output_monitor.clone();
+    self
+      .shell
+      .place_window(WindowKind::Output, monitor.as_deref());
+  }
+
+  /// The system closed the display window `kind`.
+  ///
+  /// # Side Effects
+  /// Sends `BackendEvent::WindowsChanged`; phones see it too.
+  pub fn window_closed(&self, kind: WindowKind) {
+    let patch = self.note_window(kind, false);
+    self.core.emit(BackendEvent::WindowsChanged(patch));
+  }
+
+  /// Remember whether a display window is open and tell the phones; returns the change.
+  fn note_window(&self, kind: WindowKind, is_open: bool) -> WindowsOpenPatch {
+    let mut patch = WindowsOpenPatch::default();
+    let open = {
+      let windows = &mut self.core.state().windows;
+      let (window, change) = match kind {
+        WindowKind::Output => (&mut windows.output, &mut patch.output),
+        WindowKind::Stage => (&mut windows.stage, &mut patch.stage),
+        WindowKind::Confidence => (&mut windows.confidence, &mut patch.confidence),
+      };
+      *window = is_open;
+      *change = Some(is_open);
+      *windows
+    };
+    self.remote().set_outputs_open(WindowsOpenPatch {
+      output: Some(open.output),
+      stage: Some(open.stage),
+      confidence: Some(open.confidence),
+    });
+    patch
+  }
+
   /// Save one monitor choice; an empty id clears it.
   fn set_monitor(&self, key: &str, display_id: Option<&str>) -> AppResult<MachineSettings> {
     self.patch_machine(&json!({ key: display_id.filter(|id| !id.is_empty()) }))
@@ -166,12 +205,28 @@ impl AppPort for AppBackend {
     Ok(())
   }
 
+  fn toggle_window(&self, kind: WindowKind) -> AppResult<WindowsOpenPatch> {
+    let not_built = |name| {
+      let message = format!("The {name} window is not built yet.");
+      Err(AppError::new(AppErrorCode::Internal, message))
+    };
+    let monitor = match kind {
+      WindowKind::Output => self.core.state().machine.output_monitor.clone(),
+      WindowKind::Stage => return not_built("Stage"),
+      WindowKind::Confidence => return not_built("Confidence"),
+    };
+    let is_open = self.shell.toggle_window(kind, monitor.as_deref())?;
+    Ok(self.note_window(kind, is_open))
+  }
+
   fn list_displays(&self) -> AppResult<Vec<DisplayInfo>> {
     self.shell.list_displays()
   }
 
   fn set_output_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor("outputMonitor", display_id)
+    let machine = self.set_monitor("outputMonitor", display_id)?;
+    self.place_windows();
+    Ok(machine)
   }
 
   fn set_stage_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {

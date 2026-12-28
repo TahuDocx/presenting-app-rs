@@ -16,9 +16,9 @@ use presenting_core::stage_host::{StageRenderHost, WallClock};
 use presenting_core::video::ClipPlayer;
 use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
-use crate::ControlWindow;
 use crate::generated::UiContextMenuItem;
 use crate::state::control::ControlState;
+use crate::{ControlWindow, DisplayWindow};
 
 mod bible;
 mod collections;
@@ -229,6 +229,25 @@ impl Studio {
     }
   }
 
+  /// Show the live stage in `output` too from now on, or no longer. Call it after `set_stage`.
+  ///
+  /// # Side Effects
+  /// Draws the window's first picture.
+  pub fn set_output_window(&self, output: Option<&DisplayWindow>) {
+    if let Some(output) = output {
+      let me = self.me.clone();
+      output.on_resized(move || {
+        if let Some(studio) = me.upgrade() {
+          studio.draw_stage();
+        }
+      });
+    }
+    if let Some(stage) = self.stage.borrow_mut().as_mut() {
+      stage.set_output(output);
+    }
+    self.draw_stage();
+  }
+
   /// Picture of slide card `index`, `width` pixels wide; empty without a renderer.
   fn card_picture(&self, index: usize, width: u32) -> slint::Image {
     let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
@@ -274,11 +293,12 @@ impl Studio {
         utc_offset_minutes: state.utc_offset_minutes,
         uses_12h: timers::USES_12H,
       });
-      stage.show(&window, &state.output.output_state, move || {
+      let again: Rc<dyn Fn()> = Rc::new(move || {
         if let Some(studio) = me.upgrade() {
           studio.draw_stage();
         }
       });
+      stage.show(&window, &state.output.output_state, &again);
     }
   }
 

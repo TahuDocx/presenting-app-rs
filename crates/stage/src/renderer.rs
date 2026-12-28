@@ -46,6 +46,9 @@ const CARD_PICTURE_WIDTH: u32 = 640;
 /// A layer that was drawn once: key, frame width and picture.
 type Drawn = (u64, u32, Image);
 
+/// Text layers to keep: the slide and the one that fades out, for the preview and the Output window.
+const MAX_CONTENT_LAYERS: usize = 4;
+
 /// The state on stage with the fades of its layers.
 struct Shown {
   state: Rc<OutputState>,
@@ -214,12 +217,12 @@ impl StageRenderer {
 
   /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
   fn content_layer(&mut self, key: u64, state: &OutputState, width: u32) -> Option<Image> {
-    let known = self
-      .content_layers
-      .iter()
-      .find(|(known, w, _)| (*known, *w) == (key, width));
-    if let Some((_, _, image)) = known {
-      return Some(image.clone());
+    let mut layers = self.content_layers.iter();
+    if let Some(at) = layers.position(|(known, w, _)| (*known, *w) == (key, width)) {
+      let layer = self.content_layers.remove(at);
+      let image = layer.2.clone();
+      self.content_layers.push(layer); // the last one used comes last
+      return Some(image);
     }
     let size = StageFrame::size(width);
     let size = (size.0 as i32, size.1 as i32);
@@ -353,7 +356,9 @@ impl StageRenderHost for StageRenderer {
     let live = [shown.content.outgoing_key(), Some(shown.keys.content)];
     self
       .content_layers
-      .retain(|(key, w, _)| live.contains(&Some(*key)) && *w == frame.width);
+      .retain(|(key, _, _)| live.contains(&Some(*key)));
+    let too_many = self.content_layers.len().saturating_sub(MAX_CONTENT_LAYERS);
+    self.content_layers.drain(..too_many);
 
     let tools = &mut self.tools;
     let clock = self.clock;
@@ -586,4 +591,60 @@ fn draw_logo(tools: &mut Tools, canvas: &Canvas, state: &OutputState) {
   tools
     .fonts
     .draw(canvas, &text, (left + 58.0, top + 30.0).into());
+}
+
+#[cfg(test)]
+mod tests {
+  use presenting_core::types::{BackgroundPriority, create_initial_output_state};
+
+  use super::*;
+
+  /// Key, width and identity of the kept text layers.
+  fn kept(stage: &StageRenderer) -> Vec<(u64, u32, u32)> {
+    let layers = stage.content_layers.iter();
+    layers
+      .map(|(key, width, image)| (*key, *width, image.unique_id()))
+      .collect()
+  }
+
+  #[test]
+  fn text_layers_of_two_windows_stay_ready_and_old_widths_go() {
+    let mut stage = StageRenderer::new();
+    let mut state = create_initial_output_state(BackgroundPriority::Slide, None, None, None, 0.0);
+    state.template.transition.duration_ms = 300.0;
+    state.content.lines = vec!["one".to_string()];
+    stage.set_state(&state);
+    for width in [480, 160] {
+      stage.render(0, width);
+    }
+    let first = kept(&stage);
+    assert_eq!(first.len(), 2);
+
+    state.content.lines = vec!["two".to_string()];
+    state.rev += 1;
+    stage.set_state(&state);
+    for width in [480, 160] {
+      stage.render(10, width);
+    }
+    let fading = kept(&stage);
+    assert_eq!(fading.len(), 4, "the old and the new slide for each window");
+    assert!(first.iter().all(|layer| fading.contains(layer)));
+    for width in [480, 160] {
+      stage.render(100, width);
+    }
+    let mut same = kept(&stage);
+    same.sort_unstable();
+    let mut fading = fading;
+    fading.sort_unstable();
+    assert_eq!(same, fading, "nothing was drawn again");
+
+    // The window is dragged to another size, step by step.
+    for width in 481..500 {
+      stage.render(2000, width);
+      stage.render(2000, 160);
+    }
+    let after = kept(&stage);
+    assert!(after.len() <= MAX_CONTENT_LAYERS, "{after:?}");
+    assert!(after.iter().any(|(_, width, _)| *width == 160));
+  }
 }

@@ -11,8 +11,8 @@ use std::time::Duration;
 use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail, WallClock};
 use presenting_core::types::OutputState;
 use presenting_ui::bind::Studio;
-use presenting_ui::{ControlWindow, PreviewBridge};
-use slint::{ComponentHandle, LogicalSize};
+use presenting_ui::{ControlWindow, DisplayWindow, PreviewBridge};
+use slint::{ComponentHandle, LogicalSize, PhysicalSize};
 use support::FakeBackend;
 
 /// First line and width of every frame that was drawn.
@@ -151,6 +151,60 @@ fn preview_draws_a_frame_when_the_output_or_the_width_changes() {
   let now = clock.get();
   assert_eq!(now.epoch_ms, 1_766_730_605_000);
   assert_eq!(now.utc_offset_minutes, 420);
+}
+
+#[test]
+fn preview_and_output_window_show_the_same_state_each_at_its_size() {
+  let (window, studio) = open();
+  window.window().set_size(LogicalSize::new(1440.0, 900.0));
+  let settle = || i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+  settle();
+  let frames = Frames::default();
+  let fading = Rc::new(Cell::new(0));
+  studio.set_stage(Box::new(FakeStage {
+    frames: Rc::clone(&frames),
+    state: None,
+    is_stale: false,
+    fading: Rc::clone(&fading),
+    clock: Rc::default(),
+    playing: Rc::default(),
+  }));
+  frames.take();
+
+  let output = DisplayWindow::new().unwrap();
+  output.window().set_size(PhysicalSize::new(1920, 1080));
+  settle();
+  studio.set_output_window(Some(&output));
+  assert_eq!(
+    frames.take(),
+    [(String::new(), 1920)],
+    "only the new window"
+  );
+  let shown = output.get_frame().size();
+  assert_eq!((shown.width, shown.height), (1920, 1080));
+
+  window.invoke_step_slide(1);
+  let line = "Amazing grace how sweet the sound".to_string();
+  let widths = |list: &[u32]| -> Vec<_> { list.iter().map(|w| (line.clone(), *w)).collect() };
+  assert_eq!(frames.take(), widths(&[1920, 254]));
+
+  // The largest 16:9 picture that fits, however the window is dragged.
+  output.window().set_size(PhysicalSize::new(1000, 450));
+  settle();
+  assert_eq!(frames.take(), widths(&[800]));
+  output.window().set_size(PhysicalSize::new(640, 900));
+  settle();
+  assert_eq!(frames.take(), widths(&[640]));
+
+  // Each step of a fade is drawn for both windows.
+  fading.set(2);
+  studio.dispatch(|_, _| {});
+  assert_eq!(frames.take(), widths(&[640, 254]));
+
+  studio.set_output_window(None);
+  window.invoke_step_slide(1);
+  let drawn: Vec<u32> = frames.take().into_iter().map(|(_, width)| width).collect();
+  assert_eq!(drawn, [254], "a closed window gets no more frames");
 }
 
 #[test]
