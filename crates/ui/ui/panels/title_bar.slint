@@ -19,7 +19,12 @@ export component TitleBarPanel inherits Rectangle {
   in-out property <bool> output-open: true;
   in-out property <bool> stage-open: false;
   in-out property <bool> confidence-open: false;
-  in-out property <bool> remote-active: false;
+  in property <bool> remote-active: false; // the server runs
+  in property <int> remote-phones: 0;
+  // The Remote button, for the panel under it
+  out property <length> remote-x: remote-button.absolute-position.x - root.absolute-position.x;
+  out property <length> remote-width: remote-button.width;
+  out property <length> remote-bottom: remote-button.y + remote-button.height;
   in property <bool> clicker-blocked: false;
   in property <bool> clicker-ignored: false;
   callback clicker-clicked();
@@ -152,12 +157,13 @@ export component TitleBarPanel inherits Rectangle {
         }
       }
 
-      UiButton {
+      remote-button := UiButton {
         y: (parent.height - self.height) / 2;
         height: 22px;
         size: "sm";
         variant: "secondary";
         text: root.compact ? "" : "Remote";
+        count: root.remote-active && root.remote-phones > 0 ? root.remote-phones : "";
         reserve-active-width: true;
         secondary-text: true;
         has-icon: true;
@@ -165,10 +171,7 @@ export component TitleBarPanel inherits Rectangle {
         // Like React: no amber fill; an amber dot shows only while the remote server runs.
         has-dot: root.remote-active;
         dot-color: Tokens.accent-default;
-        clicked => {
-          root.remote-active = !root.remote-active;
-          root.toggle-remote();
-        }
+        clicked => { root.toggle-remote(); }
       }
 
       UiButton {

@@ -24,6 +24,7 @@ export component UiButton inherits Rectangle {
   in property <bool> secondary-text: false;
   // Icon after the label (React 'Next >'); pad-x / gap < 0 keep the size defaults.
   in property <bool> icon-trailing: false;
+  in property <string> count: ""; // small number after the label
   in property <length> pad-x: -1px;
   in property <length> gap: -1px;
   in property <length> label-px: -1px; // label font size override (< 0 keeps the size default)
@@ -142,6 +143,29 @@ export component UiButton inherits Rectangle {
             : (root.variant == "ghost" || root.secondary-text)
               ? (root.hovered ? Tokens.text-primary : Tokens.text-secondary)
               : Tokens.text-primary;
+    }
+
+    if root.count != "": Rectangle {
+      min-width: 16px;
+      height: 16px;
+      y: (parent.height - self.height) / 2;
+      border-radius: Tokens.radius-sm;
+      border-width: 1px;
+      border-color: Tokens.accent-default;
+      background: Tokens.accent-subtle;
+      HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        alignment: center;
+        Text {
+          text: root.count;
+          font-family: Tokens.font-ui;
+          font-size: 10px;
+          font-weight: 600;
+          color: Tokens.accent-text;
+          vertical-alignment: center;
+        }
+      }
     }
 
     if root.has-icon && !root.loading && root.icon-trailing: Image {

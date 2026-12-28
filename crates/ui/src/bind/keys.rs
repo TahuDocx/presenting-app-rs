@@ -15,7 +15,7 @@ use crate::shortcuts::{
   KeyChord, ShortcutOutcome, chord_to_event, resolve_chord_action, route_key,
 };
 use crate::state::control::{ControlState, SettingsTabId};
-use crate::{ControlWindow, SearchFocus, ShortcutsBridge};
+use crate::{ControlWindow, RemoteBridge, SearchFocus, ShortcutsBridge};
 
 /// Slint key characters and their DOM `KeyboardEvent.key` names.
 const NAMED_KEYS: [(Key, &str); 27] = [
@@ -123,6 +123,10 @@ fn press(window: &ControlWindow, studio: &Studio, chord: KeyChord, is_mac: bool)
     if chord.key == "Escape" {
       studio.dispatch(|state, _| state.cancel_danger_confirm());
     }
+    return true;
+  }
+  if chord.key == "Escape" && window.global::<RemoteBridge>().get_popover_open() {
+    studio.dispatch(|state, _| state.set_remote_popover_open(false));
     return true;
   }
   if window.get_key_repeat() || !window.get_keys_in_window() {

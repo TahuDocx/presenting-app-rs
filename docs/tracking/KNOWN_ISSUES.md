@@ -31,7 +31,6 @@ from 2026-12-26 to 2026-12-28.
 | Missing dialog | Opened from | Blocks |
 |---|---|---|
 | New Presentation, Quick Slide | Presentations tab, File menu, Slides panel | |
-| Wireless Remote | title bar, Window menu | |
 
 
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26

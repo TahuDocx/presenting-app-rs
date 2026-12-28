@@ -24,6 +24,16 @@ export global RemoteBridge {
   in property <bool> has-qr: false;
   in property <int> revision: 0; // goes up when the controls have to take over their values again
 
+  // The panel under the Remote button (`RemotePopover`)
+  in property <bool> popover-open: false;
+  in property <bool> server-enabled: false; // what is saved; `enabled` is the draft of the Settings dialog
+  in property <bool> running: false;
+  in property <int> phone-count: 0;
+  in property <string> footer: "";
+
+  callback closed();
+  callback clicked-outside(length, length); // it closes the panel and still counts at this place
+  callback settings-clicked();
   callback enabled-switched(bool);
   callback interface-chosen(int);
   callback pin-clicked();
@@ -86,9 +96,64 @@ component FieldRow inherits HorizontalLayout {
   @children
 }
 
-export component RemoteSettings inherits VerticalLayout {
+// Copies the address and says so for a moment.
+export component RemoteCopyButton inherits HorizontalLayout {
   private property <bool> copied: false;
 
+  // Slint reaches the clipboard only through a text input, so this one stays out of sight.
+  Rectangle {
+    width: 0px;
+    clipboard := TextInput {
+      visible: false;
+      width: 0px;
+      height: 0px;
+    }
+    copied-timer := Timer {
+      interval: 1500ms;
+      running: false;
+      triggered => {
+        self.running = false;
+        root.copied = false;
+      }
+    }
+  }
+  UiButton {
+    text: root.copied ? "Copied" : "Copy";
+    size: "sm";
+    has-icon: true;
+    icon: @image-url("../../../../resources/icons/tabler/copy.svg");
+    disabled: !RemoteBridge.has-url;
+    clicked => {
+      clipboard.text = RemoteBridge.url;
+      clipboard.select-all();
+      clipboard.copy();
+      root.copied = true;
+      copied-timer.running = false;
+      copied-timer.running = true;
+    }
+  }
+}
+
+// Why the server could not start (React .studio-remote-error-banner)
+export component RemoteError inherits Rectangle {
+  border-radius: Tokens.radius-md;
+  border-width: 1px;
+  border-color: Tokens.danger-fg;
+  background: Tokens.danger-bg;
+  HorizontalLayout {
+    padding: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+    UiText {
+      text: RemoteBridge.error;
+      font-size: Tokens.font-size-12;
+      color: Tokens.danger-fg;
+      wrap: word-wrap;
+    }
+  }
+}
+
+export component RemoteSettings inherits VerticalLayout {
   spacing: 12px;
 
   HorizontalLayout {
@@ -98,24 +163,6 @@ export component RemoteSettings inherits VerticalLayout {
     spacing: 12px;
     VerticalLayout {
       horizontal-stretch: 1;
-      // Slint reaches the clipboard only through a text input, so this one stays out of sight. It is here because
-      // this layout has no spacing.
-      Rectangle {
-        height: 0px;
-        clipboard := TextInput {
-          visible: false;
-          width: 0px;
-          height: 0px;
-        }
-        copied-timer := Timer {
-          interval: 1500ms;
-          running: false;
-          triggered => {
-            self.running = false;
-            root.copied = false;
-          }
-        }
-      }
       UiText {
         text: "Wireless Phone Remote";
         font-size: Tokens.font-size-16;
@@ -143,23 +190,7 @@ export component RemoteSettings inherits VerticalLayout {
     }
   }
 
-  if RemoteBridge.error != "": Rectangle {
-    border-radius: Tokens.radius-md;
-    border-width: 1px;
-    border-color: Tokens.danger-fg;
-    background: Tokens.danger-bg;
-    HorizontalLayout {
-      padding: 8px;
-      padding-left: 10px;
-      padding-right: 10px;
-      UiText {
-        text: RemoteBridge.error;
-        font-size: Tokens.font-size-12;
-        color: Tokens.danger-fg;
-        wrap: word-wrap;
-      }
-    }
-  }
+  if RemoteBridge.error != "": RemoteError {}
 
   HorizontalLayout {
     spacing: 12px;
@@ -179,21 +210,7 @@ export component RemoteSettings inherits VerticalLayout {
             font-size: Tokens.font-size-12;
             overflow: elide;
           }
-          UiButton {
-            text: root.copied ? "Copied" : "Copy";
-            size: "sm";
-            has-icon: true;
-            icon: @image-url("../../../../resources/icons/tabler/copy.svg");
-            disabled: !RemoteBridge.has-url;
-            clicked => {
-              clipboard.text = RemoteBridge.url;
-              clipboard.select-all();
-              clipboard.copy();
-              root.copied = true;
-              copied-timer.running = false;
-              copied-timer.running = true;
-            }
-          }
+          RemoteCopyButton {}
         }
         if RemoteBridge.interfaces.length > 0: FieldRow {
           label: "Network Interface";

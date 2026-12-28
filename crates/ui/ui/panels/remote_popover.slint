@@ -1,0 +1,259 @@
+// ui/panels/remote_popover.slint -- Panel under the Remote button (React RemotePopover.tsx).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::remote_settings` connects it to the state)
+// Invariant: it takes no key it does not use, so the slide keys keep working while it is open.
+
+import { Tokens } from "../tokens.slint";
+import { UiButton, UiIconButton, UiSelect, UiToggle } from "../primitives/mod.slint";
+import { RemoteBridge, RemoteCopyButton, RemoteError } from "./remote_settings.slint";
+
+component PanelText inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-11;
+  color: Tokens.text-muted;
+  vertical-alignment: center;
+}
+
+// React .studio-remote-field-label
+component FieldLabel inherits PanelText {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+component PopoverForm inherits Rectangle {
+  in property <length> anchor-x; // the Remote button
+  in property <length> anchor-width;
+  in property <length> anchor-bottom;
+
+  TouchArea {
+    pointer-event(event) => {
+      if (event.kind == PointerEventKind.down && event.button != PointerEventButton.left) {
+        RemoteBridge.closed();
+      }
+    }
+    clicked => {
+      if (abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px
+          || (self.mouse-y <= root.anchor-bottom && self.mouse-x >= root.anchor-x
+              && self.mouse-x <= root.anchor-x + root.anchor-width)) {
+        RemoteBridge.closed(); // a drag, or the Remote button, which would open it again
+      } else {
+        RemoteBridge.clicked-outside(self.mouse-x, self.mouse-y);
+      }
+    }
+  }
+
+  Rectangle {
+    x: max(8px, root.anchor-x + root.anchor-width - self.width);
+    y: root.anchor-bottom + 6px;
+    width: min(432px, root.width - 16px);
+    height: content.preferred-height;
+    border-radius: Tokens.radius-lg;
+    border-width: 1px;
+    border-color: Tokens.border-default;
+    background: Tokens.bg-elevated;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-blur: 28px;
+    drop-shadow-color: Tokens.is-light ? #0D0B082E : #0000008C;
+
+    TouchArea {}
+
+    content := VerticalLayout {
+      x: 0px;
+      y: 0px;
+      width: parent.width;
+      height: self.preferred-height;
+      padding: 15px; // React 14 px and the 1 px border
+      spacing: 12px;
+
+      HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+          horizontal-stretch: 1;
+          alignment: start;
+          PanelText {
+            text: "Wireless Phone Remote";
+            font-size: Tokens.font-size-13;
+            font-weight: 700;
+            color: Tokens.text-primary;
+          }
+          PanelText {
+            text: "Plaintext LAN \u{b7} Trusted Wi-Fi / A/V VLAN only";
+            overflow: elide;
+          }
+        }
+        UiToggle {
+          private property <int> revision: RemoteBridge.revision;
+          changed revision => { self.checked = RemoteBridge.server-enabled; }
+
+          accessible-role: switch;
+          accessible-label: "Toggle Wireless Remote Server";
+          accessible-checked: self.checked;
+          horizontal-stretch: 0;
+          width: 34px;
+          height: 24px;
+          checked: RemoteBridge.server-enabled;
+          toggled(on) => { RemoteBridge.enabled-switched(on); }
+        }
+        UiIconButton {
+          width: 24px;
+          height: 24px;
+          size: "sm";
+          variant: "ghost";
+          label: "Close Remote Popover";
+          icon: @image-url("../../../../resources/icons/tabler/x.svg");
+          icon-size: 14px;
+          clicked => { RemoteBridge.closed(); }
+        }
+      }
+
+      if RemoteBridge.error != "": RemoteError {}
+
+      if RemoteBridge.running && RemoteBridge.interfaces.length > 0: VerticalLayout {
+        spacing: 4px;
+        FieldLabel { text: "NETWORK INTERFACE"; }
+        UiSelect {
+          private property <int> revision: RemoteBridge.revision;
+          changed revision => { self.selected-index = RemoteBridge.interface-index; }
+
+          height: 32px;
+          text-px: 13px;
+          pad-x: 10px;
+          options: RemoteBridge.interfaces;
+          selected-index: RemoteBridge.interface-index;
+          changed(index) => { RemoteBridge.interface-chosen(index); }
+        }
+      }
+
+      if RemoteBridge.running: HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+          horizontal-stretch: 1;
+          alignment: center;
+          spacing: 10px;
+          VerticalLayout {
+            spacing: 4px;
+            FieldLabel { text: "LAN REMOTE URL"; }
+            HorizontalLayout {
+              spacing: 8px;
+              PanelText {
+                horizontal-stretch: 1;
+                text: RemoteBridge.url;
+                font-family: Tokens.font-mono;
+                font-size: Tokens.font-size-12;
+                color: Tokens.text-primary;
+                overflow: elide;
+              }
+              RemoteCopyButton {}
+            }
+          }
+          VerticalLayout {
+            spacing: 4px;
+            FieldLabel { text: RemoteBridge.pin-title; }
+            HorizontalLayout {
+              spacing: 8px;
+              PanelText {
+                horizontal-stretch: 1;
+                text: RemoteBridge.pin;
+                font-family: Tokens.font-mono;
+                font-size: 20px;
+                font-weight: 700;
+                letter-spacing: 3.2px;
+                color: Tokens.text-primary;
+              }
+              UiButton {
+                text: "Regenerate";
+                size: "sm";
+                has-icon: true;
+                icon: @image-url("../../../../resources/icons/tabler/refresh.svg");
+                clicked => { RemoteBridge.pin-clicked(); }
+              }
+            }
+          }
+        }
+        if RemoteBridge.has-qr: Rectangle {
+          width: 118px;
+          border-radius: 10px;
+          background: #ffffff;
+          VerticalLayout {
+            padding: 6px;
+            spacing: 4px;
+            Image {
+              width: 106px;
+              height: 106px;
+              source: RemoteBridge.qr;
+              accessible-role: image;
+              accessible-label: "Scan to open Presenting Remote";
+            }
+            PanelText {
+              text: "PIN required";
+              font-size: 10px;
+              font-weight: 600;
+              color: #2b2622;
+              horizontal-alignment: center;
+            }
+          }
+        }
+      }
+
+      if RemoteBridge.running: VerticalLayout {
+        spacing: 8px;
+        Rectangle { height: 1px; background: Tokens.border-subtle; }
+        HorizontalLayout {
+          spacing: 4px;
+          PanelText {
+            horizontal-stretch: 1;
+            text: RemoteBridge.footer;
+            overflow: elide;
+          }
+          UiButton {
+            text: "Revoke all";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/logout.svg");
+            clicked => { RemoteBridge.revoke-clicked(); }
+          }
+          UiButton {
+            text: "Settings";
+            size: "sm";
+            variant: "ghost";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/settings.svg");
+            clicked => { RemoteBridge.settings-clicked(); }
+          }
+        }
+      }
+
+      if !RemoteBridge.running: VerticalLayout {
+        spacing: 10px;
+        PanelText {
+          text: "Server is off. Toggle ON to control slides and show states from a phone on the same Wi-Fi network.";
+          wrap: word-wrap;
+        }
+        HorizontalLayout {
+          alignment: start;
+          UiButton {
+            text: "Open Remote Settings\u{2026}";
+            size: "sm";
+            has-icon: true;
+            icon: @image-url("../../../../resources/icons/tabler/settings.svg");
+            clicked => { RemoteBridge.settings-clicked(); }
+          }
+        }
+      }
+    }
+  }
+}
+
+export component RemotePopover inherits Rectangle {
+  in property <length> anchor-x;
+  in property <length> anchor-width;
+  in property <length> anchor-bottom;
+
+  if RemoteBridge.popover-open: PopoverForm {
+    width: root.width;
+    height: root.height;
+    anchor-x: root.anchor-x;
+    anchor-width: root.anchor-width;
+    anchor-bottom: root.anchor-bottom;
+  }
+}

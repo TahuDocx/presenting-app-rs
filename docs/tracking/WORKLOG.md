@@ -1732,3 +1732,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: state, server and QR code already existed; only the screen was missing.
 - **Next Steps**: checked by the user on 2026-12-28. The home router did not pass traffic between the laptop and other Wi-Fi
   devices, so a phone is tried with M18 and M19. The Remote popover (22.1) comes next, before step 17 (user).
+
+## 2026-12-28 (Remote panel)
+- **Category**: Feature, Test
+- **Feature / Function**: panel under the Remote button of the title bar (M18).
+- **Problem / Request**: User: the Remote button opens nothing; build it before step 17 (fix plan 22.1, 22.2; I17).
+- **Goal**: the phone remote can be started and shared from the title bar, as in React.
+- **Details**:
+  - The panel has the switch, address, PIN, QR code, number of phones, Revoke all and a way to the settings. The button shows
+    the number of connected phones.
+  - Shortcuts work while it is open. Escape closes it. A click outside closes it and still counts, as in React.
+  - `resources/remote` is the same as React's build.
+  - Checked in the real window with a pretend phone on the same computer: wrong PIN, right PIN, count, Revoke all.
+- **Gaps Still Existing**: not tried with a real phone (M18 and M19).
+- **Why the Gap**: the home router did not pass traffic between Wi-Fi devices.
+- **Positives / What Went Well**: the Remote tab had already prepared all values.
+- **Next Steps**: checked by the user on 2026-12-28; step 17 (Stage window) follows when the user says so.

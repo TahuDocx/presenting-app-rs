@@ -10,8 +10,8 @@ use presenting_core::shortcuts::{ShortcutActionId, format_shortcut_label};
 use presenting_core::workspace::{StudioMode, WindowKind};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
-use super::Studio;
 use super::service_menu::{submenu_radio, with_submenu};
+use super::{Studio, remote_settings};
 use crate::generated::{UiContextMenuItem, UiMenuGroupData, UiSubmenuItem};
 use crate::state::control::{BackupModalMode, ControlState, SettingsTabId};
 use crate::state::toasts::ToastTone;
@@ -40,7 +40,10 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   });
   let st = Rc::clone(studio);
   window.on_remote_clicked(move || {
-    st.dispatch(|state, _| state.set_remote_popover_open(!state.remote_popover_open));
+    st.dispatch(|state, be| {
+      let opens = !state.remote_popover_open;
+      remote_settings::show_popover(state, be, opens);
+    });
   });
   let st = Rc::clone(studio);
   window.on_clicker_clicked(move || {
@@ -133,7 +136,7 @@ fn run_menu_item(state: &mut ControlState, be: &dyn Backend, id: &str) {
     "win-toggle-output" => state.toggle_output_window(be, WindowKind::Output),
     "win-toggle-stage" => state.toggle_output_window(be, WindowKind::Stage),
     "win-toggle-confidence" => state.toggle_output_window(be, WindowKind::Confidence),
-    "win-wireless-remote" => state.set_remote_popover_open(true),
+    "win-wireless-remote" => remote_settings::show_popover(state, be, true),
     "gallery-push-toast" => {
       let title = "Sample toast notification";
       state.toasts.push_toast(ToastTone::Warning, title, None);

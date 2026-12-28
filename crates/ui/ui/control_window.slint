@@ -60,7 +60,9 @@ import { NoteDialog, ServiceDialogs } from "./panels/service_dialogs.slint";
 import { ShortcutsBridge, ShortcutsDialog } from "./panels/shortcuts_dialog.slint";
 import { SettingsBridge, SettingsDialog } from "./panels/settings_dialog.slint";
 export { SettingsBridge, SettingsCard, SettingsRow } from "./panels/settings_dialog.slint";
-export { RemoteBridge } from "./panels/remote_settings.slint";
+import { RemoteBridge } from "./panels/remote_settings.slint";
+export { RemoteBridge }
+import { RemotePopover } from "./panels/remote_popover.slint";
 import { BackupBridge, BackupDialog } from "./panels/backup_dialog.slint";
 export { BackupBridge, BackupRow } from "./panels/backup_dialog.slint";
 export { ShortcutRow, ShortcutsBridge } from "./panels/shortcuts_dialog.slint";
@@ -442,7 +444,8 @@ export component ControlWindow inherits Window {
         output-open <=> root.output-open;
         stage-open <=> root.stage-open;
         confidence-open <=> root.confidence-open;
-        remote-active <=> root.remote-running;
+        remote-active: root.remote-running;
+        remote-phones: RemoteBridge.phone-count;
         clicker-blocked: root.clicker-blocked;
         clicker-ignored: root.clicker-ignored;
         clicker-clicked => { root.clicker-clicked(); }
@@ -699,6 +702,17 @@ export component ControlWindow inherits Window {
           dismissed(id) => { root.dismiss-toast(id); }
         }
       }
+    }
+
+    // Inside the key scope: a key that its controls do not use is still a shortcut.
+    RemotePopover {
+      x: 0px;
+      y: 0px;
+      width: root.width;
+      height: root.height;
+      anchor-x: titlebar.remote-x;
+      anchor-width: titlebar.remote-width;
+      anchor-bottom: titlebar.remote-bottom;
     }
   }
 
