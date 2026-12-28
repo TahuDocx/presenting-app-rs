@@ -26,6 +26,7 @@ import {
   UiMenuMark,
   UiModal,
   UiSplitter,
+  UiVScroll,
   UiSubmenuItem,
   UiToastHost,
   UiToastItem,
@@ -85,6 +86,11 @@ export {
   UiMenuMark,
   UiSubmenuItem,
   UiToastItem,
+}
+
+// Live Preview above the Inspector
+component RightColumn inherits Rectangle {
+  @children
 }
 
 export component ControlWindow inherits Window {
@@ -562,22 +568,29 @@ export component ControlWindow inherits Window {
             }
 
             // Right column: Live Preview + Inspector
-            right-col := Rectangle {
+            right-col := RightColumn {
               // Room for the transport buttons and the Inspector tabs (React measureRightColumnMinWidth)
               property <length> needed-width: max(preview-pane.needed-width, inspector-pane.needed-width);
               width: max(root.right-col-width, self.needed-width);
               clip: true;
               background: Tokens.bg-base;
 
-              VerticalLayout {
-                // Its own place and size: the preview's height depends on the column, never the other way round.
-                x: 0px;
-                y: 0px;
+              // Hardly room for the Inspector: both panels become one page that scrolls. A wide preview leaves it
+              // about 100 px in a high window, which must not scroll.
+              // The preview's height depends on the column, never the other way round.
+              property <bool> is-low: self.height - preview-pane.height < 90px;
+
+              UiVScroll {
                 width: parent.width;
                 height: parent.height;
-                spacing: 0px;
+                drags: false; // a press on a button must not start to scroll
+                content-h: right-col.is-low ? preview-pane.height + inspector-pane.height : self.height;
 
+                // As wide as the column: the 6 px bar lies in the 10 px margin of both panels.
                 preview-pane := PreviewPanel {
+                  x: 0px;
+                  y: 0px;
+                  width: right-col.width;
                   column-height: right-col.height;
                   output-open: root.output-open;
                   output-locked <=> root.output-locked;
@@ -593,7 +606,10 @@ export component ControlWindow inherits Window {
                 }
 
                 inspector-pane := InspectorPanel {
-                  vertical-stretch: 1;
+                  x: 0px;
+                  y: preview-pane.height;
+                  width: right-col.width;
+                  height: right-col.is-low ? max(120px, self.full-height) : right-col.height - preview-pane.height;
                   section-rows: root.section-rows;
                   meta-title: root.active-deck-title;
                   content-live: root.layer-content;

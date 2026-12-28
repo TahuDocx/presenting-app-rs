@@ -5,7 +5,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 "Seen" means tested in the real window; "from code" means read in the source, not tested.
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
-([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12, I14, I15, I18, I20 and I25 to I27 were checked by the user
+([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I15, I18, I20 and I25 to I27 were checked by the user
 from 2026-12-26 to 2026-12-28.
 
 ## App
@@ -18,11 +18,6 @@ from 2026-12-26 to 2026-12-28.
 - **Still missing** (from code): Tab to the names in the side lists (All Songs, Recent, playlists), the template cards,
   the timer rows and the layers of the Edit mode; typing a letter to jump to a row of a menu or select list.
 - **Useful for**: operating the app without a mouse; [PRODUCT.md](../specs/PRODUCT.md) requires it. No Phase 1 manual check tests it.
-
-### I13. A low window hides part of the preview column
-
-- **Seen** 2026-12-25 at 516 px high (a quarter of a 1920 x 1080 screen): the lower part of the preview column is hidden until the bottom bin is made smaller.
-- The cut Edit toolbar at 960 px wide no longer applies: the window is at least 1280 px wide (user, 2026-12-25).
 
 ### I16. Arrangement sections cannot be dragged
 

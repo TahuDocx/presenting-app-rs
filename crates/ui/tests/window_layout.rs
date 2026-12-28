@@ -5,6 +5,7 @@ mod support;
 
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use i_slint_backend_testing::ElementHandle;
 use presenting_ui::bind::Studio;
@@ -156,6 +157,77 @@ fn the_live_preview_is_16_by_9_at_every_panel_width() {
     "centred: {x} and {right}"
   );
   assert!(y > 0.0);
+}
+
+/// Turn the wheel over the right column; positive goes down.
+fn wheel(window: &ControlWindow, down: f32) {
+  let width = window.window().size().width as f32;
+  let position = LogicalPosition::new(width - 100.0, 90.0);
+  let events = window.window();
+  events.dispatch_event(WindowEvent::PointerMoved { position });
+  events.dispatch_event(WindowEvent::PointerScrolled {
+    position,
+    delta_x: 0.0,
+    delta_y: -down,
+  });
+  i_slint_backend_testing::mock_elapsed_time(Duration::from_secs(1));
+}
+
+/// Top and bottom of the last element with this label, when it exists.
+fn span(window: &ControlWindow, label: &str) -> Option<(f32, f32)> {
+  let element = ElementHandle::find_by_accessible_label(window, label).last()?;
+  let top = element.absolute_position().y;
+  Some((top, top + element.size().height))
+}
+
+#[test]
+fn a_low_window_scrolls_the_right_column_as_one() {
+  let handle = open();
+  let window = handle.window();
+  window.window().set_size(LogicalSize::new(1280.0, 500.0));
+  let [left, top, _, height] = place(window, "RightColumn");
+  let bottom = top + height;
+  assert!(height > 100.0 && bottom < 250.0, "{top} to {bottom}");
+  let labels = [
+    "Clear",
+    "Logo",
+    "Prev",
+    "Next Group",
+    "Lock Output",
+    "ACTIVE LAYERS",
+    "Groups",
+    "Overlays",
+  ];
+  let mut seen = Vec::new();
+  for _ in 0..60 {
+    for label in labels {
+      let is_whole = |(from, to): (f32, f32)| from >= top - 0.5 && to <= bottom + 0.5;
+      if !seen.contains(&label) && span(window, label).is_some_and(is_whole) {
+        seen.push(label);
+      }
+    }
+    wheel(window, 20.0);
+  }
+  seen.sort_unstable();
+  let mut all = labels;
+  all.sort_unstable();
+  assert_eq!(seen, all);
+  // One page: at its end the whole Inspector was passed, and it has no scrollbar of its own.
+  let [inspector_x, inspector_y, _, inspector_h] = place(window, "InspectorPanel");
+  assert_eq!(inspector_x, left, "the scrollbar moves nothing aside");
+  assert!((inspector_y + inspector_h - bottom).abs() < 1.0);
+  assert!(inspector_h >= 120.0, "{inspector_h}");
+
+  // In a high window everything is in place again and the wheel does not move the preview.
+  window.window().set_size(LogicalSize::new(1440.0, 900.0));
+  i_slint_backend_testing::mock_elapsed_time(Duration::from_secs(1));
+  let [_, y, _, _] = place(window, "PreviewPanel");
+  let [_, top, _, height] = place(window, "RightColumn");
+  assert_eq!(y, top);
+  wheel(window, 200.0);
+  assert_eq!(place(window, "PreviewPanel")[1], top);
+  let [_, inspector_y, _, inspector_h] = place(window, "InspectorPanel");
+  assert!((inspector_y + inspector_h - top - height).abs() < 1.0);
 }
 
 /// Largest right and bottom edge of the elements of this type.

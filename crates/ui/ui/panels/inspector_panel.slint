@@ -100,6 +100,8 @@ export component InspectorPanel inherits Rectangle {
 
   // Narrowest width that shows all four tabs.
   out property <length> needed-width: tabs.min-width + 20px;
+  // Height that shows the open tab without a scrollbar: tab bar, 8 px gap and content.
+  out property <length> full-height: 33px + 8px + tab-col.preferred-height;
 
   background: Tokens.bg-base;
 

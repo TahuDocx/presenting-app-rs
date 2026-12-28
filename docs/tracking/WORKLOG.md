@@ -1628,3 +1628,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: slide-only parts belong to step 20, Stage mode to step 21.
 - **Positives / What Went Well**: measuring with a fast mouse found the slow drag, which no test shows.
 - **Next Steps**: M9-1 and M9-2 checked by the user on 2026-12-28; step 14 (low window) follows when the user says so.
+
+## 2026-12-28 (Low window)
+- **Category**: Fix, Test, Performance (measured only)
+- **Feature / Function**: right column of the Show mode (M9.1).
+- **Problem / Request**: User: step 14 of the fix plan (I13); before that, measure the release build.
+- **Goal**: every control of the preview and the Inspector can be reached in a low window. React cuts the column off.
+- **Details**:
+  - With less than 90 px left for the Inspector, both panels are one page with one scrollbar. In a higher window nothing changed.
+  - Checked in the real window at 1280 x 500, 1280 x 720 and 1440 x 900.
+  - Release build, Output full screen on a real second display (60 Hz), pictures really drawn per second: video of 24, 25, 30
+    and 50 per second at full speed, 60 per second 46 to 56 (development build 41), text fades 57 to 59, video to video 35 to
+    37 at 30 per second. Drawing takes about 6 ms, so it is not the limit; the cause of the lost pictures was not looked for.
+- **Gaps Still Existing**: Tab does not scroll a hidden control into view.
+- **Why the Gap**: not part of I13.
+- **Positives / What Went Well**: an old test caught a limit that would have scrolled in a normal window.
+- **Next Steps**: checked by the user on 2026-12-28; step 15 (backup) follows.

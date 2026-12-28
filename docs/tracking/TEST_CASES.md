@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-28 (Template editor) — whole workspace: **1370 passed, 0 failed** over 196 test programs; clippy clean.
+Last run: 2026-12-28 (low window) — whole workspace: **1371 passed, 0 failed** over 196 test programs; clippy clean.
+
+Previous run: 2026-12-28 (Template editor) — whole workspace: **1370 passed, 0 failed** over 196 test programs; clippy clean.
 
 Previous run: 2026-12-27 (Output window) — whole workspace: **1352 passed, 0 failed** over 194 test programs; clippy clean.
 
