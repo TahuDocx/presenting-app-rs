@@ -10,6 +10,7 @@ export component UiHScroll inherits Rectangle {
   private property <length> bar-h: 15px;
   out property <bool> overflow: root.content-w > root.width;
   out property <length> inner-height: list.height;
+  out property <length> scroll-x: -list.content-x; // for lists that build only what is on screen
 
   clip: true;
 
@@ -20,6 +21,10 @@ export component UiHScroll inherits Rectangle {
     height: parent.height - (root.overflow ? root.bar-h : 0px);
     content-width: root.content-w;
     interactive: false;
+    // The content can get shorter while it is scrolled to the right.
+    changed content-width => {
+      self.content-x = clamp(self.content-x, min(0px, self.width - self.content-width), 0px);
+    }
     @children
   }
 

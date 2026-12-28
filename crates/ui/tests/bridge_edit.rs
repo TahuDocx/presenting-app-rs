@@ -57,11 +57,7 @@ fn bridge_edit_defaults_keep_the_demo() {
     bridge.get_slide_layers().row_data(1).unwrap().title,
     "SERMON NOTES"
   );
-  assert_eq!(
-    bridge.get_filmstrip().row_data(0).unwrap().body,
-    "Sermon: Grace Abounds\nEphesians 2:8–9"
-  );
-  assert_eq!(bridge.get_filmstrip().row_data(3).unwrap().body, "Point 3");
+  assert_eq!(bridge.get_filmstrip().row_data(3).unwrap().number, "04");
 }
 
 #[test]

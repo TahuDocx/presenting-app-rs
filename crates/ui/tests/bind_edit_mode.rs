@@ -6,6 +6,7 @@ mod support;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use i_slint_backend_testing::ElementHandle;
 use presenting_core::content::Presentation;
 use presenting_core::presentations::presentation_to_deck_item;
 use presenting_core::settings::MachineSettings;
@@ -70,9 +71,9 @@ fn editui_slide_shows_the_open_slide() {
   let film: Vec<String> = bridge
     .get_filmstrip()
     .iter()
-    .map(|t| format!("{}|{}|{}", t.number, t.body, t.overridden))
+    .map(|t| format!("{}|{}", t.number, t.overridden))
     .collect();
-  assert_eq!(film, ["01|Hello|false", "02|World|false", "03|Three|true"]);
+  assert_eq!(film, ["01|false", "02|false", "03|true"]);
   assert_eq!(
     bridge.get_override_text(),
     "Slide 1 inherits Default Center."
@@ -209,4 +210,95 @@ fn editui_slide_read_only_library_changes_nothing() {
   assert!(!studio.state().history.can_undo());
   assert!(studio.state().pending_confirm.is_none());
   assert!(backend.call_names().is_empty());
+}
+
+/// The editor without a presentation: `song` is open when it is `Some`.
+fn open_guard(song: Option<Value>) -> (Arc<FakeBackend>, ControlWindow, Rc<Studio>) {
+  let (backend, window, studio) = open();
+  studio.dispatch(|state, _| {
+    state.active_deck = None;
+    state.active_presentation = None;
+    state.active_presentation_slug = None;
+    state.active_song = song.map(|song| serde_json::from_value(song).unwrap());
+    let deck = |n: usize| {
+      let corrupt = n == 1;
+      serde_json::from_value(json!({
+        "slug": format!("d{n}"), "title": format!("Deck {n}"), "tags": [], "collections": [],
+        "slideCount": 1, "updatedAt": "2026-12-20T00:00:00.000Z", "corrupt": corrupt
+      }))
+      .unwrap()
+    };
+    state.presentations = (0..9).map(deck).collect();
+  });
+  (backend, window, studio)
+}
+
+fn is_shown(window: &ControlWindow, label: &str) -> bool {
+  ElementHandle::find_by_accessible_label(window, label)
+    .next()
+    .is_some()
+}
+
+#[test]
+fn editui_guard_without_a_presentation() {
+  let (backend, window, studio) = open_guard(None);
+  let bridge = window.global::<EditBridge>();
+  assert!(bridge.get_guard_visible());
+  assert_eq!(bridge.get_guard_title(), "No Presentation selected");
+  assert_eq!(bridge.get_guard_action(), "+ New Presentation");
+  assert!(!is_shown(&window, "+ Text") && !is_shown(&window, "Save Slide Override"));
+  let decks: Vec<_> = bridge.get_guard_decks().iter().collect();
+  assert_eq!(
+    decks,
+    ["Deck 0", "Deck 2", "Deck 3", "Deck 4", "Deck 5", "Deck 6"]
+  );
+
+  bridge.invoke_guard_action_clicked();
+  assert!(studio.state().new_presentation_modal_open);
+  studio.dispatch(|state, _| state.close_new_presentation_modal());
+  backend.ok("readPresentation", pres_json());
+  bridge.invoke_guard_deck_clicked(1);
+  assert_eq!(backend.calls_to("readPresentation")[0], json!(["d2"]));
+  assert!(!bridge.get_guard_visible());
+  assert!(is_shown(&window, "+ Text") && !is_shown(&window, "Edit Template Instead"));
+  assert_eq!(studio.state().mode, StudioMode::Edit);
+  bridge.invoke_guard_deck_clicked(77);
+  assert_eq!(backend.calls_to("readPresentation").len(), 1);
+}
+
+#[test]
+fn editui_guard_converts_the_open_song() {
+  let song = json!({
+    "schemaVersion": 1, "slug": "grace", "title": "Grace", "tags": [], "collections": [],
+    "lyricsRaw": "", "sections": []
+  });
+  let (backend, window, studio) = open_guard(Some(song));
+  let bridge = window.global::<EditBridge>();
+  assert_eq!(bridge.get_guard_title(), "\"Grace\" is template-driven");
+  assert_eq!(bridge.get_guard_action(), "Convert to Presentation…");
+
+  // The Template editor has no such card.
+  bridge.invoke_target_selected(1);
+  assert!(!is_shown(&window, "Edit Template Instead"));
+  bridge.invoke_target_selected(0);
+  assert!(is_shown(&window, "Edit Template Instead"));
+
+  studio.dispatch(|state, _| state.library_lock.read_only = true);
+  bridge.invoke_guard_action_clicked();
+  assert!(backend.calls_to("convertSongToPresentation").is_empty());
+  studio.dispatch(|state, _| state.library_lock.read_only = false);
+
+  backend.ok("convertSongToPresentation", pres_json());
+  backend.ok(
+    "listPresentations",
+    json!({"presentations": [], "corruptCount": 0}),
+  );
+  backend.ok("readPresentation", pres_json());
+  bridge.invoke_guard_action_clicked();
+  assert_eq!(
+    backend.calls_to("convertSongToPresentation")[0],
+    json!(["grace"])
+  );
+  assert!(!bridge.get_guard_visible());
+  assert_eq!(bridge.get_slide_count(), 3);
 }

@@ -31,8 +31,6 @@ export struct EditLayerData {
 // A slide card of the filmstrip.
 export struct EditThumbData {
   number: string,
-  title: string,
-  body: string,
   overridden: bool,
 }
 
@@ -107,17 +105,29 @@ export global EditBridge {
   in property <bool> layer-actions-disabled: false; // Bring Up / Send Down / Duplicate
   in property <int> slide-count: 10;
   in property <[EditThumbData]> filmstrip: [
-    { number: "01", title: "SERMON NOTES", body: "Sermon: Grace Abounds\nEphesians 2:8–9", overridden: false },
-    { number: "02", title: "SERMON NOTES", body: "Point 1", overridden: false },
-    { number: "03", title: "SERMON NOTES", body: "Point 2", overridden: false },
-    { number: "04", title: "SERMON NOTES", body: "Point 3", overridden: false },
-    { number: "05", title: "SERMON NOTES", body: "Point 4", overridden: false },
-    { number: "06", title: "SERMON NOTES", body: "Point 5", overridden: false },
-    { number: "07", title: "SERMON NOTES", body: "Point 6", overridden: false },
-    { number: "08", title: "SERMON NOTES", body: "Point 7", overridden: false },
-    { number: "09", title: "SERMON NOTES", body: "Point 8", overridden: false },
-    { number: "10", title: "SERMON NOTES", body: "Point 9", overridden: false },
+    { number: "01", overridden: false },
+    { number: "02", overridden: false },
+    { number: "03", overridden: false },
+    { number: "04", overridden: false },
+    { number: "05", overridden: false },
+    { number: "06", overridden: false },
+    { number: "07", overridden: false },
+    { number: "08", overridden: false },
+    { number: "09", overridden: false },
+    { number: "10", overridden: false },
   ];
+
+  in-out property <int> thumb-revision: 0;
+  pure callback thumb-picture(index: int, width: length, revision: int) -> image;
+
+  // Slide target without an open presentation
+  in property <bool> guard-visible: false;
+  in property <string> guard-title;
+  in property <string> guard-copy;
+  in property <string> guard-action;
+  in property <[string]> guard-decks: [];
+  callback guard-action-clicked(); // convert the song, or make a presentation
+  callback guard-deck-clicked(int);
 
   // Template target
   in property <[string]> template-options: ["Default Center", "Top Half Centered", "Lower Third", "Scripture Classic", "Title Card"];
@@ -144,6 +154,13 @@ export global EditBridge {
   in property <string> banner-text; // live banner; empty: the panel's own demo sentence
   in property <[string]> font-options: ["Inter", "Noto Sans", "Montserrat", "Lora", "Playfair Display", "Bebas Neue"];
   in property <[string]> transition-options: ["Fade", "None"];
+  in property <bool> layer-locked: false;
+  in property <bool> slide-lines-visible: false;
+  in property <string> source-title; // empty: the layer shows no file
+  in property <[string]> source-options: []; // of the media library
+  in property <int> source-index: 0;
+  in-out property <string> source-url;
+  in-out property <bool> is-background: false;
   in property <bool> typography-visible: true;
   in property <bool> text-field-visible: true;
   in property <string> text-label: "Text";
@@ -176,8 +193,9 @@ export global EditBridge {
   callback default-for-picked(int);
   callback safe-area-changed(int);
   callback align-clicked(string); // left, centerH, right, top, centerV, bottom
-  callback value-edited(string, int); // x y w h rotation font-size line-height min-size opacity radius font weight align auto-shrink uppercase transition-type transition-ms
-  callback text-edited(string, string); // text color stroke shadow
+  callback value-edited(string, int); // x y w h rotation font-size line-height min-size opacity radius font weight align auto-shrink uppercase source background transition-type transition-ms
+  callback text-edited(string, string); // text color stroke shadow src
+  callback unlock-clicked();
   callback save-clicked();
   callback apply-live-clicked();
 }
@@ -192,6 +210,31 @@ component EditHandles inherits Rectangle {
   Rectangle { x: (parent.width - 10px) / 2; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
   Rectangle { x: -3px; y: parent.height - 7px; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
   Rectangle { x: -3px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; border-radius: 2px; background: #FFFFFF; border-width: 2px; border-color: Tokens.accent-default; }
+}
+
+component GuardHint inherits Rectangle {
+  in property <string> text;
+  height: 56px;
+  Text {
+    x: 12px;
+    y: 10px;
+    width: parent.width - 24px;
+    height: 36px;
+    text: root.text;
+    font-family: Tokens.font-ui;
+    font-size: 12px;
+    color: Tokens.text-muted;
+    wrap: word-wrap;
+  }
+}
+
+component SectionTitle inherits Text {
+  height: 12px;
+  font-family: Tokens.font-ui;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: Tokens.text-muted;
 }
 
 export component EditModePanel inherits HorizontalLayout {
@@ -230,6 +273,8 @@ export component EditModePanel inherits HorizontalLayout {
   in-out property <int> opacity-pct <=> EditBridge.opacity-pct;
   in-out property <int> rotation-deg <=> EditBridge.rotation-deg;
   in-out property <int> line-height-pct <=> EditBridge.line-height-pct;
+
+  private property <bool> guarded: root.edit-target == 0 && EditBridge.guard-visible;
 
   callback layer-context-menu(int, length, length);
   callback slide-thumb-context-menu(int, length, length);
@@ -299,7 +344,17 @@ export component EditModePanel inherits HorizontalLayout {
       }
 
       // Slide Mode Left Column (SlideEditor.tsx lines 983-1129)
-      if root.edit-target == 0: VerticalLayout {
+      if root.guarded: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: start;
+        Rectangle {
+          height: 35px;
+          Text { x: 12px; height: parent.height; text: "SLIDE LAYERS"; font-family: Tokens.font-ui; font-size: 11px; font-weight: 700; letter-spacing: 0.88px; color: Tokens.text-secondary; vertical-alignment: center; }
+          Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+        }
+        GuardHint { text: "Open a Presentation deck to edit per-slide elements and overrides."; }
+      }
+      if root.edit-target == 0 && !root.guarded: VerticalLayout {
         vertical-stretch: 1;
         spacing: 0px;
 
@@ -342,6 +397,7 @@ export component EditModePanel inherits HorizontalLayout {
 
             for layer[idx] in EditBridge.slide-layers: Rectangle {
               height: 44px;
+              opacity: layer.hidden ? 0.52 : 1;
               border-radius: Tokens.radius-md;
               border-width: 1px;
               background: idx == root.slide-layer ? Tokens.select-bg : (lt.has-hover ? Tokens.bg-hover : Tokens.bg-surface);
@@ -577,8 +633,52 @@ export component EditModePanel inherits HorizontalLayout {
     VerticalLayout {
       spacing: 0px;
 
+      // Without an open presentation: what to do instead (React .studio-edit-guard-card)
+      if root.guarded: Rectangle {
+        vertical-stretch: 1;
+
+        Rectangle {
+          width: min(480px, parent.width - 48px);
+          height: guard-col.preferred-height;
+          border-radius: Tokens.radius-lg;
+          border-width: 1px;
+          border-color: Tokens.border-default;
+          background: Tokens.bg-base;
+
+          guard-col := VerticalLayout {
+            padding: 25px;
+            spacing: 12px;
+
+            Rectangle {
+              height: 28px;
+              Image { source: @image-url("../../../../resources/icons/tabler/presentation.svg"); width: 28px; height: 28px; colorize: Tokens.text-secondary; }
+            }
+            Text { text: EditBridge.guard-title; font-family: Tokens.font-ui; font-size: 16px; font-weight: 600; color: Tokens.text-primary; horizontal-alignment: center; wrap: word-wrap; }
+            Text { text: EditBridge.guard-copy; font-family: Tokens.font-ui; font-size: 13px; color: Tokens.text-secondary; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+              padding-top: 4px;
+              spacing: 8px;
+              alignment: center;
+              UiButton { text: EditBridge.guard-action; variant: "primary"; disabled: EditBridge.read-only; clicked => { EditBridge.guard-action-clicked(); } }
+              UiButton { text: "Edit Template Instead"; variant: "secondary"; clicked => { EditBridge.target-selected(1); } }
+            }
+            if EditBridge.guard-decks.length > 0: VerticalLayout {
+              padding-top: 8px;
+              spacing: 8px;
+              Rectangle { height: 1px; background: Tokens.border-subtle; }
+              Text { text: "OPEN EXISTING PRESENTATION"; font-family: Tokens.font-ui; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; horizontal-alignment: center; }
+              FlexboxLayout {
+                spacing: 6px;
+                alignment: center;
+                for deck[idx] in EditBridge.guard-decks: UiButton { text: deck; variant: "secondary"; size: "sm"; clicked => { EditBridge.guard-deck-clicked(idx); } }
+              }
+            }
+          }
+        }
+      }
+
       // Top Add Toolbar
-      Rectangle {
+      if !root.guarded: Rectangle {
         height: root.bar-tall ? 43px : 39px;
         min-width: 0px; // in a narrow window the end of the toolbar is cut, not the Element Inspector
         clip: true;
@@ -653,7 +753,7 @@ export component EditModePanel inherits HorizontalLayout {
       }
 
       // 16:9 Interactive-style Canvas Viewport
-      Rectangle {
+      if !root.guarded: Rectangle {
         vertical-stretch: 1;
         background: Tokens.bg-canvas;
         clip: true;
@@ -820,80 +920,57 @@ export component EditModePanel inherits HorizontalLayout {
       }
 
       // Bottom Slide Filmstrip (Slide mode only -- SlideEditor.tsx lines 1320-1370)
-      if root.edit-target == 0: Rectangle {
+      if root.edit-target == 0 && !root.guarded: Rectangle {
         height: 110px;
         background: Tokens.bg-base;
 
         Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
 
         // React: padding 10/14, gap 10, 15 px classic scrollbar; 10 cards of 124x74 + the + Slide card of the same size
-        UiHScroll {
+        film := UiHScroll {
           y: 1px;
           width: parent.width;
           height: parent.height - 1px;
-          content-w: 28px + (EditBridge.filmstrip.length + 1) * 124px + EditBridge.filmstrip.length * 10px;
+          // Only the cards on screen exist: a deck can have a thousand slides.
+          private property <length> step: 134px;
+          private property <int> first: max(0, floor((self.scroll-x - 14px) / self.step));
+          private property <int> on-screen: ceil(self.width / self.step) + 1;
+          content-w: 28px + EditBridge.filmstrip.length * self.step + 124px;
 
-          HorizontalLayout {
-            width: 28px + (EditBridge.filmstrip.length + 1) * 124px + EditBridge.filmstrip.length * 10px;
-            padding-left: 14px;
-            padding-right: 14px;
-            padding-top: 10px;
-            spacing: 10px;
-            alignment: start;
+          Rectangle {
+            width: film.content-w;
 
-            for thumb[i] in EditBridge.filmstrip: Rectangle {
+            for slot in max(0, min(film.on-screen, EditBridge.filmstrip.length - film.first)): Rectangle {
+              private property <int> i: film.first + slot;
+              private property <EditThumbData> thumb: EditBridge.filmstrip[self.i];
+              x: 14px + self.i * film.step;
+              y: 10px;
               width: 124px;
               height: 74px;
               border-radius: Tokens.radius-sm;
               border-width: 1px;
-              border-color: i == root.selected-slide ? Tokens.accent-default : Tokens.border-default;
+              border-color: self.i == root.selected-slide ? Tokens.accent-default : Tokens.border-default;
               background: Tokens.bg-surface;
 
-              // thumbnail: black 16:9 render of the slide, centred in the card (React .studio-edit-filmstrip-thumb)
-              Rectangle {
-                x: 0px;
-                y: (parent.height - 69px) / 2;
-                width: parent.width;
-                height: 69px;
-                background: #000000;
-                clip: true;
-
-                Text {
-                  y: parent.height * 0.18;
-                  width: parent.width;
-                  height: parent.height * 0.16;
-                  text: thumb.title;
-                  font-family: "Montserrat";
-                  font-size: 40px * 124 / 1920;
-                  font-weight: 700;
-                  color: #F2BB2D;
-                  horizontal-alignment: center;
-                  vertical-alignment: center;
-                }
-                Text {
-                  y: parent.height * 0.36;
-                  width: parent.width;
-                  height: parent.height * 0.48;
-                  text: thumb.body;
-                  font-family: "Montserrat";
-                  font-size: 56px * 124 / 1920;
-                  font-weight: 600;
-                  color: #FFFFFF;
-                  horizontal-alignment: center;
-                  vertical-alignment: center;
-                }
+              // The slide as the output draws it, inside the border and centred (React .studio-edit-filmstrip-thumb)
+              Image {
+                x: 1px;
+                width: 122px;
+                height: 122px * 9 / 16;
+                source: EditBridge.thumb-picture(parent.i, self.width, EditBridge.thumb-revision);
+                image-fit: fill;
               }
 
               // number label top-left (Rust card layout), OVR badge top-right only for an overridden slide (React)
               Text {
                 x: 7px;
                 y: 5px;
-                text: thumb.number;
+                text: parent.thumb.number;
                 font-family: Tokens.font-mono;
                 font-size: 9px;
                 color: Tokens.text-secondary;
               }
-              if thumb.overridden || (i == root.selected-slide && root.slide-has-override): Rectangle {
+              if self.thumb.overridden: Rectangle {
                 x: parent.width - 34px;
                 y: 4px;
                 width: 28px;
@@ -904,7 +981,7 @@ export component EditModePanel inherits HorizontalLayout {
               }
 
               // selection ring: React adds box-shadow 0 0 0 1px accent outside the 1 px accent border
-              if i == root.selected-slide: Rectangle {
+              if self.i == root.selected-slide: Rectangle {
                 x: -1px;
                 y: -1px;
                 width: 126px;
@@ -917,12 +994,12 @@ export component EditModePanel inherits HorizontalLayout {
               TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
-                  root.selected-slide = i;
-                  EditBridge.slide-clicked(i);
+                  root.selected-slide = parent.i;
+                  EditBridge.slide-clicked(parent.i);
                 }
                 pointer-event(event) => {
                   if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                    root.slide-thumb-context-menu(i, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    root.slide-thumb-context-menu(parent.i, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                   }
                 }
               }
@@ -930,6 +1007,8 @@ export component EditModePanel inherits HorizontalLayout {
 
             // + Slide card: same size as a slide card (user decision C7)
             Rectangle {
+              x: 14px + EditBridge.filmstrip.length * film.step;
+              y: 10px;
               width: 124px;
               height: 74px;
               border-radius: Tokens.radius-md;
@@ -987,8 +1066,11 @@ export component EditModePanel inherits HorizontalLayout {
         Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
       }
 
+      if root.guarded: GuardHint { text: "Select a Presentation slide to inspect position, typography, and fills."; }
+      if root.guarded: Rectangle { vertical-stretch: 1; }
+
       // Live banner: margin 10 12 0, 32 px, amber, 7 px dot (React .studio-edit-live-banner)
-      Rectangle {
+      if !root.guarded: Rectangle {
         height: 42px;
         Rectangle {
           x: 12px;
@@ -1017,7 +1099,7 @@ export component EditModePanel inherits HorizontalLayout {
         }
       }
 
-      UiVScroll {
+      if !root.guarded: UiVScroll {
         vertical-stretch: 1;
         classic: true;
         content-h: content-col.preferred-height;
@@ -1042,6 +1124,16 @@ export component EditModePanel inherits HorizontalLayout {
             }
           }
 
+          if EditBridge.has-element && EditBridge.layer-locked: HorizontalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            UiBadge { y: 13px; text: "Locked"; tone: "warning"; }
+            Rectangle { horizontal-stretch: 1; }
+            UiButton { text: "Unlock Layer"; variant: "secondary"; size: "sm"; clicked => { EditBridge.unlock-clicked(); } }
+          }
+          if EditBridge.has-element && EditBridge.layer-locked: Rectangle { height: 1px; background: Tokens.border-subtle; }
+
           // Section 1: Position & Size (percent, label inline, 30 px fields), align bar, Rotation
           if EditBridge.has-element: VerticalLayout {
             padding: 10px;
@@ -1052,13 +1144,13 @@ export component EditModePanel inherits HorizontalLayout {
             Text { text: "POSITION & SIZE"; font-family: Tokens.font-ui; height: 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: Tokens.text-muted; }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; value <=> root.pos-x-pct; changed(value) => { EditBridge.value-edited("x", value); } min: 0; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; value <=> root.pos-y-pct; changed(value) => { EditBridge.value-edited("y", value); } min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "X"; disabled: EditBridge.layer-locked; value <=> root.pos-x-pct; changed(value) => { EditBridge.value-edited("x", value); } min: 0; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "Y"; disabled: EditBridge.layer-locked; value <=> root.pos-y-pct; changed(value) => { EditBridge.value-edited("y", value); } min: 0; max: 100; step: 1; suffix: "%"; }
             }
             HorizontalLayout {
               spacing: 16px;
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; value <=> root.pos-w-pct; changed(value) => { EditBridge.value-edited("w", value); } min: 4; max: 100; step: 1; suffix: "%"; }
-              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; value <=> root.pos-h-pct; changed(value) => { EditBridge.value-edited("h", value); } min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "W"; disabled: EditBridge.layer-locked; value <=> root.pos-w-pct; changed(value) => { EditBridge.value-edited("w", value); } min: 4; max: 100; step: 1; suffix: "%"; }
+              UiNumberInput { fill: true; horizontal-stretch: 1; field-height: 30px; label-width: 16px; label: "H"; disabled: EditBridge.layer-locked; value <=> root.pos-h-pct; changed(value) => { EditBridge.value-edited("h", value); } min: 4; max: 100; step: 1; suffix: "%"; }
             }
             // 6 buttons over the full width, 12 px between the horizontal and the vertical group
             HorizontalLayout {
@@ -1066,16 +1158,16 @@ export component EditModePanel inherits HorizontalLayout {
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); clicked => { EditBridge.align-clicked("left"); } } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); clicked => { EditBridge.align-clicked("centerH"); } } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); clicked => { EditBridge.align-clicked("right"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Align Left"; icon: @image-url("../../../../resources/icons/tabler/layout-align-left.svg"); clicked => { EditBridge.align-clicked("left"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Center Horizontally"; icon: @image-url("../../../../resources/icons/tabler/layout-align-center.svg"); clicked => { EditBridge.align-clicked("centerH"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Align Right"; icon: @image-url("../../../../resources/icons/tabler/layout-align-right.svg"); clicked => { EditBridge.align-clicked("right"); } } }
               }
               HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 4px;
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); clicked => { EditBridge.align-clicked("top"); } } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); clicked => { EditBridge.align-clicked("centerV"); } } }
-                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); clicked => { EditBridge.align-clicked("bottom"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Align Top"; icon: @image-url("../../../../resources/icons/tabler/layout-align-top.svg"); clicked => { EditBridge.align-clicked("top"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Center Vertically"; icon: @image-url("../../../../resources/icons/tabler/layout-align-middle.svg"); clicked => { EditBridge.align-clicked("centerV"); } } }
+                Rectangle { horizontal-stretch: 1; height: 26px; UiIconButton { width: parent.width; size: "sm"; variant: "secondary"; disabled: EditBridge.layer-locked; label: "Align Bottom"; icon: @image-url("../../../../resources/icons/tabler/layout-align-bottom.svg"); clicked => { EditBridge.align-clicked("bottom"); } } }
               }
             }
             HorizontalLayout {
@@ -1085,9 +1177,67 @@ export component EditModePanel inherits HorizontalLayout {
                 width: (parent.width - 8px) / 2; // one grid column, like React's .studio-edit-grid-2
                 spacing: 4px;
                 Text { text: "Rotation (°)"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
-                UiNumberInput { fill: true; field-height: 30px; value <=> root.rotation-deg; changed(value) => { EditBridge.value-edited("rotation", value); } min: -180; max: 180; step: 1; }
+                UiNumberInput { fill: true; field-height: 30px; disabled: EditBridge.layer-locked; value <=> root.rotation-deg; changed(value) => { EditBridge.value-edited("rotation", value); } min: -180; max: 180; step: 1; }
               }
               Rectangle { horizontal-stretch: 1; }
+            }
+          }
+
+          // React: right after Position & Size
+          if EditBridge.has-element && EditBridge.slide-lines-visible: Rectangle { height: 1px; background: Tokens.border-subtle; }
+          if EditBridge.has-element && EditBridge.slide-lines-visible: VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            SectionTitle { text: "SLIDE CONTENT"; }
+            UiTextarea {
+              label: "Slide Lines";
+              text-px: 13px;
+              pad-x: 11px;
+              pad-y: 10px;
+              placeholder: "Enter slide lines…";
+              text <=> root.slide-lines-draft;
+              edited(value) => { EditBridge.text-edited("text", value); }
+              box-height: 60px;
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+            }
+          }
+
+          // File of an image or video layer
+          if EditBridge.has-element && EditBridge.source-title != "": Rectangle { height: 1px; background: Tokens.border-subtle; }
+          if EditBridge.has-element && EditBridge.source-title != "": VerticalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            SectionTitle { text: EditBridge.source-title; }
+            if EditBridge.source-options.length > 0: VerticalLayout {
+              spacing: 4px;
+              Text { text: "Media Bin"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; }
+              UiSelect {
+                options: EditBridge.source-options;
+                selected-index: EditBridge.source-index;
+                changed(index) => { EditBridge.value-edited("source", index); }
+                text-px: 13px;
+                pad-x: 10px;
+              }
+            }
+            UiTextInput {
+              label: "Source URL";
+              field-height: 32px;
+              text-px: 13px;
+              pad-x: 11px;
+              placeholder: "media:///...";
+              text <=> EditBridge.source-url;
+              edited(value) => { EditBridge.text-edited("src", value); }
+              context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+            }
+            HorizontalLayout {
+              height: 18px;
+              Text { text: "Use as Slide Background"; font-family: Tokens.font-ui; font-size: 12px; color: Tokens.text-secondary; vertical-alignment: center; }
+              Rectangle { horizontal-stretch: 1; }
+              UiToggle { horizontal-stretch: 0; width: 34px; checked <=> EditBridge.is-background; toggled(on) => { EditBridge.value-edited("background", on ? 1 : 0); } }
             }
           }
 
@@ -1229,10 +1379,10 @@ export component EditModePanel inherits HorizontalLayout {
         }
       }
 
-      UiDivider {}
+      if !root.guarded: UiDivider {}
 
       // Sticky Inspector Footer
-      VerticalLayout {
+      if !root.guarded: VerticalLayout {
         padding: 10px;
         spacing: 6px;
         UiButton {

@@ -193,7 +193,7 @@ fn thumb_run(state: &mut ControlState, be: &dyn Backend, index: i32, id: &str) {
   }
 }
 
-/// React `ADD_ELEMENT_OPTIONS` with its labels; the icons React draws exist here only for image and timer.
+/// React `ADD_ELEMENT_OPTIONS` with its labels.
 const ADD_OPTIONS: [(&str, &str, LayoutElementType); 7] = [
   ("add-text", "Text Box", LayoutElementType::Text),
   ("add-shape", "Shape", LayoutElementType::Shape),
@@ -209,9 +209,13 @@ fn add_items(_state: &ControlState, _index: i32) -> Vec<UiContextMenuItem> {
     .iter()
     .map(|(id, label, kind)| {
       let icon: &[u8] = match kind {
+        LayoutElementType::Text => icon!("sparkles"),
+        LayoutElementType::Shape => icon!("box"),
         LayoutElementType::Image => icon!("photo"),
+        LayoutElementType::Media => icon!("movie"),
         LayoutElementType::Timer => icon!("clock"),
-        _ => b"",
+        LayoutElementType::Copyright => icon!("copyright"),
+        LayoutElementType::Content => icon!("letter-t"),
       };
       menu_item(id, label, icon)
     })

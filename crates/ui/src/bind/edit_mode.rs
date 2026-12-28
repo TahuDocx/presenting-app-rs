@@ -5,10 +5,11 @@
 
 use std::rc::Rc;
 
-use presenting_core::content::DeckItemKind;
+use presenting_core::content::{DeckItemKind, PresentationSummary};
 use presenting_core::geometry::ZOrderDirection;
 use presenting_core::group_colors::build_flat_deck_slides;
 use presenting_core::js_text::js_trim;
+use presenting_core::ports::Backend;
 use presenting_core::slide_elements::has_slide_element_override;
 use presenting_core::types::{LayoutElement, LayoutElementType};
 use presenting_core::workspace::EditModeTarget;
@@ -113,9 +114,74 @@ fn rounded(value: f64) -> usize {
   value.round().max(0.0) as usize
 }
 
+/// The presentations that the card without a presentation offers.
+fn guard_decks(state: &ControlState) -> impl Iterator<Item = &PresentationSummary> {
+  let decks = state.presentations.iter();
+  decks.filter(|deck| deck.corrupt != Some(true)).take(6)
+}
+
+/// The card's button: convert the open song and edit the result, or make a new presentation.
+fn run_guard_action(state: &mut ControlState, be: &dyn Backend) {
+  if state.library_lock.read_only {
+    return;
+  }
+  let Some(slug) = state.active_song.as_ref().map(|song| song.slug.clone()) else {
+    state.open_new_presentation_modal();
+    return;
+  };
+  if let Some(made) = state.convert_song_to_presentation(be, &slug) {
+    state.open_slide_editor(be, Some(&made.slug), None);
+  }
+}
+
+fn wire_guard(bridge: &EditBridge<'_>, studio: &Rc<Studio>) {
+  let st = Rc::clone(studio);
+  bridge.on_guard_action_clicked(move || st.dispatch(run_guard_action));
+  let st = Rc::clone(studio);
+  bridge.on_guard_deck_clicked(move |index| {
+    st.dispatch(move |state, be| {
+      let index = usize::try_from(index).ok();
+      let deck = index.and_then(|index| guard_decks(state).nth(index));
+      if let Some(slug) = deck.map(|deck| deck.slug.clone()) {
+        state.open_slide_editor(be, Some(&slug), None);
+      }
+    });
+  });
+}
+
+/// The card in place of the canvas while no presentation is open (React `slide-editor-guard`).
+fn refresh_guard(bridge: &EditBridge<'_>, state: &ControlState, is_open: bool) {
+  bridge.set_guard_visible(!is_open);
+  if is_open {
+    return;
+  }
+  let (title, copy, action) = match &state.active_song {
+    Some(song) => (
+      format!("\"{}\" is template-driven", song.title),
+      "Songs stay linked to lyrics.txt and use shared Templates. Convert this song to a Presentation \
+       to unlock per-slide shapes, images, and custom layouts.",
+      "Convert to Presentation…",
+    ),
+    None => (
+      "No Presentation selected".to_string(),
+      "Create a Presentation or select one from the Presentations library to design custom per-slide \
+       layouts.",
+      "+ New Presentation",
+    ),
+  };
+  bridge.set_guard_title(title.into());
+  bridge.set_guard_copy(copy.into());
+  bridge.set_guard_action(action.into());
+  let decks = guard_decks(state).map(|deck| deck.title.as_str().into());
+  if let Some(model) = sync_rows(&bridge.get_guard_decks(), decks.collect()) {
+    bridge.set_guard_decks(model);
+  }
+}
+
 /// Connect the panel's callbacks of the shell and the Slide editor.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   let bridge = window.global::<EditBridge>();
+  wire_guard(&bridge, studio);
   let st = Rc::clone(studio);
   bridge.on_target_selected(move |tab| {
     let target = if tab == 1 {
@@ -237,6 +303,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   }
   let draft = &state.slide_draft;
   let open = state.slide_editor_slide();
+  refresh_guard(&bridge, state, open.is_some());
   let layers = layers_top_first(state);
   let rows: Vec<EditLayerData> = layers.iter().map(|el| layer_row(el, true)).collect();
   if let Some(model) = sync_rows(&bridge.get_slide_layers(), rows) {
@@ -262,18 +329,13 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   bridge.set_slide_count(row_number(Some(flat.len())));
   let thumbs = flat.iter().map(|item| {
     let is_current = Some(item.flat_index) == current;
-    let (lines, overridden) = if is_current {
-      (draft.snapshot.lines.clone(), draft.snapshot.has_override)
+    let overridden = if is_current {
+      draft.snapshot.has_override
     } else {
-      (
-        item.slide.lines.clone(),
-        has_slide_element_override(Some(&item.slide)),
-      )
+      has_slide_element_override(Some(&item.slide))
     };
     EditThumbData {
       number: SharedString::from(format!("{:02}", item.flat_index + 1)),
-      title: "".into(),
-      body: lines.join("\n").into(),
       overridden,
     }
   });

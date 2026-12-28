@@ -1803,3 +1803,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the built-in template of React has this text; another template can be chosen in the dialog or in the settings.
 - **Positives / What Went Well**: `UiModal`, the field and the tests of New Song could be used again.
 - **Next Steps**: checked by the user on 2026-12-28 (M23.2-1, M23.2-2); step 20 (slide editor) follows.
+
+## 2026-12-28 (Slide editor)
+- **Category**: Feature, Test
+- **Feature / Function**: Edit mode, Slide (M23).
+- **Problem / Request**: User: start step 20 of the fix plan (I23, slide editor).
+- **Goal**: the parts of React's `SlideEditor.tsx` and `ElementProps.tsx` that were still missing.
+- **Details**:
+  - Filmstrip: every card shows the slide as the output draws it, the open one with its draft. Only the cards on screen are built.
+  - Without a presentation a card offers what to do: convert the open song, make a presentation, edit the template, open one of
+    six decks.
+  - Inspector: "Locked" with Unlock Layer, and the place, turn and align controls are off while a layer is locked; the slide text
+    has its own section; an image or video layer chooses its file from the media library or by address, or becomes the background.
+  - Hidden layers are faded in the list; every entry of "+ Element" has its icon.
+  - Card 230 (text trims) was done before; checked in the code.
+  - Checked in the real window with a deck of 40 slides: saving leaves the live output alone until the slide is chosen again.
+- **Gaps Still Existing**: while a layer is dragged, its card in the filmstrip follows only at the end of the drag; React's follows
+  all the time.
+- **Why the Gap**: drawing the card for each of 250 moves a second would slow the drag down.
+- **Positives / What Went Well**: the pictures of the slides grid could be used for the filmstrip.
+- **Next Steps**: checked by the user on 2026-12-28 (M23-1, M23-2); step 21 (Stage mode and timers) follows.

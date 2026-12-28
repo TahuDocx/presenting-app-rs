@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use presenting_ui::{
-  BackupBridge, BackupRow, ControlWindow, DeckCardData, EditBridge, MediaCardData, ServiceItemData,
-  SlideCardData, SlideGroupData, SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem,
-  UiSubmenuItem,
+  BackupBridge, BackupRow, ControlWindow, DeckCardData, EditBridge, EditThumbData, MediaCardData,
+  ServiceItemData, SlideCardData, SlideGroupData, SlidesBridge, SongRowData, TemplateCardData,
+  UiContextMenuItem, UiSubmenuItem,
 };
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
@@ -71,6 +71,17 @@ fn check<T: 'static>(
   open: impl Fn(&ControlWindow),
   set: impl Fn(&ControlWindow, ModelRc<T>, usize),
 ) {
+  check_along(name, (0.0, -1_000_000.0), row, open, set);
+}
+
+/// `check` for a list that `far` scrolls to its end.
+fn check_along<T: 'static>(
+  name: &str,
+  far: (f32, f32),
+  row: fn(SharedString) -> T,
+  open: impl Fn(&ControlWindow),
+  set: impl Fn(&ControlWindow, ModelRc<T>, usize),
+) {
   i_slint_backend_testing::init_no_event_loop();
   let window = ControlWindow::new().unwrap();
   window.window().set_size(LogicalSize::new(1440.0, 900.0));
@@ -92,8 +103,8 @@ fn check<T: 'static>(
     .window()
     .dispatch_event(WindowEvent::PointerScrolled {
       position,
-      delta_x: 0.0,
-      delta_y: -1_000_000.0,
+      delta_x: far.0,
+      delta_y: far.1,
     });
   mock_elapsed_time(Duration::from_secs(1));
   assert!(find(&window, "Row 999").is_some(), "{name}: no last row");
@@ -382,4 +393,17 @@ fn visible_rows_report_their_own_index_after_scrolling() {
     });
   click(&window, "Row 998");
   assert_eq!(*clicked.borrow(), [998]);
+}
+
+#[test]
+fn visible_rows_filmstrip() {
+  let row = |name| EditThumbData {
+    number: name,
+    ..EditThumbData::default()
+  };
+  let open = |w: &ControlWindow| w.set_active_mode(1);
+  let far = (-1_000_000.0, 0.0);
+  check_along("filmstrip", far, row, open, |w, rows, _| {
+    w.global::<EditBridge>().set_filmstrip(rows);
+  });
 }

@@ -284,12 +284,16 @@ export component UiNumberInput inherits HorizontalLayout {
   in property <int> divisor: 1; // shown value = value / divisor (Line Height 115 shows 1.15)
   in property <bool> fill: false; // true: the field grows to the row width (label inline, React grid)
   in property <length> label-width: 0px; // minimum width of the inline label, so X/Y/W/H fields share one width
+  in property <bool> disabled: false;
   callback changed(int);
 
   private property <bool> editing: false; // the number is being typed
   private property <string> shown: root.divisor > 1 ? ("" + root.value / root.divisor) : ("" + root.value);
 
   function step-by(direction: int) {
+    if (root.disabled) {
+      return;
+    }
     root.value = clamp(root.value + direction * root.step, root.min, root.max);
     root.changed(root.value);
   }
@@ -304,6 +308,9 @@ export component UiNumberInput inherits HorizontalLayout {
   }
 
   function start-typing() {
+    if (root.disabled) {
+      return;
+    }
     root.before = root.value;
     root.editing = true;
   }
@@ -334,11 +341,13 @@ export component UiNumberInput inherits HorizontalLayout {
     border-radius: Tokens.radius-md;
     border-width: 1px;
     border-color: focus-scope.has-focus ? Tokens.ring-focus : Tokens.border-default; // the ring is clipped here
+    opacity: root.disabled ? 0.45 : 1;
     background: Tokens.bg-surface;
     clip: true;
 
     // One Tab stop: Down and Left take one step down, Up and Right one step up.
     focus-scope := UiFocus {
+      enabled: !root.disabled;
       steps: true;
       vertical-up: true;
       stepped(direction) => { root.step-by(direction); }

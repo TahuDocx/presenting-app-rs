@@ -85,6 +85,12 @@ pub struct ElementPatch {
   pub shadow: Option<Option<String>>,
   /// Corner radius of a shape, image or video.
   pub radius: Option<f64>,
+  /// Lock of the layer.
+  pub locked: Option<bool>,
+  /// Address of an image or video; `Some(None)` clears it.
+  pub src: Option<Option<String>>,
+  /// Use as the background of the slide: it then fills the slide and lies below the other layers.
+  pub is_background: Option<bool>,
 }
 
 /// Change to the style of one layer (React `Partial<TextStyle>`).
@@ -139,6 +145,12 @@ pub fn apply_element_patch(element: &LayoutElement, patch: &ElementPatch) -> Lay
   if let Some(radius) = patch.radius {
     next.radius = Some(radius);
   }
+  if let Some(locked) = patch.locked {
+    next.locked = Some(locked);
+  }
+  if let Some(src) = &patch.src {
+    next.src.clone_from(src);
+  }
   if let Some(text) = &patch.text {
     next.text = Some(text.clone());
   }
@@ -161,6 +173,12 @@ pub fn apply_element_patch(element: &LayoutElement, patch: &ElementPatch) -> Lay
   next.y = rect.y;
   next.w = rect.w;
   next.h = rect.h;
+  if let Some(is_background) = patch.is_background {
+    next.is_background = Some(is_background);
+    if is_background {
+      (next.x, next.y, next.w, next.h, next.z) = (0.0, 0.0, 1.0, 1.0, 0.0);
+    }
+  }
   next
 }
 

@@ -84,6 +84,7 @@ pub struct Studio {
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
   text_windows: RefCell<Vec<(WindowKind, preview::TextWindow)>>, // the open ones
   cards: RefCell<slide_pictures::SlidePictures>,
+  filmstrip: RefCell<slide_pictures::SlidePictures>,
   media_pictures: RefCell<media_pictures::MediaPictures>,
   edit_pictures: RefCell<edit_pictures::EditPictures>,
   canvas_pace: edit_canvas::CanvasPace,
@@ -119,6 +120,7 @@ impl Studio {
       stage: RefCell::new(None),
       text_windows: RefCell::default(),
       cards: RefCell::default(),
+      filmstrip: RefCell::default(),
       media_pictures: RefCell::default(),
       edit_pictures: RefCell::default(),
       canvas_pace: edit_canvas::CanvasPace::default(),
@@ -160,6 +162,9 @@ impl Studio {
       refresh(&window, &state);
       if self.cards.borrow_mut().sync(&state) {
         slide_pictures::show_again(&window);
+      }
+      if self.filmstrip.borrow_mut().sync_editor(&state) {
+        slide_pictures::show_strip_again(&window);
       }
       let changed = self.edit_pictures.borrow_mut().sync(&state);
       edit_pictures::show_again(&window, changed);
@@ -257,11 +262,13 @@ impl Studio {
     self.stage.replace(Some(preview::PreviewStage::new(host)));
     self.draw_stage();
     self.cards.borrow_mut().clear();
+    self.filmstrip.borrow_mut().clear();
     self.media_pictures.borrow_mut().clear();
     let changed = self.edit_pictures.borrow_mut().clear();
     if let Some(window) = self.window.upgrade() {
       edit_pictures::show_again(&window, changed);
       slide_pictures::show_again(&window);
+      slide_pictures::show_strip_again(&window);
       media_pictures::show_again(&window);
     }
   }
@@ -342,7 +349,21 @@ impl Studio {
 
   /// Picture of slide card `index`, `width` pixels wide; empty without a renderer.
   fn card_picture(&self, index: usize, width: u32) -> slint::Image {
-    let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
+    self.picture_from(&self.cards, index, width)
+  }
+
+  /// Picture of card `index` of the filmstrip; empty without a renderer.
+  fn thumb_picture(&self, index: usize, width: u32) -> slint::Image {
+    self.picture_from(&self.filmstrip, index, width)
+  }
+
+  fn picture_from(
+    &self,
+    cards: &RefCell<slide_pictures::SlidePictures>,
+    index: usize,
+    width: u32,
+  ) -> slint::Image {
+    let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), cards.try_borrow_mut())
     else {
       return slint::Image::default();
     };
@@ -383,6 +404,10 @@ impl Studio {
     let has_waited = self.cards.borrow_mut().drop_incomplete();
     if has_waited {
       slide_pictures::show_again(&window);
+    }
+    let has_waited = self.filmstrip.borrow_mut().drop_incomplete();
+    if has_waited {
+      slide_pictures::show_strip_again(&window);
     }
     let has_waited = self.media_pictures.borrow_mut().drop_incomplete();
     if has_waited {

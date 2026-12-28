@@ -35,12 +35,9 @@ I21 to I23 come from the comparison of every manual test with the React code on 
 - **Connected** 2026-12-27 (`7f9437d`), not checked in the real window yet. Planned for step 21 of the fix plan.
 - The menu of the text fields was part of this entry; it is fixed and was checked by the user on 2026-12-26.
 
-### I23. Parts of the Slide editor and Stage mode are missing
+### I23. Parts of Stage mode are missing
 
-- The Template editor was part of this entry; it is built and was checked by the user on 2026-12-28.
-- **Slide editor** (from code), planned for step 20: the cards of the filmstrip show plain text instead of the slide's
-  picture; the inspector has no "Locked" note with Unlock Layer and no source fields for images and videos; without a
-  presentation the editor is empty instead of showing React's card.
+- The Template editor and the Slide editor were part of this entry; they were checked by the user on 2026-12-28.
 - **Stage mode**: connected 2026-12-27 (`7f9437d`), but boxes cannot be dragged or resized on the canvas (from code).
   Planned for step 21.
 

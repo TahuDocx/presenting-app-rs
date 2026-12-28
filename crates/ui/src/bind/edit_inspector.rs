@@ -7,6 +7,8 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use presenting_core::geometry::AlignAction;
+use presenting_core::js_text::js_trim;
+use presenting_core::media::{MediaItem, MediaKind};
 use presenting_core::types::{
   FontWeight, LayoutElement, LayoutElementType, TextAlign, TransitionKind,
 };
@@ -89,6 +91,20 @@ fn font_choices(state: &ControlState, current: &str) -> Vec<(String, String)> {
     out.push((format!("{current} (Custom)"), current.to_string()));
   }
   out
+}
+
+/// The files of the media library that `element` can show. The Template editor offers none, as in React.
+fn files_for<'a>(state: &'a ControlState, element: &LayoutElement) -> Vec<&'a MediaItem> {
+  let kind = match element.element_type {
+    LayoutElementType::Image => MediaKind::Image,
+    LayoutElementType::Media => MediaKind::Video,
+    _ => return Vec::new(),
+  };
+  let is_slide = state.edit_mode_target == EditModeTarget::Slide;
+  let items = state.media_items.iter();
+  items
+    .filter(|item| is_slide && item.record.kind == kind)
+    .collect()
 }
 
 fn update_element(state: &mut ControlState, patch: &ElementPatch) {
@@ -175,6 +191,25 @@ fn apply_value(state: &mut ControlState, key: &str, value: i32) {
       state,
       &ElementPatch {
         radius: Some(number),
+        ..patch
+      },
+    ),
+    // Row 0 is "Select from Media Bin…".
+    "source" => {
+      let files = files_for(state, &element);
+      let src = match usize::try_from(value) {
+        Ok(0) => Some(None),
+        Ok(row) => files.get(row - 1).map(|file| Some(file.media_url.clone())),
+        Err(_) => None,
+      };
+      if src.is_some() {
+        update_element(state, &ElementPatch { src, ..patch });
+      }
+    }
+    "background" => update_element(
+      state,
+      &ElementPatch {
+        is_background: Some(value != 0),
         ..patch
       },
     ),
@@ -292,6 +327,17 @@ fn apply_text(state: &mut ControlState, key: &str, text: &str) {
         ..ElementPatch::default()
       },
     ),
+    "src" => {
+      let src = js_trim(text);
+      let src = (!src.is_empty()).then(|| src.to_string());
+      update_element(
+        state,
+        &ElementPatch {
+          src: Some(src),
+          ..ElementPatch::default()
+        },
+      );
+    }
     "color" if boxed => update_element(
       state,
       &ElementPatch {
@@ -366,6 +412,19 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
     });
   });
   let st = Rc::clone(studio);
+  bridge.on_unlock_clicked(move || {
+    st.dispatch(|state, _| {
+      let locked = Some(false);
+      update_element(
+        state,
+        &ElementPatch {
+          locked,
+          ..ElementPatch::default()
+        },
+      );
+    });
+  });
+  let st = Rc::clone(studio);
   bridge.on_save_clicked(move || {
     st.dispatch(|state, be| match state.edit_mode_target {
       EditModeTarget::Slide => state.slide_save_override(be),
@@ -378,6 +437,36 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bridge.on_apply_live_clicked(move || {
     st.dispatch(|state, be| state.template_apply_live(be));
   });
+}
+
+/// The section with the file of an image or video layer.
+fn show_source(bridge: &EditBridge<'_>, state: &ControlState, element: &LayoutElement) {
+  bridge.set_source_title(
+    match element.element_type {
+      LayoutElementType::Image => "IMAGE SOURCE",
+      LayoutElementType::Media => "VIDEO / MEDIA SOURCE",
+      _ => "",
+    }
+    .into(),
+  );
+  let files = files_for(state, element);
+  let chosen = files
+    .iter()
+    .position(|file| element.src.as_ref() == Some(&file.media_url));
+  let mut names: Vec<SharedString> = files
+    .iter()
+    .map(|file| file.record.name.as_str().into())
+    .collect();
+  if !names.is_empty() {
+    names.insert(0, "Select from Media Bin…".into());
+  }
+  if let Some(model) = sync_rows(&bridge.get_source_options(), names) {
+    bridge.set_source_options(model);
+  }
+  let row = chosen.map_or(0, |at| at + 1);
+  bridge.set_source_index(i32::try_from(row).unwrap_or(0));
+  bridge.set_source_url(element.src.clone().unwrap_or_default().into());
+  bridge.set_is_background(element.is_background == Some(true));
 }
 
 /// `Math.round` for the inspector's whole numbers (clamped first, the cast cannot overflow).
@@ -436,6 +525,8 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     return;
   };
   bridge.set_has_element(true);
+  bridge.set_layer_locked(element.locked == Some(true));
+  show_source(&bridge, state, &element);
   let kind = element.element_type;
   let text_like = matches!(
     kind,
@@ -510,18 +601,15 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     .position(|(_, value)| value.to_lowercase() == current.to_lowercase());
   bridge.set_font_idx(at.and_then(|at| i32::try_from(at).ok()).unwrap_or(-1));
 
-  // Text fields: the slide text of a content layer, else the text of the layer.
+  // The slide text of a content layer has its own section.
   let slide_content = slide && kind == LayoutElementType::Content;
-  bridge.set_text_field_visible(
-    slide_content || matches!(kind, LayoutElementType::Text | LayoutElementType::Copyright),
-  );
-  bridge.set_text_label(if slide_content { "Slide Lines" } else { "Text" }.into());
-  let text = if slide_content {
-    state.slide_draft.snapshot.lines.join("\n")
-  } else {
-    element.text.clone().unwrap_or_default()
-  };
-  bridge.set_element_text_draft(text.into());
+  bridge.set_slide_lines_visible(slide_content);
+  if slide_content {
+    bridge.set_slide_lines_draft(state.slide_draft.snapshot.lines.join("\n").into());
+  }
+  let has_text = matches!(kind, LayoutElementType::Text | LayoutElementType::Copyright);
+  bridge.set_text_field_visible(has_text);
+  bridge.set_element_text_draft(element.text.clone().unwrap_or_default().into());
   if boxed {
     bridge.set_color_visible(kind == LayoutElementType::Shape);
     bridge.set_color_label("Fill Color".into());
