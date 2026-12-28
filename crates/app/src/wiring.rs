@@ -23,7 +23,7 @@ use slint::winit_030::WinitWindowAccessor;
 
 use crate::backend::desktop::NativeShell;
 use crate::backend::{AppBackend, BackendEvent, BackendOptions};
-use crate::local_time::utc_offset_minutes;
+use crate::local_time::{clock_style, utc_offset_minutes};
 use crate::{FocusSlot, display_windows};
 
 /// How long the live sound fades when the operator stops, pauses or replaces it (user, 2026-12-26; React
@@ -149,8 +149,10 @@ fn startup_deck(args: impl IntoIterator<Item = String>) -> Option<DeckItem> {
 
 /// Load the state and start the backend's threads.
 fn start(studio: &Studio, backend: &AppBackend) {
-  let offset = utc_offset_minutes();
-  studio.dispatch(move |state, _| state.utc_offset_minutes = offset);
+  studio.dispatch(|state, _| {
+    state.utc_offset_minutes = utc_offset_minutes();
+    state.clock_style = clock_style();
+  });
   studio.start();
   backend.start();
 }
@@ -215,7 +217,8 @@ mod tests {
     // The Output window opens, gets the picture of the preview's renderer, and closes with the toggle.
     let toggle = || studio.dispatch(|state, be| state.toggle_output_window(be, WindowKind::Output));
     toggle();
-    let output = display_windows::current().unwrap().output_window().unwrap();
+    let window_of = |kind| display_windows::current().unwrap().window(kind);
+    let output = window_of(WindowKind::Output).unwrap();
     assert!(studio.state().outputs_open.output);
     assert_eq!(output.get_window_title(), "Audience Output");
     let frame = output.get_frame().size();
@@ -225,12 +228,7 @@ mod tests {
     );
     toggle();
     assert!(!studio.state().outputs_open.output);
-    assert!(
-      display_windows::current()
-        .unwrap()
-        .output_window()
-        .is_none()
-    );
+    assert!(window_of(WindowKind::Output).is_none());
 
     let pixels = || output.get_frame().to_rgba8_premultiplied().unwrap();
     let last = pixels();
@@ -247,7 +245,7 @@ mod tests {
 
     // Closed by the system.
     toggle();
-    let output = display_windows::current().unwrap().output_window().unwrap();
+    let output = window_of(WindowKind::Output).unwrap();
     output
       .window()
       .dispatch_event(slint::platform::WindowEvent::CloseRequested);
@@ -256,6 +254,51 @@ mod tests {
     assert!(!studio.state().outputs_open.output);
     drop(output);
     toggle(); // open while the app ends
+
+    // The Stage window beside it: its own picture, which follows the state and the clock.
+    let toggle_stage =
+      || studio.dispatch(|state, be| state.toggle_output_window(be, WindowKind::Stage));
+    studio.set_clock(|| 1_700_000_000_000);
+    toggle_stage();
+    let stage = window_of(WindowKind::Stage).unwrap();
+    assert!(studio.state().outputs_open.stage && studio.state().outputs_open.output);
+    assert_eq!(stage.get_window_title(), "Stage Display");
+    let picture = || {
+      let pixels = stage.get_frame().to_rgba8_premultiplied();
+      pixels.map(|pixels| pixels.as_bytes().to_vec())
+    };
+    let first = picture().expect("the first picture");
+    let output_picture = window_of(WindowKind::Output).unwrap().get_frame();
+    let output_picture = output_picture.to_rgba8_premultiplied().unwrap();
+    assert!(
+      output_picture.as_bytes() != first,
+      "not the picture of Output"
+    );
+    studio.tick();
+    assert!(picture().unwrap() == first, "the same second");
+    studio.set_clock(|| 1_700_000_001_000);
+    studio.tick();
+    let second = picture().unwrap();
+    assert!(second != first, "the clock shows another second");
+    studio.dispatch(|state, be| {
+      state.output.set_output(be, |next| {
+        next.next_item_title = Some("Offering".to_string());
+      });
+    });
+    let third = picture().unwrap();
+    assert!(third != second, "the next item");
+    // Closed by the system, while Output stays open.
+    stage
+      .window()
+      .dispatch_event(slint::platform::WindowEvent::CloseRequested);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+    handle.window().invoke_backend_event();
+    assert!(!studio.state().outputs_open.stage && studio.state().outputs_open.output);
+    assert!(window_of(WindowKind::Stage).is_none());
+    studio.set_clock(|| 1_700_000_002_000);
+    studio.tick();
+    assert!(picture().unwrap() == third, "no pictures after closing");
+    toggle_stage(); // open while the app ends
 
     // Alt+F4 on Control asks like the close button; without an answer Slint hides Control, and the open
     // Output window keeps the app running without it.

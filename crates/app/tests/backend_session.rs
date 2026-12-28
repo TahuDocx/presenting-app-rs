@@ -41,6 +41,14 @@ fn appsession_window_calls_and_monitors() {
   assert_eq!(fx.take_calls(), ["place_window Output Some(\"2\")"]);
   be.set_stage_display(Some("3")).unwrap();
   let machine = be.set_confidence_display(Some("4")).unwrap();
+  // Only the window whose display was chosen moves.
+  assert_eq!(
+    fx.take_calls(),
+    [
+      "place_window Stage Some(\"3\")",
+      "place_window Confidence Some(\"4\")"
+    ]
+  );
   assert_eq!(machine.stage_monitor.as_deref(), Some("3"));
   assert_eq!(machine.confidence_monitor.as_deref(), Some("4"));
   assert_eq!(
@@ -50,7 +58,7 @@ fn appsession_window_calls_and_monitors() {
 }
 
 #[test]
-fn appsession_opens_places_and_closes_the_output_window() {
+fn appsession_opens_places_and_closes_the_display_windows() {
   let fx = Fixture::new();
   let be: &dyn Backend = &*fx.backend;
   let output = |open| WindowsOpenPatch {
@@ -69,7 +77,10 @@ fn appsession_opens_places_and_closes_the_output_window() {
       "toggle_window Output None",
       "place_window Output Some(\"2\")",
       "toggle_window Output Some(\"2\")",
+      // Output first: Stage and Confidence keep off its display.
       "place_window Output Some(\"2\")",
+      "place_window Stage None",
+      "place_window Confidence None",
     ]
   );
 
@@ -81,14 +92,19 @@ fn appsession_opens_places_and_closes_the_output_window() {
     [BackendEvent::WindowsChanged(output(false))]
   );
 
-  for kind in [WindowKind::Stage, WindowKind::Confidence] {
-    let err = be.toggle_window(kind).unwrap_err();
-    assert!(
-      err.message.ends_with("is not built yet."),
-      "{}",
-      err.message
-    );
-  }
+  be.set_stage_display(Some("3")).unwrap();
+  let fx_calls = fx.take_calls();
+  assert_eq!(fx_calls, ["place_window Stage Some(\"3\")"]);
+  // The fourth call of the fake closes a window.
+  let stage = WindowsOpenPatch {
+    stage: Some(false),
+    ..WindowsOpenPatch::default()
+  };
+  assert_eq!(be.toggle_window(WindowKind::Stage).unwrap(), stage);
+  assert_eq!(fx.take_calls(), ["toggle_window Stage Some(\"3\")"]);
+
+  let err = be.toggle_window(WindowKind::Confidence).unwrap_err();
+  assert_eq!(err.message, "The Confidence window is not built yet.");
   assert_eq!(fx.take_calls(), [""; 0]);
 }
 

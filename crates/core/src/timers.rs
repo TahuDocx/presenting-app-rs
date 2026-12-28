@@ -317,13 +317,42 @@ pub fn evaluate_timer_at(
   }
 }
 
-/// `HH:MM:SS` (24h) or `hh:MM:SS AM/PM` (12h) for the local time at `now_epoch_ms`; `Auto` follows `os_uses_12h`.
+/// How the system writes the time of day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClockStyle {
+  /// Clocks set to "Auto" show 12 hours.
+  pub uses_12h: bool,
+  /// Between hours, minutes and seconds: `:`, or `.` as in Indonesian.
+  pub separator: char,
+}
+
+impl ClockStyle {
+  /// `03:05:09 PM`
+  pub const H12: Self = Self {
+    uses_12h: true,
+    separator: ':',
+  };
+  /// `15:05:09`
+  pub const H24: Self = Self {
+    uses_12h: false,
+    separator: ':',
+  };
+}
+
+impl Default for ClockStyle {
+  /// 12 hours: what React shows without a known locale (`en-US`).
+  fn default() -> Self {
+    Self::H12
+  }
+}
+
+/// `HH:MM:SS` (24h) or `hh:MM:SS AM/PM` (12h) for the local time at `now_epoch_ms`; `Auto` follows `style`.
 #[must_use]
 pub fn format_local_clock(
   now_epoch_ms: i64,
   utc_offset_minutes: i32,
   clock_format: ClockFormat,
-  os_uses_12h: bool,
+  style: ClockStyle,
 ) -> String {
   let offset_ms = i64::from(utc_offset_minutes) * 60_000;
   let local_secs = (now_epoch_ms + offset_ms)
@@ -335,14 +364,15 @@ pub fn format_local_clock(
   let use_12h = match clock_format {
     ClockFormat::H12 => true,
     ClockFormat::H24 => false,
-    ClockFormat::Auto => os_uses_12h,
+    ClockFormat::Auto => style.uses_12h,
   };
+  let sep = style.separator;
   if use_12h {
     let h12 = if hours % 12 == 0 { 12 } else { hours % 12 };
     let suffix = if hours >= 12 { "PM" } else { "AM" };
-    format!("{h12:02}:{minutes:02}:{seconds:02} {suffix}")
+    format!("{h12:02}{sep}{minutes:02}{sep}{seconds:02} {suffix}")
   } else {
-    format!("{hours:02}:{minutes:02}:{seconds:02}")
+    format!("{hours:02}{sep}{minutes:02}{sep}{seconds:02}")
   }
 }
 
@@ -352,12 +382,12 @@ pub fn format_timer_clock(
   timer: &TimerState,
   now_epoch_ms: i64,
   utc_offset_minutes: i32,
-  os_uses_12h: bool,
+  style: ClockStyle,
 ) -> FormattedTimerDisplay {
   if timer.kind == TimerKind::Clock {
     let fmt = timer.clock_format.unwrap_or(ClockFormat::Auto);
     return FormattedTimerDisplay {
-      text: format_local_clock(now_epoch_ms, utc_offset_minutes, fmt, os_uses_12h),
+      text: format_local_clock(now_epoch_ms, utc_offset_minutes, fmt, style),
       is_overrun: false,
       is_done: false,
       is_running: true,
@@ -707,7 +737,7 @@ mod tests {
   }
 
   fn text_at(timer: &TimerState, now: i64) -> String {
-    format_timer_clock(timer, now, 0, false).text
+    format_timer_clock(timer, now, 0, ClockStyle::H24).text
   }
 
   #[test]
@@ -774,7 +804,7 @@ mod tests {
       end_message: Some("  Go!  ".to_string()),
       ..running
     };
-    let shown = format_timer_clock(&finished, T0, 0, false);
+    let shown = format_timer_clock(&finished, T0, 0, ClockStyle::H24);
     assert_eq!(shown.text, "Go!");
     assert!(shown.is_done && !shown.is_running && !shown.is_blinking);
   }
@@ -790,11 +820,11 @@ mod tests {
       started_at_epoch_ms: Some(T0),
       ..base
     };
-    let before = format_timer_clock(&running, T0 + 29 * 60_000 + 59_000, 0, false);
+    let before = format_timer_clock(&running, T0 + 29 * 60_000 + 59_000, 0, ClockStyle::H24);
     assert_eq!(before.text, "29:59");
     assert!(!before.is_overrun && !before.is_blinking);
 
-    let over = format_timer_clock(&running, T0 + 30 * 60_000 + 5_000, 0, false);
+    let over = format_timer_clock(&running, T0 + 30 * 60_000 + 5_000, 0, ClockStyle::H24);
     assert_eq!(over.text, "30:05");
     assert!(over.is_overrun && over.is_blinking && over.is_running);
 
@@ -804,7 +834,7 @@ mod tests {
       paused_remaining_ms: Some(1_805_000.0),
       ..running.clone()
     };
-    let shown = format_timer_clock(&paused, T0 + 40 * 60_000, 0, false);
+    let shown = format_timer_clock(&paused, T0 + 40 * 60_000, 0, ClockStyle::H24);
     assert_eq!(shown.text, "30:05");
     assert!(shown.is_overrun && !shown.is_blinking);
 
@@ -813,7 +843,7 @@ mod tests {
       started_at_epoch_ms: Some(T0),
       ..create_default_timers()[2].clone()
     };
-    assert!(!format_timer_clock(&no_limit, T0 + 90 * 60_000, 0, false).is_overrun);
+    assert!(!format_timer_clock(&no_limit, T0 + 90 * 60_000, 0, ClockStyle::H24).is_overrun);
   }
 
   #[test]
@@ -926,34 +956,53 @@ mod tests {
     for (h, m, s, text_24, text_12) in rows {
       let now = at(h, m, s);
       assert_eq!(
-        format_timer_clock(&with(ClockFormat::H24), now, 0, true).text,
+        format_timer_clock(&with(ClockFormat::H24), now, 0, ClockStyle::H12).text,
         text_24
       );
       assert_eq!(
-        format_timer_clock(&with(ClockFormat::H12), now, 0, false).text,
+        format_timer_clock(&with(ClockFormat::H12), now, 0, ClockStyle::H24).text,
         text_12
       );
       assert_eq!(
-        format_timer_clock(&with(ClockFormat::Auto), now, 0, true).text,
+        format_timer_clock(&with(ClockFormat::Auto), now, 0, ClockStyle::H12).text,
         text_12
       );
       assert_eq!(
-        format_timer_clock(&with(ClockFormat::Auto), now, 0, false).text,
+        format_timer_clock(&with(ClockFormat::Auto), now, 0, ClockStyle::H24).text,
         text_24
       );
     }
-    let shown = format_timer_clock(&with(ClockFormat::H24), at(15, 5, 9), 0, false);
+    let shown = format_timer_clock(&with(ClockFormat::H24), at(15, 5, 9), 0, ClockStyle::H24);
     assert!(shown.is_running && !shown.is_done && !shown.is_overrun && !shown.is_blinking);
     assert_eq!(evaluate_timer_at(&clock, T0, 0).display_ms, T0 as f64);
     // UTC+7: 08:05:09 UTC is 15:05:09 local
     assert_eq!(
-      format_local_clock(at(8, 5, 9), 420, ClockFormat::H24, false),
+      format_local_clock(at(8, 5, 9), 420, ClockFormat::H24, ClockStyle::H24),
       "15:05:09"
     );
     assert_eq!(
-      format_local_clock(at(8, 5, 9), 420, ClockFormat::H12, false),
+      format_local_clock(at(8, 5, 9), 420, ClockFormat::H12, ClockStyle::H24),
       "03:05:09 PM"
     );
+  }
+
+  /// Texts from React `formatLocaleClock` in node for `en-US`, `id-ID` and `de-DE` at UTC+7.
+  #[test]
+  fn clock_follows_the_style_of_the_system() {
+    let dots = ClockStyle {
+      uses_12h: false,
+      separator: '.',
+    };
+    let rows = [
+      (ClockStyle::H12, ["01:30:05 PM", "01:30:05 PM", "13:30:05"]),
+      (dots, ["13.30.05", "01.30.05 PM", "13.30.05"]),
+      (ClockStyle::H24, ["13:30:05", "01:30:05 PM", "13:30:05"]),
+    ];
+    for (style, texts) in rows {
+      let formats = [ClockFormat::Auto, ClockFormat::H12, ClockFormat::H24];
+      let got = formats.map(|format| format_local_clock(1_766_730_605_000, 420, format, style));
+      assert_eq!(got, texts, "{style:?}");
+    }
   }
 
   /// A timer operation under test.
@@ -1128,7 +1177,7 @@ mod tests {
     assert_eq!(paused.status, TimerStatus::Paused);
     assert_eq!(paused.paused_remaining_ms, Some(210_000.0));
     assert_eq!(
-      format_timer_clock(&paused, T0 + 500_000, 0, false).text,
+      format_timer_clock(&paused, T0 + 500_000, 0, ClockStyle::H24).text,
       "03:30"
     );
 
@@ -1148,17 +1197,17 @@ mod tests {
     let elapsed = create_default_timers()[2].clone();
     let running = start_timer(&elapsed, T0, 0);
     assert_eq!(
-      format_timer_clock(&running, T0 + 78_000, 0, false).text,
+      format_timer_clock(&running, T0 + 78_000, 0, ClockStyle::H24).text,
       "01:18"
     );
     let paused = pause_timer(&running, T0 + 78_000, 0);
     assert_eq!(
-      format_timer_clock(&paused, T0 + 300_000, 0, false).text,
+      format_timer_clock(&paused, T0 + 300_000, 0, ClockStyle::H24).text,
       "01:18"
     );
     let resumed = start_timer(&paused, T0 + 300_000, 0);
     assert_eq!(
-      format_timer_clock(&resumed, T0 + 312_000, 0, false).text,
+      format_timer_clock(&resumed, T0 + 312_000, 0, ClockStyle::H24).text,
       "01:30"
     );
   }
@@ -1278,7 +1327,7 @@ mod tests {
     let running = start_timer(&base, T0, 0);
     let plus_5m = nudge_timer(&running, 300_000, T0 + 60_000, 0);
     assert_eq!(
-      format_timer_clock(&plus_5m, T0 + 60_000, 0, false).text,
+      format_timer_clock(&plus_5m, T0 + 60_000, 0, ClockStyle::H24).text,
       "09:00"
     );
 
@@ -1290,7 +1339,7 @@ mod tests {
     assert_eq!(target.target_time_text.as_deref(), Some("10:30"));
     assert_eq!(target.target_epoch_ms, Some(NINE_AM + 5_400_000));
     assert_eq!(
-      format_timer_clock(&target, NINE_AM, 0, false).text,
+      format_timer_clock(&target, NINE_AM, 0, ClockStyle::H24).text,
       "01:30:00"
     );
   }
@@ -1343,7 +1392,7 @@ mod tests {
         "endMessage": msg
       }))
       .unwrap();
-      let shown = format_timer_clock(&t, now, 0, false);
+      let shown = format_timer_clock(&t, now, 0, ClockStyle::H24);
       assert_eq!(shown.text, expected, "msg {msg:?}");
       assert!(shown.is_done, "msg {msg:?}");
     }

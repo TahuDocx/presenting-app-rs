@@ -34,7 +34,7 @@ fn display(window: &ControlWindow, index: usize) -> String {
 
 #[test]
 fn bind_timers_rows_and_pane_show_the_state() {
-  let (window, _studio, _be) = open();
+  let (window, studio, _be) = open();
   let rows: Vec<_> = window.get_timers().iter().collect();
   let labels: Vec<&str> = rows.iter().map(|row| row.label.as_str()).collect();
   assert_eq!(
@@ -53,6 +53,19 @@ fn bind_timers_rows_and_pane_show_the_state() {
   assert!(bridge.get_header_visible());
   assert!(!bridge.get_header_running());
   assert_eq!(bridge.get_auto_label(), "Auto (12h)");
+
+  // A computer that writes the time as in Indonesian.
+  assert!(rows[3].display.ends_with('M'), "{}", rows[3].display);
+  studio.dispatch(|state, _| {
+    state.clock_style = presenting_core::timers::ClockStyle {
+      uses_12h: false,
+      separator: '.',
+    };
+  });
+  assert_eq!(bridge.get_auto_label(), "Auto (24h)");
+  assert_eq!(bridge.get_clock_12h().row_data(3), Some(false));
+  let clock = display(&window, 3);
+  assert!(clock.len() == 8 && clock.contains('.'), "{clock}");
 }
 
 #[test]

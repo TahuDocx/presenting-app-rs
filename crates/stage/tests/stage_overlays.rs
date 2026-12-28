@@ -36,7 +36,7 @@ fn clock(scene: &Value) -> WallClock {
   WallClock {
     epoch_ms: scene["now"].as_i64().unwrap(),
     utc_offset_minutes: scene["utcOffset"].as_i64().unwrap() as i32,
-    uses_12h: true,
+    ..WallClock::default()
   }
 }
 

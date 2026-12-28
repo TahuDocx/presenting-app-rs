@@ -36,12 +36,12 @@ from 2026-12-26 to 2026-12-28.
 I19 to I24 come from the comparison of every manual test with the React code on 2026-12-26
 ([PLAN-parity-audit.md](../wire/PLAN-parity-audit.md)). They are from code; none was tested in the window.
 
-### I19. Stage and Confidence windows do not open
+### I19. The Confidence window does not open
 
-- **Steps**: click Stage or Confidence in the title bar, press F3 or F4, or use the Window menu.
+- **Steps**: click Confidence in the title bar, press F4, or use the Window menu.
 - **Expected**: the window opens on its display and the button shows a lit dot.
-- **Actual**: the message "The Stage window is not built yet."; no window opens. Planned for steps 17 and 18.
-- The Output window (F2) was part of this entry; it is built and was checked by the user on 2026-12-28.
+- **Actual**: the message "The Confidence window is not built yet."; no window opens. Planned for step 18.
+- The Output (F2) and Stage (F3) windows were part of this entry; they are built and were checked by the user on 2026-12-28.
 - **Blocks**: M1-3.
 
 ### I21. A video in the Service Plan has no player

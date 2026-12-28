@@ -1,5 +1,5 @@
-//! presenting_app::display_windows -- The Output window: opens, places and closes it.
-//! Layer: app  Rank: 4 (presenting_ui, winit; React `infra/output-window.ts`)
+//! presenting_app::display_windows -- The Output and Stage windows: opens, places and closes them.
+//! Layer: app  Rank: 4 (presenting_ui, presenting_stage, winit; React `infra/output-window.ts`)
 //! Invariant: lives on the UI thread; full screen only on a display that is not the main one; Control
 //!   keeps the keyboard.
 
@@ -13,6 +13,7 @@ use presenting_core::displays::{
 };
 use presenting_core::workspace::WindowKind;
 use presenting_core::{AppError, AppErrorCode, AppResult};
+use presenting_stage::stage_display::StageDisplay;
 use presenting_ui::bind::Studio;
 use presenting_ui::{ControlHandle, ControlWindow, DisplayWindow};
 use slint::winit_030::WinitWindowAccessor;
@@ -32,6 +33,25 @@ thread_local! {
   static CURRENT: RefCell<Weak<DisplayWindows>> = const { RefCell::new(Weak::new()) };
 }
 
+/// Title of a window, and how far it moves down and right when it does not fill a display, so that the
+/// windows do not cover each other.
+fn look_of(kind: WindowKind) -> (&'static str, i32) {
+  match kind {
+    WindowKind::Output => ("Audience Output", 0),
+    WindowKind::Stage => ("Stage Display", 36),
+    WindowKind::Confidence => ("Confidence Display", 72),
+  }
+}
+
+/// The windows whose display `kind` must leave alone.
+fn windows_before(kind: WindowKind) -> &'static [WindowKind] {
+  match kind {
+    WindowKind::Output => &[],
+    WindowKind::Stage => &[WindowKind::Output],
+    WindowKind::Confidence => &[WindowKind::Output, WindowKind::Stage],
+  }
+}
+
 /// Where a display window goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Placement {
@@ -41,14 +61,20 @@ enum Placement {
   Windowed(ScreenRect),
 }
 
-/// The place of the Output window; `None` when no display is known.
-fn placement(displays: &[DisplayInfo], preferred: Option<&str>) -> Option<Placement> {
-  if let Some(display) = pick_output_display(displays, preferred, &[]) {
+/// The place of the window `kind`; `None` when no display is known. The user's choice `preferred` wins
+/// over `taken`, the displays that other windows fill.
+fn placement(
+  displays: &[DisplayInfo],
+  kind: WindowKind,
+  preferred: Option<&str>,
+  taken: &[&str],
+) -> Option<Placement> {
+  if let Some(display) = pick_output_display(displays, preferred, taken) {
     return Some(Placement::Fullscreen(display.id.clone()));
   }
   let main = displays.iter().find(|display| display.is_primary);
   let main = main.or(displays.first())?;
-  let bounds = compute_windowed_output_bounds(main.work_area, 0);
+  let bounds = compute_windowed_output_bounds(main.work_area, look_of(kind).1);
   Some(Placement::Windowed(bounds))
 }
 
@@ -56,20 +82,19 @@ fn placement(displays: &[DisplayInfo], preferred: Option<&str>) -> Option<Placem
 struct Spot {
   position: PhysicalPosition<i32>,
   size: PhysicalSize<u32>,
-  /// The display to fill.
-  monitor: Option<MonitorHandle>,
+  /// The display to fill, with its id.
+  monitor: Option<(String, MonitorHandle)>,
 }
 
 impl Spot {
-  fn find(monitors: &[(DisplayInfo, MonitorHandle)], preferred: Option<&str>) -> Option<Self> {
-    let displays: Vec<DisplayInfo> = monitors.iter().map(|(info, _)| info.clone()).collect();
-    match placement(&displays, preferred)? {
+  fn find(monitors: &[(DisplayInfo, MonitorHandle)], place: Placement) -> Option<Self> {
+    match place {
       Placement::Fullscreen(id) => {
         let (_, monitor) = monitors.iter().find(|(info, _)| info.id == id)?;
         Some(Self {
           position: monitor.position(),
           size: monitor.size(),
-          monitor: Some(monitor.clone()),
+          monitor: Some((id, monitor.clone())),
         })
       }
       Placement::Windowed(rect) => {
@@ -84,10 +109,14 @@ impl Spot {
     }
   }
 
+  fn display_id(&self) -> Option<String> {
+    self.monitor.as_ref().map(|(id, _)| id.clone())
+  }
+
   /// Move an open window here.
   fn apply(&self, window: &Window) {
     let is_full = window.fullscreen().is_some();
-    let Some(monitor) = &self.monitor else {
+    let Some((_, monitor)) = &self.monitor else {
       window.set_fullscreen(None);
       window.set_outer_position(self.position);
       let _ = window.request_inner_size(self.size);
@@ -103,12 +132,20 @@ impl Spot {
   }
 }
 
+/// A window that is open.
+struct Open {
+  kind: WindowKind,
+  window: DisplayWindow,
+  /// The display it fills.
+  display_id: Option<String>,
+}
+
 /// The display windows of the running app.
 pub(crate) struct DisplayWindows {
   control: slint::Weak<ControlWindow>,
   studio: Weak<Studio>,
   backend: sync::Weak<AppBackend>,
-  output: RefCell<Option<DisplayWindow>>,
+  open: RefCell<Vec<Open>>,
   /// The displays at the last look; empty before the first one.
   displays: RefCell<Vec<DisplayInfo>>,
   look: Timer,
@@ -128,7 +165,7 @@ pub(crate) fn install(handle: &ControlHandle, backend: &Arc<AppBackend>) -> Rc<D
     control: handle.window().as_weak(),
     studio: Rc::downgrade(handle.studio()),
     backend: Arc::downgrade(backend),
-    output: RefCell::default(),
+    open: RefCell::default(),
     displays: RefCell::default(),
     look: Timer::default(),
   });
@@ -143,23 +180,24 @@ pub(crate) fn install(handle: &ControlHandle, backend: &Arc<AppBackend>) -> Rc<D
 }
 
 impl DisplayWindows {
-  /// The Output window, while it is open.
-  pub(crate) fn output_window(&self) -> Option<DisplayWindow> {
-    let output = self.output.borrow();
-    output.as_ref().map(ComponentHandle::clone_strong)
+  /// The window `kind`, while it is open.
+  pub(crate) fn window(&self, kind: WindowKind) -> Option<DisplayWindow> {
+    let open = self.open.borrow();
+    let open = open.iter().find(|open| open.kind == kind);
+    open.map(|open| open.window.clone_strong())
   }
 
-  /// Open the Output window, or close it when it is open; true when it is open now.
+  /// Open the window `kind`, or close it when it is open; true when it is open now.
   ///
   /// # Errors
   /// Returns `Internal` when the window cannot be created.
-  pub(crate) fn toggle(&self, preferred: Option<&str>) -> AppResult<bool> {
-    if self.close() {
+  pub(crate) fn toggle(&self, kind: WindowKind, preferred: Option<&str>) -> AppResult<bool> {
+    if self.close(kind) {
       return Ok(false);
     }
     let failed = |err: slint::PlatformError| AppError::new(AppErrorCode::Internal, err.to_string());
     let window = DisplayWindow::new().map_err(failed)?;
-    window.set_window_title("Audience Output".into());
+    window.set_window_title(look_of(kind).0.into());
     window.set_is_movable(true);
     let weak = window.as_weak();
     window.on_drag_started(move || {
@@ -168,28 +206,31 @@ impl DisplayWindows {
         window.with_winit_window(|window| window.drag_window().is_ok());
       }
     });
-    window.window().on_close_requested(|| {
+    window.window().on_close_requested(move || {
       // Later: the window must not be dropped inside its own callback.
-      Timer::single_shot(Duration::ZERO, || {
+      Timer::single_shot(Duration::ZERO, move || {
         if let Some(windows) = current() {
-          windows.closed_by_system();
+          windows.closed_by_system(kind);
         }
       });
       CloseRequestResponse::HideWindow
     });
     // Before it shows, so that it never flashes up at another place.
-    if let Some(spot) = Spot::find(&self.monitors(), preferred) {
+    let spot = self.spot(kind, preferred);
+    if let Some(spot) = &spot {
       let (at, size) = (spot.position, spot.size);
       let inner = window.window();
       inner.set_position(slint::PhysicalPosition::new(at.x, at.y));
       inner.set_size(slint::PhysicalSize::new(size.width, size.height));
     }
     window.show().map_err(failed)?;
-    if let Some(studio) = self.studio.upgrade() {
-      studio.set_output_window(Some(&window));
-    }
+    self.show_picture(kind, Some(&window));
     let weak = window.as_weak();
-    self.output.replace(Some(window));
+    self.open.borrow_mut().push(Open {
+      kind,
+      window,
+      display_id: spot.and_then(|spot| spot.display_id()),
+    });
     let preferred = preferred.map(ToString::to_string);
     let _ = slint::spawn_local(async move {
       let is_open = match weak.upgrade() {
@@ -197,28 +238,50 @@ impl DisplayWindows {
         None => false,
       };
       if let Some(windows) = current().filter(|_| is_open) {
-        windows.place(preferred.as_deref());
+        windows.place(kind, preferred.as_deref());
         windows.focus_control();
       }
     });
     Ok(true)
   }
 
-  /// Put the open Output window on its display: over all of it, or as a window on the main one.
+  /// Put the window `kind`, if it is open, on its display: over all of it, or as a window on the main one.
   /// Control keeps the keyboard when it has it; Windows gives it to a window that becomes full screen.
-  pub(crate) fn place(&self, preferred: Option<&str>) {
-    let spot = Spot::find(&self.monitors(), preferred);
-    if let (Some(window), Some(spot)) = (self.output_window(), spot) {
-      let control = self.control.upgrade();
-      let has_keyboard = control.and_then(|c| c.window().with_winit_window(Window::has_focus));
-      window.set_is_movable(spot.monitor.is_none());
-      window
-        .window()
-        .with_winit_window(|window| spot.apply(window));
-      if has_keyboard == Some(true) {
-        self.focus_control();
-      }
+  pub(crate) fn place(&self, kind: WindowKind, preferred: Option<&str>) {
+    let Some(window) = self.window(kind) else {
+      return;
+    };
+    let Some(spot) = self.spot(kind, preferred) else {
+      return;
+    };
+    let mut open = self.open.borrow_mut();
+    if let Some(open) = open.iter_mut().find(|open| open.kind == kind) {
+      open.display_id = spot.display_id();
     }
+    drop(open); // moving a window can call back
+    let control = self.control.upgrade();
+    let has_keyboard = control.and_then(|c| c.window().with_winit_window(Window::has_focus));
+    window.set_is_movable(spot.monitor.is_none());
+    window
+      .window()
+      .with_winit_window(|window| spot.apply(window));
+    if has_keyboard == Some(true) {
+      self.focus_control();
+    }
+  }
+
+  /// Where the window `kind` belongs now.
+  fn spot(&self, kind: WindowKind, preferred: Option<&str>) -> Option<Spot> {
+    let monitors = self.monitors();
+    let displays: Vec<DisplayInfo> = monitors.iter().map(|(info, _)| info.clone()).collect();
+    let open = self.open.borrow();
+    let before = open
+      .iter()
+      .filter(|open| windows_before(kind).contains(&open.kind));
+    let taken: Vec<&str> = before
+      .filter_map(|open| open.display_id.as_deref())
+      .collect();
+    Spot::find(&monitors, placement(&displays, kind, preferred, &taken)?)
   }
 
   fn monitors(&self) -> Vec<(DisplayInfo, MonitorHandle)> {
@@ -236,27 +299,41 @@ impl DisplayWindows {
     }
   }
 
-  /// Close the Output window; false when none was open.
-  fn close(&self) -> bool {
-    let Some(window) = self.output.take() else {
+  /// Draw the picture of `kind` in `window` from now on, or no longer.
+  fn show_picture(&self, kind: WindowKind, window: Option<&DisplayWindow>) {
+    let Some(studio) = self.studio.upgrade() else {
+      return;
+    };
+    if kind == WindowKind::Output {
+      studio.set_output_window(window);
+    } else {
+      let window = window.map(|window| (window, Box::new(StageDisplay::new()) as _));
+      studio.set_text_window(kind, window);
+    }
+  }
+
+  /// Close the window `kind`; false when it was not open.
+  fn close(&self, kind: WindowKind) -> bool {
+    let mut open = self.open.borrow_mut();
+    let Some(at) = open.iter().position(|open| open.kind == kind) else {
       return false;
     };
-    if let Some(studio) = self.studio.upgrade() {
-      studio.set_output_window(None);
-    }
-    let _ = window.hide();
+    let closed = open.remove(at);
+    drop(open);
+    self.show_picture(kind, None);
+    let _ = closed.window.hide();
     true
   }
 
-  fn closed_by_system(&self) {
-    if self.close()
+  fn closed_by_system(&self, kind: WindowKind) {
+    if self.close(kind)
       && let Some(backend) = self.backend.upgrade()
     {
-      backend.window_closed(WindowKind::Output);
+      backend.window_closed(kind);
     }
   }
 
-  /// Place the window again and refresh the menus when a display came, went or changed.
+  /// Place the windows again and refresh the menus when a display came, went or changed.
   fn look_at_displays(&self) {
     let now: Vec<_> = self.monitors().into_iter().map(|(info, _)| info).collect();
     if now.is_empty() || *self.displays.borrow() == now {
@@ -296,6 +373,19 @@ mod tests {
     }
   }
 
+  fn full(id: &str) -> Option<Placement> {
+    Some(Placement::Fullscreen(id.to_string()))
+  }
+
+  fn window_at(x: i32, y: i32) -> Option<Placement> {
+    Some(Placement::Windowed(ScreenRect {
+      x,
+      y,
+      width: 960,
+      height: 540,
+    }))
+  }
+
   #[test]
   fn output_fills_a_second_display_and_falls_back_to_a_window() {
     let [main, projector, tv] = [
@@ -303,13 +393,9 @@ mod tests {
       display("projector", false, 1920),
       display("tv", false, -1920),
     ];
-    let full = |id: &str| Some(Placement::Fullscreen(id.to_string()));
-    let window = Some(Placement::Windowed(ScreenRect {
-      x: 480,
-      y: 270,
-      width: 960,
-      height: 540,
-    }));
+    let placement =
+      |displays: &[_], preferred| placement(displays, WindowKind::Output, preferred, &[]);
+    let window = window_at(480, 270);
     let all = [projector.clone(), main.clone(), tv];
     assert_eq!(placement(&all, None), full("projector"));
     assert_eq!(placement(&all, Some("tv")), full("tv"));
@@ -320,5 +406,27 @@ mod tests {
     // The main display was chosen: Control must stay visible.
     assert_eq!(placement(&all, Some("main")), window);
     assert_eq!(placement(&[], None), None);
+  }
+
+  #[test]
+  fn stage_keeps_off_the_display_of_output() {
+    let [main, projector, tv] = [
+      display("main", true, 0),
+      display("projector", false, 1920),
+      display("tv", false, -1920),
+    ];
+    let place = |displays: &[_], preferred, taken: &[&str]| {
+      placement(displays, WindowKind::Stage, preferred, taken)
+    };
+    let three = [main.clone(), projector.clone(), tv];
+    assert_eq!(place(&three, None, &["projector"]), full("tv"));
+    assert_eq!(place(&three, None, &[]), full("projector"));
+    // One projector, and Output has it: a window beside the one of Output.
+    let two = [main, projector];
+    assert_eq!(place(&two, None, &["projector"]), window_at(516, 306));
+    // The operator's own choice counts, as in React.
+    let chosen = place(&two, Some("projector"), &["projector"]);
+    assert_eq!(chosen, full("projector"));
+    assert_eq!(windows_before(WindowKind::Stage), [WindowKind::Output]);
   }
 }

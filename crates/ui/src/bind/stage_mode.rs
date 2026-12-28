@@ -22,8 +22,6 @@ use crate::state::control::{
 };
 use crate::{ControlWindow, StageBridge};
 
-/// shortcut: the OS clock style is not read, so "Auto" is 12 h; read the locale when it matters.
-const USES_12H: bool = true;
 /// React `item.fill ?? '#14120E'`.
 const DEFAULT_FILL: &str = "#14120E";
 const ALIGNS: [AlignAction; 6] = [
@@ -122,6 +120,7 @@ fn font_of(item: &StageItem) -> f64 {
 /// The clock, countdown and elapsed texts (React `clock_text`, `cd_formatted`, `elapsed_formatted`).
 struct Readouts {
   clock: String,
+  auto_is_12h: bool,
   countdown: String,
   elapsed: String,
   elapsed_overrun: bool,
@@ -134,7 +133,7 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
     timer.map_or_else(
       || ("00:00".to_string(), false),
       |t| {
-        let shown = format_timer_clock(t, now_ms, state.utc_offset_minutes, USES_12H);
+        let shown = format_timer_clock(t, now_ms, state.utc_offset_minutes, state.clock_style);
         (shown.text, shown.is_overrun)
       },
     )
@@ -147,8 +146,9 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
       now_ms,
       state.utc_offset_minutes,
       clock_format.unwrap_or(ClockFormat::Auto),
-      USES_12H,
+      state.clock_style,
     ),
+    auto_is_12h: state.clock_style.uses_12h,
     countdown: show(find(TimerKind::Countdown).or(state.timers.first())).0,
     elapsed,
     elapsed_overrun,
@@ -161,7 +161,7 @@ fn behavior_clock(read: &Readouts) -> String {
   let label = match read.clock_format {
     Some(ClockFormat::H12) => "12h",
     Some(ClockFormat::H24) => "24h",
-    _ if USES_12H => "Auto \u{b7} 12h",
+    _ if read.auto_is_12h => "Auto \u{b7} 12h",
     _ => "Auto \u{b7} 24h",
   };
   format!("{label} ({})", read.clock)

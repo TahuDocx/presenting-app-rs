@@ -108,10 +108,30 @@ impl AppBackend {
 
   /// Put the open display windows where they belong; call it when the displays changed.
   pub fn place_windows(&self) {
-    let monitor = self.core.state().machine.output_monitor.clone();
-    self
-      .shell
-      .place_window(WindowKind::Output, monitor.as_deref());
+    // In this order: Stage keeps off the display of Output, and Confidence off both.
+    for kind in [
+      WindowKind::Output,
+      WindowKind::Stage,
+      WindowKind::Confidence,
+    ] {
+      self.place_window(kind);
+    }
+  }
+
+  fn place_window(&self, kind: WindowKind) {
+    let monitor = self.monitor_of(kind);
+    self.shell.place_window(kind, monitor.as_deref());
+  }
+
+  /// The display the user chose for `kind`.
+  fn monitor_of(&self, kind: WindowKind) -> Option<String> {
+    let machine = &self.core.state().machine;
+    let monitor = match kind {
+      WindowKind::Output => &machine.output_monitor,
+      WindowKind::Stage => &machine.stage_monitor,
+      WindowKind::Confidence => &machine.confidence_monitor,
+    };
+    monitor.clone()
   }
 
   /// The system closed the display window `kind`.
@@ -145,9 +165,16 @@ impl AppBackend {
     patch
   }
 
-  /// Save one monitor choice; an empty id clears it.
-  fn set_monitor(&self, key: &str, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.patch_machine(&json!({ key: display_id.filter(|id| !id.is_empty()) }))
+  /// Save the display of `kind` and move its window there; an empty id clears the choice.
+  fn set_monitor(&self, kind: WindowKind, display_id: Option<&str>) -> AppResult<MachineSettings> {
+    let key = match kind {
+      WindowKind::Output => "outputMonitor",
+      WindowKind::Stage => "stageMonitor",
+      WindowKind::Confidence => "confidenceMonitor",
+    };
+    let machine = self.patch_machine(&json!({ key: display_id.filter(|id| !id.is_empty()) }))?;
+    self.place_window(kind);
+    Ok(machine)
   }
 }
 
@@ -207,15 +234,11 @@ impl AppPort for AppBackend {
   }
 
   fn toggle_window(&self, kind: WindowKind) -> AppResult<WindowsOpenPatch> {
-    let not_built = |name| {
-      let message = format!("The {name} window is not built yet.");
-      Err(AppError::new(AppErrorCode::Internal, message))
-    };
-    let monitor = match kind {
-      WindowKind::Output => self.core.state().machine.output_monitor.clone(),
-      WindowKind::Stage => return not_built("Stage"),
-      WindowKind::Confidence => return not_built("Confidence"),
-    };
+    if kind == WindowKind::Confidence {
+      let message = "The Confidence window is not built yet.";
+      return Err(AppError::new(AppErrorCode::Internal, message));
+    }
+    let monitor = self.monitor_of(kind);
     let is_open = self.shell.toggle_window(kind, monitor.as_deref())?;
     Ok(self.note_window(kind, is_open))
   }
@@ -225,17 +248,15 @@ impl AppPort for AppBackend {
   }
 
   fn set_output_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    let machine = self.set_monitor("outputMonitor", display_id)?;
-    self.place_windows();
-    Ok(machine)
+    self.set_monitor(WindowKind::Output, display_id)
   }
 
   fn set_stage_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor("stageMonitor", display_id)
+    self.set_monitor(WindowKind::Stage, display_id)
   }
 
   fn set_confidence_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor("confidenceMonitor", display_id)
+    self.set_monitor(WindowKind::Confidence, display_id)
   }
 }
 

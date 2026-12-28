@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use presenting_core::group_colors::{TransportDirection, build_flat_deck_slides};
 use presenting_core::ports::Backend;
-use presenting_core::stage_host::{StageFrame, StageRenderHost};
+use presenting_core::stage_host::{StageFrame, StageRenderHost, WallClock};
 use presenting_core::types::{AudioStatus, OutputState, ShowState};
 use slint::{
   ComponentHandle, Image, PhysicalSize, RenderingState, Rgba8Pixel, SharedPixelBuffer, Timer,
@@ -218,21 +218,11 @@ impl PreviewStage {
     let is_behind = self.preview.pace.is_behind.get() || output_is_behind == Some(true);
     let is_moving = is_behind || self.host.is_playing() || self.host.needs_frame(self.now_ms());
     let interval = next_look(self.preview.pace.is_behind.get(), output_is_behind);
-    match (is_moving, self.timer.running()) {
-      (true, false) => {
-        let again = Rc::clone(again);
-        self
-          .timer
-          .start(TimerMode::Repeated, interval, move || again());
-      }
-      (true, true) if self.timer.interval() != interval => self.timer.set_interval(interval),
-      (false, true) => self.timer.stop(),
-      _ => {}
-    }
+    look_again(&self.timer, is_moving.then_some(interval), again);
   }
 
   fn now_ms(&self) -> i64 {
-    i64::try_from(self.start.elapsed().as_millis()).unwrap_or(i64::MAX)
+    elapsed_ms(self.start)
   }
 
   /// Draw `output` as wide as the panel and the Output window show it, unless their last picture is
@@ -268,6 +258,68 @@ impl PreviewStage {
   /// The renderer, for the slide cards.
   pub(super) fn host(&mut self) -> &mut dyn StageRenderHost {
     self.host.as_mut()
+  }
+}
+
+/// The Stage or Confidence window with its own renderer: it shows other things than the preview, and
+/// changes only with the state and the seconds.
+pub(super) struct TextWindow {
+  window: slint::Weak<DisplayWindow>,
+  host: Box<dyn StageRenderHost>,
+  screen: Screen,
+  start: Instant,
+  /// Runs only while a timer blinks or a picture waits.
+  timer: Timer,
+}
+
+impl TextWindow {
+  pub(super) fn new(window: &DisplayWindow, host: Box<dyn StageRenderHost>) -> Self {
+    Self {
+      window: window.as_weak(),
+      host,
+      screen: Screen::default(),
+      start: Instant::now(),
+      timer: Timer::default(),
+    }
+  }
+
+  /// Bring the picture up to date and, while it moves, call `again` for the next one.
+  pub(super) fn show(&mut self, output: &OutputState, clock: WallClock, again: &Rc<dyn Fn()>) {
+    let Some(window) = self.window.upgrade() else {
+      return;
+    };
+    let now_ms = elapsed_ms(self.start);
+    let host = self.host.as_mut();
+    host.set_clock(clock);
+    host.set_state(output);
+    let is_due = host.needs_frame(now_ms);
+    let width = fitting_width(window.window().size());
+    self.screen.pace.watch(window.window(), again);
+    if let Some(picture) = self.screen.next(host, now_ms, width, is_due) {
+      window.set_frame(picture);
+    }
+    let is_behind = self.screen.pace.is_behind.get();
+    let interval = next_look(is_behind, None);
+    let is_moving = width > 0 && (is_behind || self.host.needs_frame(now_ms));
+    look_again(&self.timer, is_moving.then_some(interval), again);
+  }
+}
+
+/// Milliseconds since `start`.
+fn elapsed_ms(start: Instant) -> i64 {
+  i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX)
+}
+
+/// Let `timer` call `again` every `interval`, or stop it.
+fn look_again(timer: &Timer, interval: Option<Duration>, again: &Rc<dyn Fn()>) {
+  match (interval, timer.running()) {
+    (Some(interval), false) => {
+      let again = Rc::clone(again);
+      timer.start(TimerMode::Repeated, interval, move || again());
+    }
+    (Some(interval), true) if timer.interval() != interval => timer.set_interval(interval),
+    (None, true) => timer.stop(),
+    _ => {}
   }
 }
 

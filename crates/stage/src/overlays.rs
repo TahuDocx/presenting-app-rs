@@ -146,9 +146,9 @@ fn display(timer: &TimerState, clock: &WallClock) -> FormattedTimerDisplay {
   let WallClock {
     epoch_ms,
     utc_offset_minutes,
-    uses_12h,
+    style,
   } = *clock;
-  format_timer_clock(timer, epoch_ms, utc_offset_minutes, uses_12h)
+  format_timer_clock(timer, epoch_ms, utc_offset_minutes, style)
 }
 
 /// `text` in `style`: as wide as its longest line, wrapped at `max_width`.
@@ -332,7 +332,7 @@ pub fn prop_picture(prop: &PropItem) -> Option<&str> {
 }
 
 /// Opacity of a blinking timer: 1, a quarter in the middle of the second, 1 again.
-fn blink(now_ms: i64) -> f32 {
+pub(crate) fn blink(now_ms: i64) -> f32 {
   let half = BLINK_MS / 2;
   let at = now_ms.rem_euclid(BLINK_MS);
   let way = if at < half { at } else { BLINK_MS - at };

@@ -2,6 +2,7 @@
 //! Layer: core  Rank: 0 (pure data and one trait; no gpu, skia or ui deps)
 //! Invariant: `StageFrame.rgba` holds exactly `width * height * 4` premultiplied RGBA bytes.
 
+use crate::timers::ClockStyle;
 use crate::types::OutputState;
 
 /// Width of a full stage frame in pixels.
@@ -47,8 +48,8 @@ pub struct WallClock {
   pub epoch_ms: i64,
   /// Local time minus UTC in minutes.
   pub utc_offset_minutes: i32,
-  /// Clocks set to "Auto" show 12 hours.
-  pub uses_12h: bool,
+  /// How the system writes the time.
+  pub style: ClockStyle,
 }
 
 /// A still picture of a state, for a slide card.
@@ -77,9 +78,17 @@ pub trait StageRenderHost {
   /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame;
   /// Returns `state` as a still picture `width` pixels wide: no fades, videos as poster frames.
-  fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> Thumbnail;
+  /// Black for a renderer that only draws a window.
+  fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> Thumbnail {
+    Thumbnail {
+      frame: StageFrame::black(width),
+      is_complete: true,
+    }
+  }
   /// Returns true once after media files for thumbnails were loaded.
-  fn thumbnails_changed(&mut self) -> bool;
+  fn thumbnails_changed(&mut self) -> bool {
+    false
+  }
 }
 
 #[cfg(test)]

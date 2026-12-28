@@ -134,7 +134,10 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-23: No bare `cat` and no `python -` in a Bash call: both read stdin. Why: a stray `cat > /dev/null`
   hung a command until its 120 s limit. Repeated 2026-12-25: `python - </dev/null` opened no exit either and
   hung for 120 s; give quick read-only commands a 20 s timeout too. Repeated 2026-12-26: `python - <<'X'` with a
-  second `</dev/null` hung a window check for 90 s; scripts go in a file, always.
+  second `</dev/null` hung a window check for 90 s; scripts go in a file, always. Repeated 2026-12-28, twice (no-op `python -` with
+  `</dev/null` and with an empty heredoc): never add a filler command to a call; if there is nothing to run, leave it out.
+- 2026-12-28: A Chromium probe page checks its own size first (`innerWidth`, `innerHeight`). Why: Windows made the hidden
+  1920x1080 window 1032 px high, so every box of React's Stage window came out 0.956 times too small (seen in the picture).
 - 2026-12-26: A tool that runs test programs writes their output to a file, never a pipe
   (`capture_output=True`), and kills the whole process tree at the time limit; give a background run a
   time to look at it. Why: a suspended `reg.exe` left by a test kept the pipe open, so the 240 s limit

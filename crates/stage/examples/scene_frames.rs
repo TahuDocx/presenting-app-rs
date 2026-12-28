@@ -38,7 +38,7 @@ fn main() {
       renderer.set_clock(WallClock {
         epoch_ms: scene["now"].as_i64().unwrap_or(0),
         utc_offset_minutes: scene["utcOffset"].as_i64().unwrap_or(0) as i32,
-        uses_12h: true,
+        ..WallClock::default()
       });
       renderer.set_state(&state);
       while renderer.is_loading() {

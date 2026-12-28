@@ -9,7 +9,9 @@ use std::rc::Rc;
 
 use presenting_core::js_text::js_trim;
 use presenting_core::ports::Backend;
-use presenting_core::timers::{format_duration_ms, format_timer_clock, parse_duration_input};
+use presenting_core::timers::{
+  ClockStyle, format_duration_ms, format_timer_clock, parse_duration_input,
+};
 use presenting_core::types::{
   ClockFormat, TimerKind, TimerOverlayPosition, TimerState, TimerStatus,
 };
@@ -22,8 +24,6 @@ use crate::state::control::ControlState;
 use crate::state::control::timers::TimerConfigPatch;
 use crate::{ControlWindow, TimersBridge};
 
-/// shortcut: the OS clock style is not read, so "Auto" is 12 h; read the locale when it matters.
-pub(super) const USES_12H: bool = true;
 const KINDS: [TimerKind; 4] = [
   TimerKind::Countdown,
   TimerKind::CountdownTo,
@@ -122,14 +122,14 @@ fn label(timer: &TimerState) -> &str {
 }
 
 fn text_of(state: &ControlState, timer: &TimerState, now_ms: i64) -> String {
-  format_timer_clock(timer, now_ms, state.utc_offset_minutes, USES_12H).text
+  format_timer_clock(timer, now_ms, state.utc_offset_minutes, state.clock_style).text
 }
 
-fn uses_12h(timer: &TimerState) -> bool {
+fn uses_12h(style: ClockStyle, timer: &TimerState) -> bool {
   match timer.clock_format.unwrap_or(ClockFormat::Auto) {
     ClockFormat::H12 => true,
     ClockFormat::H24 => false,
-    ClockFormat::Auto => USES_12H,
+    ClockFormat::Auto => style.uses_12h,
   }
 }
 
@@ -192,11 +192,17 @@ pub(super) fn tick(window: &ControlWindow, state: &ControlState, now_ms: i64) {
 pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
   tick(window, state, state.now_ms);
   let bridge = window.global::<TimersBridge>();
-  let formats = state.timers.iter().map(uses_12h);
+  let style = state.clock_style;
+  let formats = state.timers.iter().map(|timer| uses_12h(style, timer));
   if let Some(model) = sync_rows(&bridge.get_clock_12h(), formats.collect()) {
     bridge.set_clock_12h(model);
   }
-  bridge.set_auto_label(if USES_12H { "Auto (12h)" } else { "Auto (24h)" }.into());
+  let auto = if style.uses_12h {
+    "Auto (12h)"
+  } else {
+    "Auto (24h)"
+  };
+  bridge.set_auto_label(auto.into());
   bridge.set_has_target(
     state
       .timers
@@ -384,8 +390,9 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   bind!(on_out_clicked, (index) => |state, be| configure(state, be, Some(index), flip_output));
   bind!(on_stage_clicked, (index) => |state, be| configure(state, be, Some(index), flip_stage));
   bind!(on_format_clicked, (index) => |state, be| {
+    let style = state.clock_style;
     configure(state, be, Some(index), |timer| TimerConfigPatch {
-      clock_format: Some(Some(if uses_12h(timer) {
+      clock_format: Some(Some(if uses_12h(style, timer) {
         ClockFormat::H24
       } else {
         ClockFormat::H12

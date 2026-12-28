@@ -19,7 +19,7 @@ use presenting_core::service::{ServicePlaylist, ServicePlaylistSummary};
 use presenting_core::shortcuts::{
   ShortcutArrowPreset, ShortcutsConfig, create_default_shortcuts_config,
 };
-use presenting_core::timers::create_default_timers;
+use presenting_core::timers::{ClockStyle, create_default_timers};
 use presenting_core::types::{
   StageLayout, Template, TimerState, default_stage_layout, default_template,
 };
@@ -327,6 +327,8 @@ pub struct ControlState {
   pub now_ms: i64,
   /// Local UTC offset in minutes, east positive, set by the shell (React reads the local clock).
   pub utc_offset_minutes: i32,
+  /// How the system writes the time, set by the shell (React asks `Intl`).
+  pub clock_style: ClockStyle,
   /// Toast queue and error log (`useToastsStore`).
   pub toasts: ToastsState,
   /// Undo/redo stacks (`useHistoryStore`).
@@ -498,6 +500,7 @@ impl ControlState {
     Self {
       now_ms: 0,
       utc_offset_minutes: 0,
+      clock_style: ClockStyle::default(),
       toasts: ToastsState::new(),
       history: HistoryState::new(),
       slide_draft: SlideDraft::default(),

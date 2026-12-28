@@ -1748,3 +1748,24 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: the home router did not pass traffic between Wi-Fi devices.
 - **Positives / What Went Well**: the Remote tab had already prepared all values.
 - **Next Steps**: checked by the user on 2026-12-28; step 17 (Stage window) follows when the user says so.
+
+## 2026-12-28 (Stage window)
+- **Category**: Feature, Test
+- **Feature / Function**: Stage Display window (M8); clocks set to "Auto".
+- **Problem / Request**: User: start step 17 of the fix plan (I19, Stage).
+- **Goal**: the people on stage see the current and the next slide, clock, timers and speaker cue, as in React.
+- **Details**:
+  - `crates/stage/src/stage_display.rs` draws the seven kinds of card. Boxes and lines of text equal React's in Chromium within
+    1.5 px in 10 scenes (`tests/fixtures/stage_scenes.json`), the ink within 0.4 %. A picture takes 2 to 11 ms in the dev build.
+  - `crates/app/src/display_windows.rs` keeps one window per kind. Stage takes the next free display; without one it is a
+    movable window beside the one of Output. `Studio::set_text_window` draws it with its own renderer, also for step 18.
+  - "Auto" clocks follow the time format of Windows (12 or 24 hours, `:` or `.`) in the Timers tab, Stage mode, the preview
+    and both windows: `ClockStyle` in `core::timers`, `clock_style` in `app::local_time`. Before, "Auto" was always 12 hours.
+  - Checked in the real window with a second display: full screen, beside Output, next slide, clock, close and open again. Control
+    kept the keyboard, and a fade ran as evenly as without the Stage window.
+- **Gaps Still Existing**: React takes 12 or 24 hours from the language of the app, so on this PC it shows 12 hours and the Rust app
+  24. Clock, countdown and elapsed timer have one size, 74 px (user); React has 62 px for the clock and 78 px for the timers, and
+  78 px is too wide for a 12-hour clock. If Stage opens first and Output later, Output covers Stage on a single projector, as in React.
+- **Why the Gap**: the plan of 2026-12-22 chose the setting of Windows; the order of the windows is React's rule.
+- **Positives / What Went Well**: measuring React first gave the right boxes at the first run.
+- **Next Steps**: checked by the user on 2026-12-28 (M8-1, M8-2); step 18 (Confidence window) follows.

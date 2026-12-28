@@ -1,0 +1,4099 @@
+[
+ {
+  "name": "program",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 78000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   },
+   "nextItemTitle": "Sermon Notes"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 2 OF 12",
+      "lines": [
+       [
+        87,
+        78.95,
+        299.19,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        87,
+        137.95,
+        1056.66,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        87,
+        231.31,
+        752.44,
+        77
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1695.44,
+      69.95,
+      138.55,
+      42
+     ],
+     [
+      1293.67,
+      550.98,
+      540.31,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1713.44,
+        77.95,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        374.75,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        1293.67,
+        197.75,
+        331.48,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        1316.67,
+        569.98,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:18",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "waiting",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "empty",
+    "lines": []
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CURRENT",
+      "lines": [
+       [
+        87,
+        70.95,
+        115.34,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Waiting for slide…",
+      "lines": [
+       [
+        87,
+        120.95,
+        344.72,
+        49
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        69.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "End of deck",
+      "lines": [
+       [
+        1293.67,
+        118.95,
+        170.44,
+        36
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "No speaker cue",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        226.27,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "clear",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "clear",
+   "clearHeld": true,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 78000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   },
+   "nextItemTitle": "Sermon Notes"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 2 OF 12 · CLEARED",
+      "lines": [
+       [
+        87,
+        78.95,
+        432.36,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        87,
+        137.95,
+        1056.66,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        87,
+        231.31,
+        752.44,
+        77
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1695.44,
+      69.95,
+      138.55,
+      42
+     ],
+     [
+      1293.67,
+      550.98,
+      540.31,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1713.44,
+        77.95,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        374.75,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        1293.67,
+        197.75,
+        331.48,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        1316.67,
+        569.98,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:18",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "black",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "black",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 78000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   },
+   "nextItemTitle": "Sermon Notes"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · BLACK",
+      "lines": [
+       [
+        87,
+        78.95,
+        218.27,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Output Black",
+      "lines": [
+       [
+        87,
+        136.95,
+        245.92,
+        49
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1695.44,
+      69.95,
+      138.55,
+      42
+     ],
+     [
+      1293.67,
+      550.98,
+      540.31,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1713.44,
+        77.95,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        374.75,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        1293.67,
+        197.75,
+        331.48,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        1316.67,
+        569.98,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:18",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "logo",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "logo",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 78000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   },
+   "nextItemTitle": "Sermon Notes"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · LOGO",
+      "lines": [
+       [
+        87,
+        78.95,
+        204.58,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Output Logo",
+      "lines": [
+       [
+        87,
+        136.95,
+        237.14,
+        49
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1695.44,
+      69.95,
+      138.55,
+      42
+     ],
+     [
+      1293.67,
+      550.98,
+      540.31,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1713.44,
+        77.95,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        374.75,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        1293.67,
+        197.75,
+        331.48,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        1316.67,
+        569.98,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:18",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "clear-empty",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "clear",
+   "clearHeld": true,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "empty",
+    "lines": []
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CURRENT · CLEARED",
+      "lines": [
+       [
+        87,
+        70.95,
+        248.5,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Lyrics Cleared",
+      "lines": [
+       [
+        87,
+        120.95,
+        273.02,
+        49
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        69.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "End of deck",
+      "lines": [
+       [
+        1293.67,
+        118.95,
+        170.44,
+        36
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "No speaker cue",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        226.27,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "scripture",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "v",
+    "reference": "John 3:16-17 (WEB)",
+    "sectionLabel": "John 3",
+    "lines": [],
+    "slideNumber": 1,
+    "totalSlides": 1,
+    "verseSpans": [
+     {
+      "verseNumber": 16,
+      "text": "For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life."
+     },
+     {
+      "text": "For God didn’t send his Son into the world to judge the world."
+     }
+    ]
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "next-item-x",
+    "title": "Amazing Grace",
+    "sectionLabel": "Next Item",
+    "sectionType": "other",
+    "lines": [
+     "Amazing Grace",
+     "Song"
+    ],
+    "isNextItemPreview": true
+   },
+   "nextItemTitle": "Amazing Grace",
+   "message": {
+    "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock. The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+    "position": "bottom",
+    "mode": "static",
+    "visible": true
+   }
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1050,
+      70.95,
+      126.36,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 1 OF 1",
+      "lines": [
+       [
+        87,
+        78.95,
+        279.64,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "John 3",
+      "lines": [
+       [
+        1068,
+        78.95,
+        90.36,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "16 For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life.",
+      "lines": [
+       [
+        87,
+        137.95,
+        1072.66,
+        77
+       ],
+       [
+        87,
+        217.31,
+        959.81,
+        77
+       ],
+       [
+        87,
+        296.67,
+        979.06,
+        77
+       ],
+       [
+        87,
+        376.03,
+        988.66,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "For God didn’t send his Son into the world to judge the world.",
+      "lines": [
+       [
+        87,
+        469.39,
+        987.03,
+        77
+       ],
+       [
+        87,
+        548.75,
+        893.5,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "John 3:16-17 (WEB)",
+      "lines": [
+       [
+        87,
+        653.11,
+        298.86,
+        39
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1665.98,
+      69.95,
+      168,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Next Item",
+      "lines": [
+       [
+        1683.98,
+        77.95,
+        132,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Amazing Grace",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        293.05,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Song",
+      "lines": [
+       [
+        1293.67,
+        197.75,
+        98.86,
+        49
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock. The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        4318.91,
+        36
+       ],
+       [
+        290.33,
+        968.03,
+        1510.5,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "overrun",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "idle",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 60000
+    },
+    {
+     "id": "cd",
+     "kind": "countdownTo",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "targetEpochMs": 1766730590000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "startedAtEpochMs": 1766726880000,
+     "pausedRemainingMs": 0,
+     "elapsedThresholdMs": 60000
+    },
+    {
+     "id": "cl",
+     "kind": "clock",
+     "status": "running",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "clockFormat": "24h"
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextItemTitle": "Sermon Notes"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 2 OF 12",
+      "lines": [
+       [
+        87,
+        78.95,
+        299.19,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        87,
+        137.95,
+        1056.66,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        87,
+        231.31,
+        752.44,
+        77
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1293.67,
+      550.98,
+      540.31,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        69.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "End of deck",
+      "lines": [
+       [
+        1293.67,
+        118.95,
+        170.44,
+        36
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        1316.67,
+        569.98,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "13:30:05",
+      "lines": [
+       [
+        86,
+        792.3,
+        297.61,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "-00:15",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        280.81,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:02:05",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        374.41,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "crowded",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+    ],
+    "notes": "Pastor Mike — Mic 2 is live",
+    "reference": "A reference"
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 270000
+    },
+    {
+     "id": "el",
+     "kind": "elapsed",
+     "status": "paused",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "pausedRemainingMs": 78000
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "lines": [
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+     "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+    ]
+   },
+   "nextItemTitle": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     48,
+     39.95,
+     1167.36,
+     608.03
+    ],
+    "filled": [
+     [
+      1044.41,
+      70.95,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 2 OF 12",
+      "lines": [
+       [
+        87,
+        78.95,
+        299.19,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        1062.41,
+        78.95,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        87,
+        137.95,
+        1052.19,
+        77
+       ],
+       [
+        87,
+        217.31,
+        1070.5,
+        77
+       ],
+       [
+        87,
+        296.67,
+        1021.69,
+        77
+       ],
+       [
+        87,
+        376.03,
+        1085.56,
+        77
+       ],
+       [
+        87,
+        455.39,
+        338.69,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        87,
+        548.75,
+        1052.19,
+        77
+       ],
+       [
+        87,
+        628.11,
+        1070.5,
+        77
+       ],
+       [
+        87,
+        707.47,
+        1021.69,
+        77
+       ],
+       [
+        87,
+        786.83,
+        1085.56,
+        77
+       ],
+       [
+        87,
+        866.19,
+        338.69,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        87,
+        973.55,
+        1052.19,
+        77
+       ],
+       [
+        87,
+        1052.91,
+        1070.5,
+        77
+       ],
+       [
+        87,
+        1132.27,
+        1021.69,
+        77
+       ],
+       [
+        87,
+        1211.63,
+        1085.56,
+        77
+       ],
+       [
+        87,
+        1290.98,
+        338.69,
+        77
+       ]
+      ]
+     },
+     {
+      "text": "A reference",
+      "lines": [
+       [
+        87,
+        1395.34,
+        178.94,
+        39
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     1255.67,
+     39.95,
+     616.31,
+     608.03
+    ],
+    "filled": [
+     [
+      1695.44,
+      69.95,
+      138.55,
+      42
+     ],
+     [
+      1293.67,
+      463.98,
+      540.31,
+      154
+     ]
+    ],
+    "texts": [
+     {
+      "text": "NEXT",
+      "lines": [
+       [
+        1293.67,
+        77.95,
+        65.47,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1713.44,
+        77.95,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        1293.67,
+        134.95,
+        451.33,
+        49
+       ],
+       [
+        1293.67,
+        187.75,
+        393.25,
+        49
+       ],
+       [
+        1293.67,
+        240.55,
+        447.58,
+        49
+       ],
+       [
+        1293.67,
+        293.34,
+        490.28,
+        49
+       ],
+       [
+        1293.67,
+        346.14,
+        483.34,
+        49
+       ],
+       [
+        1293.67,
+        398.94,
+        524.17,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        1293.67,
+        461.73,
+        451.33,
+        49
+       ],
+       [
+        1293.67,
+        514.53,
+        393.25,
+        49
+       ],
+       [
+        1293.67,
+        567.33,
+        447.58,
+        49
+       ],
+       [
+        1293.67,
+        620.13,
+        490.28,
+        49
+       ],
+       [
+        1293.67,
+        672.92,
+        483.34,
+        49
+       ],
+       [
+        1293.67,
+        725.72,
+        524.17,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        1293.67,
+        788.52,
+        451.33,
+        49
+       ],
+       [
+        1293.67,
+        841.31,
+        393.25,
+        49
+       ],
+       [
+        1293.67,
+        894.11,
+        447.58,
+        49
+       ],
+       [
+        1293.67,
+        946.91,
+        490.28,
+        49
+       ],
+       [
+        1293.67,
+        999.7,
+        483.34,
+        49
+       ],
+       [
+        1293.67,
+        1052.5,
+        524.17,
+        49
+       ]
+      ]
+     },
+     {
+      "text": "Next item: The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        1316.67,
+        482.98,
+        459.72,
+        29
+       ],
+       [
+        1316.67,
+        511.98,
+        453.61,
+        29
+       ],
+       [
+        1316.67,
+        540.98,
+        470.27,
+        29
+       ],
+       [
+        1316.67,
+        569.98,
+        443.72,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     48,
+     687.95,
+     568.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "CLOCK",
+      "lines": [
+       [
+        86,
+        717.95,
+        76.14,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        86,
+        792.3,
+        409.2,
+        82
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     656.63,
+     687.95,
+     558.72,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "COUNTDOWN",
+      "lines": [
+       [
+        694.63,
+        717.95,
+        149.61,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "04:30",
+      "lines": [
+       [
+        694.63,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1255.67,
+     687.95,
+     616.31,
+     208.44
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1293.67,
+        717.95,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:18",
+      "lines": [
+       [
+        1293.67,
+        773.5,
+        234,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     48,
+     932.03,
+     1824,
+     108
+    ],
+    "filled": [
+     [
+      78,
+      964.03,
+      188.33,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "SPEAKER CUE",
+      "lines": [
+       [
+        96,
+        974.03,
+        152.33,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Pastor Mike — Mic 2 is live",
+      "lines": [
+       [
+        290.33,
+        968.03,
+        384.81,
+        36
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "own-layout",
+  "now": 1766730605000,
+  "utcOffset": 420,
+  "state": {
+   "showState": "program",
+   "clearHeld": false,
+   "idleOutput": "black",
+   "background": null,
+   "backgroundSource": null,
+   "emptyBackground": null,
+   "logoMedia": null,
+   "backgroundPriority": "slide",
+   "content": {
+    "id": "s1",
+    "sectionLabel": "Verse 1",
+    "sectionType": "verse",
+    "slideNumber": 2,
+    "totalSlides": 12,
+    "lines": [
+     "I once was lost, but now am found",
+     "Was blind, but now I see"
+    ],
+    "notes": "  "
+   },
+   "audio": {
+    "src": null,
+    "status": "idle",
+    "volume": 1
+   },
+   "template": {
+    "schemaVersion": 1,
+    "id": "default-song",
+    "name": "Default Center",
+    "transition": {
+     "type": "fade",
+     "durationMs": 300
+    },
+    "elements": [
+     {
+      "id": "el-content",
+      "type": "content",
+      "x": 0.08,
+      "y": 0.14,
+      "w": 0.84,
+      "h": 0.72,
+      "z": 1,
+      "style": {
+       "fontFamily": "Inter, sans-serif",
+       "fontSize": 64,
+       "fontWeight": 600,
+       "color": "#FFFFFF",
+       "align": "center",
+       "lineHeight": 1.25,
+       "shadow": "0 4px 20px rgba(0, 0, 0, 0.75)",
+       "autoShrink": true,
+       "minSize": 16
+      }
+     }
+    ]
+   },
+   "timers": [
+    {
+     "id": "cd",
+     "kind": "countdown",
+     "status": "done",
+     "showOnOutput": false,
+     "showOnStage": true,
+     "endMessage": "Service Starting now"
+    }
+   ],
+   "safeAreaPct": 0,
+   "cleared": {
+    "bg": false,
+    "content": false,
+    "message": false,
+    "overlay": false,
+    "audio": false
+   },
+   "rev": 0,
+   "nextPreview": {
+    "id": "s2",
+    "sectionLabel": "Chorus",
+    "sectionType": "chorus",
+    "lines": [
+     "My chains are gone",
+     "I’ve been set free"
+    ]
+   },
+   "nextItemTitle": "Sermon Notes",
+   "stageLayout": {
+    "schemaVersion": 1,
+    "id": "own",
+    "name": "Own",
+    "items": [
+     {
+      "id": "a",
+      "kind": "current",
+      "x": 0.02,
+      "y": 0.02,
+      "w": 0.4,
+      "h": 0.5,
+      "fill": "#102030",
+      "borderColor": "#FF0000",
+      "radius": 0,
+      "style": {
+       "fontSize": 48,
+       "fontWeight": 500,
+       "lineHeight": 1.5,
+       "color": "#FFFF00",
+       "align": "center"
+      }
+     },
+     {
+      "id": "b",
+      "kind": "next",
+      "x": 0.44,
+      "y": 0.02,
+      "w": 0.3,
+      "h": 0.5,
+      "label": "Coming up",
+      "radius": 60,
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 700,
+       "lineHeight": 1.1,
+       "align": "right"
+      }
+     },
+     {
+      "id": "c",
+      "kind": "clock",
+      "x": 0.76,
+      "y": 0.02,
+      "w": 0.12,
+      "h": 0.1,
+      "label": "A label that is too long",
+      "style": {
+       "fontSize": 90
+      }
+     },
+     {
+      "id": "d",
+      "kind": "countdown",
+      "x": 0.76,
+      "y": 0.2,
+      "w": 0.2,
+      "h": 0.25,
+      "borderColor": "#00FF00",
+      "fill": "#0000FF",
+      "label": "Start"
+     },
+     {
+      "id": "e",
+      "kind": "timer",
+      "x": 0.76,
+      "y": 0.5,
+      "w": 0.2,
+      "h": 0.15,
+      "borderColor": "#00FF00",
+      "style": {
+       "fontSize": 40
+      }
+     },
+     {
+      "id": "f",
+      "kind": "message",
+      "x": 0.02,
+      "y": 0.6,
+      "w": 0.6,
+      "h": 0.12,
+      "fill": "#0000FF",
+      "label": "Cue",
+      "radius": 4,
+      "style": {
+       "fontSize": 44
+      }
+     },
+     {
+      "id": "g",
+      "kind": "text",
+      "x": 0.02,
+      "y": 0.76,
+      "w": 0.3,
+      "h": 0.1,
+      "text": "MAIN SANCTUARY",
+      "fill": "#203010",
+      "style": {
+       "align": "center",
+       "color": "#00FFFF",
+       "fontWeight": 700,
+       "fontSize": 36
+      }
+     },
+     {
+      "id": "h",
+      "kind": "text",
+      "x": 0.34,
+      "y": 0.76,
+      "w": 0.3,
+      "h": 0.08,
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock"
+     },
+     {
+      "id": "i",
+      "kind": "text",
+      "x": 0.7,
+      "y": 0.76,
+      "w": 0.2,
+      "h": 0.1,
+      "label": "Only a label",
+      "style": {
+       "align": "right"
+      }
+     }
+    ]
+   }
+  },
+  "cards": [
+   {
+    "kind": "current",
+    "rect": [
+     38.39,
+     21.59,
+     768,
+     540
+    ],
+    "filled": [
+     [
+      635.44,
+      52.59,
+      131.95,
+      42
+     ]
+    ],
+    "texts": [
+     {
+      "text": "CURRENT · SLIDE 2 OF 12",
+      "lines": [
+       [
+        77.39,
+        60.59,
+        299.19,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Verse 1",
+      "lines": [
+       [
+        653.44,
+        60.59,
+        95.95,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "I once was lost, but now am found",
+      "lines": [
+       [
+        104.66,
+        124.59,
+        635.47,
+        59
+       ],
+       [
+        355.72,
+        196.59,
+        133.34,
+        59
+       ]
+      ]
+     },
+     {
+      "text": "Was blind, but now I see",
+      "lines": [
+       [
+        144.28,
+        282.59,
+        556.22,
+        59
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "next",
+    "rect": [
+     844.8,
+     21.59,
+     576,
+     540
+    ],
+    "filled": [
+     [
+      1244.25,
+      51.59,
+      138.55,
+      42
+     ],
+     [
+      882.8,
+      464.59,
+      500,
+      67
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Coming up",
+      "lines": [
+       [
+        882.8,
+        59.59,
+        140.64,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "Chorus",
+      "lines": [
+       [
+        1262.25,
+        59.59,
+        102.55,
+        26
+       ]
+      ]
+     },
+     {
+      "text": "My chains are gone",
+      "lines": [
+       [
+        882.8,
+        113.59,
+        304.7,
+        39
+       ]
+      ]
+     },
+     {
+      "text": "I’ve been set free",
+      "lines": [
+       [
+        882.8,
+        158.78,
+        269.56,
+        39
+       ]
+      ]
+     },
+     {
+      "text": "Next item: Sermon Notes",
+      "lines": [
+       [
+        905.8,
+        483.59,
+        289.45,
+        29
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "clock",
+    "rect": [
+     1459.19,
+     21.59,
+     230.39,
+     108
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "A label that is too long",
+      "lines": [
+       [
+        1497.19,
+        51.59,
+        91,
+        24
+       ],
+       [
+        1497.19,
+        75.59,
+        139.72,
+        24
+       ],
+       [
+        1497.19,
+        99.59,
+        61.22,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "01:30:05 PM",
+      "lines": [
+       [
+        1497.19,
+        110.59,
+        594,
+        119
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "countdown",
+    "rect": [
+     1459.19,
+     216,
+     384,
+     270
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Start",
+      "lines": [
+       [
+        1497.19,
+        246,
+        71.94,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "Service Starting now",
+      "lines": [
+       [
+        1497.19,
+        259,
+        327.61,
+        103
+       ],
+       [
+        1497.19,
+        340.89,
+        374.41,
+        103
+       ],
+       [
+        1497.19,
+        422.78,
+        140.41,
+        103
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "timer",
+    "rect": [
+     1459.19,
+     540,
+     384,
+     162
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "ELAPSED TIMER",
+      "lines": [
+       [
+        1497.19,
+        570,
+        174.27,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "00:00",
+      "lines": [
+       [
+        1497.19,
+        624,
+        120,
+        53
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "message",
+    "rect": [
+     38.39,
+     648,
+     1152,
+     129.59
+    ],
+    "filled": [
+     [
+      68.39,
+      690.8,
+      81.19,
+      44
+     ]
+    ],
+    "texts": [
+     {
+      "text": "Cue",
+      "lines": [
+       [
+        86.39,
+        700.8,
+        45.19,
+        24
+       ]
+      ]
+     },
+     {
+      "text": "No speaker cue",
+      "lines": [
+       [
+        173.58,
+        685.8,
+        331.86,
+        54
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "rect": [
+     38.39,
+     820.8,
+     576,
+     108
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "MAIN SANCTUARY",
+      "lines": [
+       [
+        158.42,
+        852.8,
+        335.92,
+        44
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "rect": [
+     652.8,
+     820.8,
+     576,
+     86.39
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "The car with the plate B 1234 XYZ blocks the entrance of the parking area next to the main hall, please move it before the service starts at ten o’clock",
+      "lines": [
+       [
+        678.8,
+        779,
+        456.55,
+        34
+       ],
+       [
+        678.8,
+        813,
+        463.77,
+        34
+       ],
+       [
+        678.8,
+        847,
+        443.11,
+        34
+       ],
+       [
+        678.8,
+        881,
+        520.31,
+        34
+       ],
+       [
+        678.8,
+        915,
+        95.84,
+        34
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "rect": [
+     1344,
+     820.8,
+     384,
+     108
+    ],
+    "filled": [],
+    "texts": [
+     {
+      "text": "Only a label",
+      "lines": [
+       [
+        1544.36,
+        857.8,
+        157.64,
+        34
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

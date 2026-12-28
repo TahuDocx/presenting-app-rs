@@ -14,6 +14,7 @@ use presenting_core::audio::AudioPlayer;
 use presenting_core::ports::Backend;
 use presenting_core::stage_host::{StageRenderHost, WallClock};
 use presenting_core::video::ClipPlayer;
+use presenting_core::workspace::WindowKind;
 use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::generated::UiContextMenuItem;
@@ -80,6 +81,7 @@ pub struct Studio {
   clock: Cell<fn() -> i64>,
   effects: RefCell<Option<effects::Effects>>, // `None` until `start`
   stage: RefCell<Option<preview::PreviewStage>>, // `None` until `set_stage`
+  text_windows: RefCell<Vec<(WindowKind, preview::TextWindow)>>, // the open ones
   cards: RefCell<slide_pictures::SlidePictures>,
   media_pictures: RefCell<media_pictures::MediaPictures>,
   edit_pictures: RefCell<edit_pictures::EditPictures>,
@@ -114,6 +116,7 @@ impl Studio {
       clock: Cell::new(system_now_ms),
       effects: RefCell::new(None),
       stage: RefCell::new(None),
+      text_windows: RefCell::default(),
       cards: RefCell::default(),
       media_pictures: RefCell::default(),
       edit_pictures: RefCell::default(),
@@ -162,6 +165,7 @@ impl Studio {
     }
     drop(state);
     self.draw_stage();
+    self.draw_text_windows();
     self.show_sound();
   }
 
@@ -280,6 +284,61 @@ impl Studio {
     self.draw_stage();
   }
 
+  /// Show the live texts in the window `kind` (Stage or Confidence) from now on, drawn by its own renderer,
+  /// or no longer.
+  ///
+  /// # Side Effects
+  /// Draws the window's first picture.
+  pub fn set_text_window(
+    &self,
+    kind: WindowKind,
+    window: Option<(&DisplayWindow, Box<dyn StageRenderHost>)>,
+  ) {
+    let mut windows = self.text_windows.borrow_mut();
+    windows.retain(|(known, _)| *known != kind);
+    if let Some((window, host)) = window {
+      let me = self.me.clone();
+      window.on_resized(move || {
+        if let Some(studio) = me.upgrade() {
+          studio.draw_text_windows();
+        }
+      });
+      windows.push((kind, preview::TextWindow::new(window, host)));
+    }
+    drop(windows);
+    self.draw_text_windows();
+  }
+
+  /// Bring the Stage and Confidence windows up to date. While an action runs, `dispatch` does it afterwards.
+  fn draw_text_windows(&self) {
+    let (Ok(state), Ok(mut windows)) =
+      (self.state.try_borrow(), self.text_windows.try_borrow_mut())
+    else {
+      return;
+    };
+    if windows.is_empty() {
+      return;
+    }
+    let me = self.me.clone();
+    let again: Rc<dyn Fn()> = Rc::new(move || {
+      if let Some(studio) = me.upgrade() {
+        studio.draw_text_windows();
+      }
+    });
+    let clock = self.wall_clock(&state);
+    for (_, window) in windows.iter_mut() {
+      window.show(&state.output.output_state, clock, &again);
+    }
+  }
+
+  fn wall_clock(&self, state: &ControlState) -> WallClock {
+    WallClock {
+      epoch_ms: (self.clock.get())(),
+      utc_offset_minutes: state.utc_offset_minutes,
+      style: state.clock_style,
+    }
+  }
+
   /// Picture of slide card `index`, `width` pixels wide; empty without a renderer.
   fn card_picture(&self, index: usize, width: u32) -> slint::Image {
     let (Ok(mut stage), Ok(mut cards)) = (self.stage.try_borrow_mut(), self.cards.try_borrow_mut())
@@ -339,11 +398,7 @@ impl Studio {
     };
     if let (Some(window), Some(stage)) = (self.window.upgrade(), stage.as_mut()) {
       let me = self.me.clone();
-      stage.host().set_clock(WallClock {
-        epoch_ms: (self.clock.get())(),
-        utc_offset_minutes: state.utc_offset_minutes,
-        uses_12h: timers::USES_12H,
-      });
+      stage.host().set_clock(self.wall_clock(&state));
       let again: Rc<dyn Fn()> = Rc::new(move || {
         if let Some(studio) = me.upgrade() {
           studio.draw_stage();
@@ -414,6 +469,7 @@ impl Studio {
     self.collect_jobs();
     self.poll_sound();
     self.draw_stage(); // a picture may have been loaded, or a timer shows another second
+    self.draw_text_windows();
     self.refresh_cards();
     let now_ms = (self.clock.get())();
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {

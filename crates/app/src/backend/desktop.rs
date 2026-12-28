@@ -177,16 +177,16 @@ impl DesktopShell for NativeShell {
     });
   }
 
-  fn toggle_window(&self, _kind: WindowKind, monitor: Option<&str>) -> AppResult<bool> {
+  fn toggle_window(&self, kind: WindowKind, monitor: Option<&str>) -> AppResult<bool> {
     match display_windows::current() {
-      Some(windows) => windows.toggle(monitor),
+      Some(windows) => windows.toggle(kind, monitor),
       None => not_wired("toggleWindow"),
     }
   }
 
-  fn place_window(&self, _kind: WindowKind, monitor: Option<&str>) {
+  fn place_window(&self, kind: WindowKind, monitor: Option<&str>) {
     if let Some(windows) = display_windows::current() {
-      windows.place(monitor);
+      windows.place(kind, monitor);
     }
   }
 

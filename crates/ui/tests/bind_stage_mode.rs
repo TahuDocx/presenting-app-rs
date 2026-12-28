@@ -320,6 +320,11 @@ fn stagemode_clock_and_timers_follow_the_tick() {
     window.global::<StageBridge>().get_behavior_clock(),
     "Auto \u{b7} 12h (10:13:30 PM)"
   );
+  studio.dispatch(|state, _| state.clock_style = presenting_core::timers::ClockStyle::H24);
+  assert_eq!(
+    window.global::<StageBridge>().get_behavior_clock(),
+    "Auto \u{b7} 24h (22:13:30)"
+  );
   assert!(!boxes(&window)[4].overrun);
   studio.dispatch(|state, _| {
     for timer in &mut state.timers {
