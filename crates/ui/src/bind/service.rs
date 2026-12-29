@@ -3,6 +3,7 @@
 //! Invariant: a row index means a row of the active playlist; a stale index does nothing.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use presenting_core::media::MediaKind;
 use presenting_core::ports::Backend;
@@ -14,6 +15,9 @@ use super::{Studio, collections, service_dialogs, sync_rows};
 use crate::generated::ServiceItemData;
 use crate::state::control::{ControlState, DangerAction, DangerConfirmRequest};
 use crate::{ControlWindow, ServiceBridge};
+
+/// By then the second click of a double click is over: Slint allows 500 ms between two presses.
+pub(super) const SECOND_CLICK: Duration = Duration::from_millis(600);
 
 /// Connect the panel's callbacks.
 pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
@@ -74,6 +78,7 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
           state.select_service_item(be, &id, present);
         }
       });
+      st.open_bin_later();
     }
   };
   bridge.on_item_clicked(select(false));

@@ -388,6 +388,7 @@ impl ControlState {
     let Some(item) = self.service_item(item_id).cloned() else {
       return;
     };
+    self.is_media_tab_wanted = false;
     let is_beside_video = !self.takes_place_of_video(&item, present_first);
     let has_view = is_video_service_item(&item)
       || matches!(
@@ -401,6 +402,22 @@ impl ControlState {
       self.active_service_item_id = Some(item.id.clone());
     }
     self.open_service_item(be, &item, present_first, is_beside_video);
+  }
+
+  /// Opens the bottom bin with the Media tab for the item that is previewed, unless something else was chosen
+  /// since. The bin would lie over a low row of the plan, so it must not open before a second click can come.
+  ///
+  /// # Side Effects
+  /// Saves the layout via `be`.
+  pub fn show_wanted_media_tab(&mut self, be: &dyn Backend) {
+    if std::mem::take(&mut self.is_media_tab_wanted) {
+      self.show_media_tab(be);
+    }
+  }
+
+  fn show_media_tab(&mut self, be: &dyn Backend) {
+    let layout = json!({ "activeBottomTab": "media", "bottomBinCollapsed": false });
+    let _ = self.settings.update_workspace_layout(be, &layout);
   }
 
   /// Goes on to the item `item_id` and presents it; it leaves a video, whatever the item is. A sound that
@@ -547,14 +564,10 @@ impl ControlState {
 
       if !should_present {
         let layout = &self.settings.machine.workspace_layout;
-        if layout.active_bottom_tab != "media" || layout.bottom_bin_collapsed {
-          let _ = self.settings.update_workspace_layout(
-            be,
-            &json!({
-              "activeBottomTab": "media",
-              "bottomBinCollapsed": false,
-            }),
-          );
+        if layout.bottom_bin_collapsed {
+          self.is_media_tab_wanted = true;
+        } else if layout.active_bottom_tab != "media" {
+          self.show_media_tab(be);
         }
         self.status_message = format!("Preview media: {}", item.title);
         return;

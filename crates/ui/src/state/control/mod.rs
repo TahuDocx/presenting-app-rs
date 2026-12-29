@@ -397,6 +397,8 @@ pub struct ControlState {
   pub media_folder: String,
   /// `previewMediaId`.
   pub preview_media_id: Option<String>,
+  /// A previewed media item waits for `show_wanted_media_tab` to open the collapsed bin (not in React).
+  pub is_media_tab_wanted: bool,
   /// `videoVolume`.
   pub video_volume: f64,
   /// Volume of sounds when they are not muted (not in React).
@@ -546,6 +548,7 @@ impl ControlState {
       media_active_collection: "All Media".to_string(),
       media_folder: String::new(),
       preview_media_id: None,
+      is_media_tab_wanted: false,
       video_volume: 1.0,
       audio_volume: 1.0,
       is_audio_muted: false,

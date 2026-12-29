@@ -97,6 +97,7 @@ pub struct Studio {
   video_timer: Timer,                   // runs only while the sound of a service video begins
   poster: RefCell<edit_pictures::Drawn>, // first picture of the selected service video
   wanted_place: Cell<Option<f64>>,      // of a dragged seek bar, until the video goes there
+  bin_timer: Timer,                     // runs while a collapsed bin waits for a second click
   me: Weak<Studio>,
 }
 
@@ -137,6 +138,7 @@ impl Studio {
       video_timer: Timer::default(),
       poster: RefCell::default(),
       wanted_place: Cell::new(None),
+      bin_timer: Timer::default(),
       me: me.clone(),
     });
     wire(window, &studio);
@@ -274,6 +276,23 @@ impl Studio {
     if was_starting && !self.is_video_starting() {
       self.draw_stage(); // the picture waited too
     }
+  }
+
+  /// Open the collapsed bin for a previewed item of the plan once no second click can come any more.
+  fn open_bin_later(&self) {
+    let is_wanted = self.state.try_borrow();
+    if !is_wanted.is_ok_and(|state| state.is_media_tab_wanted) {
+      return;
+    }
+    let me = self.me.clone();
+    let open = move || {
+      if let Some(studio) = me.upgrade() {
+        studio.dispatch(|state, be| state.show_wanted_media_tab(be));
+      }
+    };
+    self
+      .bin_timer
+      .start(TimerMode::SingleShot, service::SECOND_CLICK, open);
   }
 
   /// First picture of the selected service video; empty without a renderer.

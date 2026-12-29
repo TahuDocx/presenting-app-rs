@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (other items while a video is live) — whole workspace: **1505 tests** over 209 test programs: 1504 passed, 1 failed (`stage_video`, a test that depended on the speed of a thread); that program passed after the test was fixed, also in 320 parallel runs; clippy clean.
+Last run: 2026-12-29 (lost double click) — whole workspace: **1510 passed, 0 failed** over 210 test programs; clippy clean.
+
+Previous run: 2026-12-29 (other items while a video is live) — whole workspace: **1505 tests** over 209 test programs: 1504 passed, 1 failed (`stage_video`, a test that depended on the speed of a thread); that program passed after the test was fixed, also in 320 parallel runs; clippy clean.
 
 Previous run: 2026-12-29 (fades of a service video) — whole workspace: **1500 passed, 0 failed** over 209 test programs; clippy clean.
 
@@ -153,6 +155,7 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M5-2** Right-click media cards and service rows to verify dark `ContextMenu` actions (`Set as Background` / `Play Audio` / `Add to Service` / `Copy into Media Folder` / `Collections` / `Reveal in File Manager` / `Transcode to MP4…` / `Remove`; and `Present` / `Edit Note…` / `Move Up` / `Move Down` / `Duplicate Item` / `Remove from Service`).
 - [x] **M5-3** Build a mixed Service Plan (Song + Bible passage + Media + Operator Note), drag or move items to reorder, set `Inspector ▸ Metadata ▸ End of Deck` = `Advance to next item` and step past the last slide to jump cleanly into the next item, then restart the app to confirm `reopenLastOnStartup` restores the service plan and notes.
 - [x] **M5-4** Right-click a video and an audio item in `Media` (and in `Service Plan`), toggle `Loop Playback` on/off: confirm badge updates (`LOOP` ⇄ `VID`, `AUD` ⇄ `AUD · LOOP`), live playing video/audio updates without restarting, non-looping video/audio stops at end, still images omit `Loop Playback`, and the choice persists across restart.
+- [ ] **M5-5** Collapse the bottom panel and double-click a sound or picture near the bottom of a long Service Plan: it plays or shows at once and the panel stays closed. Click it once: the item is selected, and after about half a second the panel opens with its preview.
 
 ### M6 — Show States, Per-Layer Fade Transitions & Rebindable Keyboard Shortcuts `[manual]`
 - [x] **M6-1** Present lyrics over a background, then toggle `Ctrl+B` Black, `Ctrl+L` Logo (after Media `Set as Logo` on an image), `Clear`, and `Ctrl+K` Clear All: each state switches and restores cleanly with fades and no black dip; Preview right-click `Clear Logo Media` falls back to the built-in LOGO badge.

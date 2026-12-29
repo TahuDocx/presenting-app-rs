@@ -6,7 +6,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
 ([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I23 and I25 to I27 were checked by the user
-from 2026-12-26 to 2026-12-28, I31 and I32 on 2026-12-29.
+from 2026-12-26 to 2026-12-28, I31 to I33 on 2026-12-29.
 
 ## App
 
@@ -42,14 +42,6 @@ from 2026-12-26 to 2026-12-28, I31 and I32 on 2026-12-29.
 - **Expected**: the click on the button is undone, as in React, where the button takes the keyboard.
 - **Probably**: the text field keeps the keyboard, so Ctrl+Z only undoes typing. A click on the canvas or on a palette row
   gives the keyboard back; Undo in the Edit menu does not depend on it.
-
-### I33. A double click can count as one click
-
-- **Seen** 2026-12-29 in one of three scripted runs: the first double click on a video and the first one on a song only selected the
-  item. Later double clicks in the same run, and all in the other two runs, presented it.
-- **Probably**: Slint counts two clicks as a double click only within 500 ms, by the time it handles them. When the first click takes
-  longer than that, the second one starts a new count. Not measured yet.
-- **Seen** again 2026-12-29 while the computer was busy with a build: one of three scripted double clicks on a video counted as one.
 
 ## Not built yet
 

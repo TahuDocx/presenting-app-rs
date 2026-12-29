@@ -1942,3 +1942,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: they are the keys of the live video; a click on a slide presents it.
 - **Positives / What Went Well**: the sound and the picture needed no change: both follow the live state, not the selection.
 - **Next Steps**: checked by the user on 2026-12-29 (M32a-5 and M32a-6). The lost double click (I33) comes next.
+
+## 2026-12-29 (lost double click)
+
+- **Category**: Bug fix, Test
+- **Feature / Function**: Service Plan, bottom bin (I33, D36, M5-5).
+- **Problem / Request**: User: fix the lost double click that was seen in scripted runs.
+- **Goal**: a double click always arrives.
+- **Details**:
+  - Measured with temporary prints: both clicks of a lost pair were handled within 8 ms, so a slow first click is not the cause.
+  - Slint counts again when the element under the pointer changes. In the scripted runs the place of the real mouse came between the
+    posted clicks. A hand that clicks twice does not do that.
+  - `crates/ui/tests/double_click.rs` clicks twice, 400 ms apart, on every kind of plan item, on songs, presentations, media, verses
+    and slides, with the real work of the first click. It found one loss: a picture or sound low in the plan with the bin collapsed.
+  - The bin now waits 0.6 s (`Studio::open_bin_later`, `ControlState::show_wanted_media_tab`).
+  - Seen in the real window, before and after: the same double click only previewed the sound, now it plays.
+- **Gaps Still Existing**: none known.
+- **Why the Gap**: does not apply.
+- **Positives / What Went Well**: measuring first; the fix for the first guess would have changed nothing.
+- **Next Steps**: checked by the user on 2026-12-29 (M5-5). Ctrl+Z in the Stage mode (I30) comes next.

@@ -158,7 +158,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-27: A second window is checked in the real app for (0) Alt+F4 on every window, not only our own buttons (12-28: it hid Control
   without a question while Output kept the app running), (1) who has the keyboard after it opens, and after its display
   goes and comes back (a test build can call the only display a projector; 12-29: keys posted by a script get lost while another
-  program has the keyboard, so test keys headless too), and (2) pictures per second at 1920 px in the
+  program has the keyboard, and posted double clicks when the real mouse lies over the window, so test both headless too), and (2) pictures per second at 1920 px in the
   dev build that the user runs. Reuse Slint pixel buffers: a new full HD one takes 19 ms there, a used one 0.2 ms, one that
   the window still holds 50 ms. (3) Measure fades, video to video, 24 to 60 fps and Control minimized, and count what the window drew (`AfterRendering`), not what was prepared. A quick timer
   makes it worse: Windows draws a window only when no timer is due. Why: 1350

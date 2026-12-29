@@ -366,8 +366,19 @@ fn control_service_select_media() {
   let mut state = setup_state();
   state.settings.machine.workspace_layout.bottom_bin_collapsed = true;
   state.select_service_item(&be, "i-img", false);
+  // The collapsed bin waits: opened at once, it would lie over the row before a second click.
+  assert!(state.is_media_tab_wanted && be.calls().is_empty());
+  state.show_wanted_media_tab(&be);
   assert_eq!(be.calls_to("saveMachineSettings").len(), 1);
   assert!(!state.settings.machine.workspace_layout.bottom_bin_collapsed);
+
+  let be = setup_backend();
+  let mut state = setup_state();
+  state.settings.machine.workspace_layout.bottom_bin_collapsed = true;
+  state.select_service_item(&be, "i-img", false);
+  state.select_service_item(&be, "i-img", true);
+  state.show_wanted_media_tab(&be);
+  assert!(state.settings.machine.workspace_layout.bottom_bin_collapsed);
 
   let be = setup_backend();
   let mut state = setup_state();
