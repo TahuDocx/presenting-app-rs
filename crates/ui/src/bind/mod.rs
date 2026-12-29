@@ -64,6 +64,7 @@ mod stage_mode;
 mod templates;
 mod timers;
 mod titlebar;
+mod transfer_dialog;
 mod video_host;
 mod video_panel;
 
@@ -762,6 +763,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   presentation_dialogs::wire(window, studio);
   media::wire(window, studio);
   backup_dialog::wire(window, studio);
+  transfer_dialog::wire(window, studio);
   bible::wire(window, studio);
   timers::wire(window, studio);
   templates::wire(window, studio);
@@ -800,6 +802,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   presentation_dialogs::refresh(window, state);
   media::refresh(window, state);
   backup_dialog::refresh(window, state);
+  transfer_dialog::refresh(window, state);
   bible::refresh(window, state);
   timers::refresh(window, state);
   templates::refresh(window, state);

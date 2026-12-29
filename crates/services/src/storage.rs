@@ -14,6 +14,7 @@ use presenting_core::library_types::{
   CreateSongInput, ImportSongInput, SaveSongInput, SongListResult, UpdateSongPropertiesInput,
 };
 use presenting_core::lyrics::{ParseLyricsOptions, parse_lyrics_text};
+use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
 use presenting_core::search::SearchItemKind;
 use presenting_core::slug::allocate_unique_slug;
 use presenting_core::types::BackgroundSpec;
@@ -231,6 +232,34 @@ pub fn list_existing_slugs(songs_dir: &Path) -> AppResult<HashSet<String>> {
   Ok(slugs)
 }
 
+/// Hydrate portable `media/<rel>` URLs in `meta` (`lastBackground`, `slideBackgrounds`) against `library_dir`.
+fn hydrate_song_meta(meta: &mut SongMeta, library_dir: &Path) {
+  let lib_str = library_dir.to_string_lossy();
+  if let Some(Some(bg)) = meta.last_background.as_mut() {
+    bg.src = hydrate_media_ref_to_url(&bg.src, &lib_str);
+  }
+  if let Some(map) = meta.slide_backgrounds.as_mut() {
+    for spec in map.values_mut() {
+      spec.src = hydrate_media_ref_to_url(&spec.src, &lib_str);
+    }
+  }
+}
+
+/// Dehydrate in-folder media URLs in `meta` to portable `media/<rel>` before writing `song.json`.
+fn dehydrate_song_meta(meta: &SongMeta, library_dir: &Path) -> SongMeta {
+  let lib_str = library_dir.to_string_lossy();
+  let mut out = meta.clone();
+  if let Some(Some(bg)) = out.last_background.as_mut() {
+    bg.src = to_portable_media_ref(&bg.src, &lib_str);
+  }
+  if let Some(map) = out.slide_backgrounds.as_mut() {
+    for spec in map.values_mut() {
+      spec.src = to_portable_media_ref(&spec.src, &lib_str);
+    }
+  }
+  out
+}
+
 /// Read, migrate (v0 adds `tags`/`collections` arrays), validate, and normalize `song.json`.
 ///
 /// # Errors
@@ -287,13 +316,21 @@ pub fn read_song_meta(meta_path: &Path, slug: &str) -> AppResult<SongMeta> {
     obj.remove("sectionTypes");
   }
 
-  serde_json::from_value::<SongMeta>(Value::Object(obj)).map_err(|err| {
+  let mut meta = serde_json::from_value::<SongMeta>(Value::Object(obj)).map_err(|err| {
     AppError::new(
       AppErrorCode::CorruptData,
       format!("Invalid data in file: {}", meta_path.display()),
     )
     .with_detail(err.to_string())
-  })
+  })?;
+  if let Some(lib_dir) = meta_path
+    .parent()
+    .and_then(Path::parent)
+    .and_then(Path::parent)
+  {
+    hydrate_song_meta(&mut meta, lib_dir);
+  }
+  Ok(meta)
 }
 
 /// Build a full `Song` from validated metadata and raw `lyrics.txt` content.
@@ -687,8 +724,11 @@ pub fn update_song_properties(
   };
 
   let song_dir = paths.songs_dir.join(&next_meta.slug);
-  write_json_atomic(&song_dir.join("song.json"), &next_meta, SELF_WRITE_TTL)?;
-  let updated = build_song_from_files(&next_meta, &current.lyrics_raw);
+  let on_disk = dehydrate_song_meta(&next_meta, &paths.library_dir);
+  write_json_atomic(&song_dir.join("song.json"), &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_song_meta(&mut hydrated, &paths.library_dir);
+  let updated = build_song_from_files(&hydrated, &current.lyrics_raw);
   upsert_song_in_index(paths, &updated)?;
   Ok(updated)
 }
@@ -727,9 +767,12 @@ pub fn save_song(paths: &DataPaths, input: &SaveSongInput) -> AppResult<Song> {
     &input.lyrics_raw,
     SELF_WRITE_TTL,
   )?;
-  write_json_atomic(&song_dir.join("song.json"), &meta, SELF_WRITE_TTL)?;
+  let on_disk = dehydrate_song_meta(&meta, &paths.library_dir);
+  write_json_atomic(&song_dir.join("song.json"), &on_disk, SELF_WRITE_TTL)?;
 
-  let updated = build_song_from_files(&meta, &input.lyrics_raw);
+  let mut hydrated = on_disk;
+  hydrate_song_meta(&mut hydrated, &paths.library_dir);
+  let updated = build_song_from_files(&hydrated, &input.lyrics_raw);
   upsert_song_in_index(paths, &updated)?;
   Ok(updated)
 }
@@ -773,9 +816,12 @@ pub fn duplicate_song(paths: &DataPaths, slug: &str) -> AppResult<Song> {
     &source.lyrics_raw,
     SELF_WRITE_TTL,
   )?;
-  write_json_atomic(&copy_dir.join("song.json"), &meta, SELF_WRITE_TTL)?;
+  let on_disk = dehydrate_song_meta(&meta, &paths.library_dir);
+  write_json_atomic(&copy_dir.join("song.json"), &on_disk, SELF_WRITE_TTL)?;
 
-  let duplicated = build_song_from_files(&meta, &source.lyrics_raw);
+  let mut hydrated = on_disk;
+  hydrate_song_meta(&mut hydrated, &paths.library_dir);
+  let duplicated = build_song_from_files(&hydrated, &source.lyrics_raw);
   upsert_song_in_index(paths, &duplicated)?;
   Ok(duplicated)
 }
@@ -856,8 +902,11 @@ pub fn patch_song_meta(
   next_meta.schema_version = CURRENT_SONG_SCHEMA_VERSION;
 
   let song_dir = paths.songs_dir.join(&next_meta.slug);
-  write_json_atomic(&song_dir.join("song.json"), &next_meta, SELF_WRITE_TTL)?;
-  let updated = build_song_from_files(&next_meta, &current.lyrics_raw);
+  let on_disk = dehydrate_song_meta(&next_meta, &paths.library_dir);
+  write_json_atomic(&song_dir.join("song.json"), &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_song_meta(&mut hydrated, &paths.library_dir);
+  let updated = build_song_from_files(&hydrated, &current.lyrics_raw);
   upsert_song_in_index(paths, &updated)?;
   Ok(updated)
 }
@@ -909,8 +958,11 @@ pub fn update_song_section_type(
   };
 
   let song_dir = paths.songs_dir.join(&next_meta.slug);
-  write_json_atomic(&song_dir.join("song.json"), &next_meta, SELF_WRITE_TTL)?;
-  let updated = build_song_from_files(&next_meta, &current.lyrics_raw);
+  let on_disk = dehydrate_song_meta(&next_meta, &paths.library_dir);
+  write_json_atomic(&song_dir.join("song.json"), &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_song_meta(&mut hydrated, &paths.library_dir);
+  let updated = build_song_from_files(&hydrated, &current.lyrics_raw);
   upsert_song_in_index(paths, &updated)?;
   Ok(updated)
 }

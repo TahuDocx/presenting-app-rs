@@ -279,7 +279,10 @@ impl AppBackend {
     } else {
       provision_bibles(&paths, &options.bibles_dir);
     }
-    let library = load_library_settings(&paths, lock.read_only)?;
+    let library = presenting_services::settings::hydrate_library_settings(
+      &paths,
+      load_library_settings(&paths, lock.read_only)?,
+    );
     let state = State {
       output: initial_output(&machine, &library),
       windows: WindowsOpenState::default(),

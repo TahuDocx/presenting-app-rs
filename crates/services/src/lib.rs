@@ -16,3 +16,4 @@ pub mod shortcuts;
 pub mod stage_layouts;
 pub mod storage;
 pub mod templates;
+pub mod transfer;

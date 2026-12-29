@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (M13, countdown on the Output) — whole workspace: **1526 passed, 0 failed** over 211 test programs; clippy clean.
+Last run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
+
+Previous run: 2026-12-29 (M13, countdown on the Output) — whole workspace: **1526 passed, 0 failed** over 211 test programs; clippy clean.
 
 Previous run: 2026-12-29 (the rest of the keyboard) — whole workspace: **1521 passed, 0 failed** over 211 test programs; clippy clean.
 
@@ -115,6 +117,10 @@ Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (
 | E1 | `launches_and_writes_startup_log` | [crates/app/tests/e2e_m0_lockdown.rs](../../crates/app/tests/e2e_m0_lockdown.rs) | Spawns real binary with `PRESENTING_APP_USER_DATA`; status `appDataDir` = tempdir; log contains `Application started` (mirrors `m0-lockdown.spec.ts:71`) |
 | E2 | `second_instance_exits_quickly_while_first_stays_open` | same | Second launch exits `0` < 5 s, first still running, `focusRequests ≥ 1`, session token unchanged (`:97`) |
 | E3 | `headless_m0_control_checks` (3 scenarios) | same | right-click → app menu (`:144`); `Ctrl+R`/`Ctrl+Shift+R` keep token (`:169`); `F5`/`Ctrl+F`/`Ctrl+F5` reach app, token unchanged (`:192`) — one test fn because Slint's testing backend and the tracing subscriber are process-global |
+| A4 | `presenting-core` `portable_paths` (5) | [crates/core/tests/portable_paths.rs](../../crates/core/tests/portable_paths.rs) | Cross-OS `media/<rel>` normalization, traversal/absolute rejection, `media://` decode (Win32 + POSIX), `to_portable_media_ref`, legacy absolute/URL remapping |
+| A5 | `presenting-services` `portable_media_paths` (1) & `transfer` (4) | [crates/services/tests/transfer.rs](../../crates/services/tests/transfer.rs) | Relative `media/<rel>` disk storage across `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, `playlists/*.json`; full library transfer (bundles external media + custom Bibles, omits `settings.machine.json` & bundled Bibles); single service bundle dependency closure; `MergeKeepNewer`/`OverwriteConflicts`/`ReplaceLibrary`; legacy URL remapping & zip-slip rejection |
+| B6 | `presenting-ui` `bind_transfer_dialog` (3) | [crates/ui/tests/bind_transfer_dialog.rs](../../crates/ui/tests/bind_transfer_dialog.rs) | `File` menu entries (`Transfer Library…`, `Export Service Bundle…` disabled without plan, `Import Service Bundle…`), full library export with custom Bibles, dry-run preview & `Replace Library` danger prompt |
+| E4 | `e2e_transfer_full_library_and_service_bundle_across_clean_profiles` (1) | [crates/app/tests/e2e_transfer.rs](../../crates/app/tests/e2e_transfer.rs) | Profile A → Profile B (full transfer) & Profile C (service bundle) after deleting A's external media folder: zero `missingOnDisk`, readable stage picture bytes, target `settings.machine.json` monitor preserved, service bundle auto-opened |
 
 ---
 
@@ -252,6 +258,11 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 ### SR — Startup: Last Service Plan, Empty Slides `[manual]`
 - [x] **SR-1** In `cargo run -p presenting-app`: open a Service Plan and select a song, close via the window `×` and `Close App`, relaunch: the same Service Plan is open, no item is selected, the center Slides panel reads `No item selected` (no Amazing Grace), nothing is live. Turn off `Settings ▸ General ▸ Reopen last Service Plan on startup`, relaunch: no Service Plan open, Slides panel empty. Force-kill the app (Task Manager) mid-service, relaunch: the crash recovery banner shows and its Service Plan is the one open. Run `cargo run -p presenting-app -- --e2e`: Slides panel shows Amazing Grace on startup, nothing live.
 
+### M33.4 — Portable Machine Transfer, Relative Media Paths & Service Bundles `[manual]`
+- [ ] **M33.4-1** Prep a Service Plan on Profile/Computer A with a song (slide background), presentation (background element), and outside-folder media item; run `File ▸ Transfer Library… ▸ Export Transfer…` (try with & without custom Bibles), then on a clean Profile/Computer B run `File ▸ Import Service Bundle…` (or `Transfer Library… ▸ Import Archive ▸ Browse .zip…`) — confirm dry-run preview counts/conflicts, import completes with zero missing media, stage/preview renders every image/video, and Computer B's display/monitor settings stay untouched.
+- [ ] **M33.4-2** With a Service Plan open, run `File ▸ Export Service Bundle…`, confirm disabled when no plan is open; import the bundle onto a Profile/Computer C with existing songs via `File ▸ Import Service Bundle…` — confirm only referenced items arrive, existing songs stay untouched, `Replace Library` is hidden for bundles, and the imported Service Plan opens automatically.
+- [ ] **M33.4-3** Inspect newly saved `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, and `playlists/*.json` for in-folder media: confirm entries use portable `"media/<rel>"` (forward slashes), not OS absolute paths.
+
 ---
 
 ## ⬜ Not Built Yet
@@ -261,5 +272,5 @@ Updated 2026-12-29. Open problems in what is built are in [KNOWN_ISSUES.md](KNOW
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
 - **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
-- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M14` (Running-message ticker), `M33.4` (Portable machine transfer, relative media paths & service bundles), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M15`, `M18` and `M19` are built.
+- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M14` (Running-message ticker), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M15`, `M18`, `M19` and `M33.4` are built (`M33.4` manual checks pending).
 - **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

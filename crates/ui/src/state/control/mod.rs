@@ -20,6 +20,9 @@ use presenting_core::shortcuts::{
   ShortcutArrowPreset, ShortcutsConfig, create_default_shortcuts_config,
 };
 use presenting_core::timers::{ClockStyle, create_default_timers};
+use presenting_core::transfer::{
+  ImportTransferOptions, TransferConflictPolicy, TransferInspectResult,
+};
 use presenting_core::types::{
   StageLayout, Template, TimerState, default_stage_layout, default_template,
 };
@@ -59,6 +62,7 @@ mod template_draft;
 mod templates_stage;
 /// Timer run and configuration actions.
 pub mod timers;
+mod transfer;
 mod video;
 mod windows;
 
@@ -127,6 +131,28 @@ pub enum BackupModalMode {
   Restore,
 }
 
+/// Transfer Library / Service Bundle modal tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferModalMode {
+  /// Export full library transfer archive.
+  ExportLibrary,
+  /// Inspect and import a full library transfer or single service bundle archive.
+  ImportArchive,
+}
+
+/// Transfer archive work running on a background thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferWork {
+  /// Writing a full library transfer `.zip`.
+  ExportLibrary,
+  /// Writing a single service bundle `.zip`.
+  ExportBundle,
+  /// Inspecting a `.zip` for dry-run preview.
+  Inspect,
+  /// Importing a `.zip` into the active library.
+  Import,
+}
+
 /// Lyrics handed to the New Song modal (`NewSongDraft`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewSongDraft {
@@ -167,6 +193,11 @@ pub enum DangerAction {
   RestoreBackup {
     /// Archive path.
     zip_path: String,
+  },
+  /// `importTransferArchive(options)` (TransferModal destructive replace).
+  ImportTransfer {
+    /// Archive import options.
+    options: ImportTransferOptions,
   },
   /// `removeMedia(media_id)` (MediaTab).
   RemoveMedia {
@@ -495,6 +526,14 @@ pub struct ControlState {
   pub is_rebuilding_index: bool,
   /// Backup work that runs now.
   pub backup_busy: Option<BackupWork>,
+  /// Transfer Library / Service Bundle modal mode.
+  pub transfer_modal_mode: Option<TransferModalMode>,
+  /// Transfer archive work running now.
+  pub transfer_busy: Option<TransferWork>,
+  /// Dry-run inspection preview for the selected transfer archive.
+  pub transfer_preview: Option<TransferInspectResult>,
+  /// Selected conflict policy for transfer import.
+  pub transfer_policy: TransferConflictPolicy,
   /// `recoverySnapshot`.
   pub recovery_snapshot: Option<RecoverySessionSnapshot>,
   /// `hasCheckedRecovery`.
@@ -607,6 +646,10 @@ impl ControlState {
       settings_draft: None,
       is_rebuilding_index: false,
       backup_busy: None,
+      transfer_modal_mode: None,
+      transfer_busy: None,
+      transfer_preview: None,
+      transfer_policy: TransferConflictPolicy::MergeKeepNewer,
       backups: Vec::new(),
       recovery_snapshot: None,
       has_checked_recovery: false,

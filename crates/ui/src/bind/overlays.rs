@@ -22,6 +22,7 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
     st.dispatch(move |state, be| match state.accept_danger_confirm() {
       // Unpacking can take long: on another thread.
       Some(DangerAction::RestoreBackup { zip_path }) => studio.restore_backup(state, be, zip_path),
+      Some(DangerAction::ImportTransfer { options }) => studio.import_transfer(state, be, options),
       Some(action) => state.run_danger_action(be, action),
       None => {}
     });

@@ -9,7 +9,9 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 - Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Implement Round 19 (View menu) + Manual UI verification (Studio Shell) → M0.1 stage renderer
+## Next: Manual checks for M33.4 (`M33.4-1`..`M33.4-3`) → M12 (Multi-screen output)
+
+- `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
 
 - `M0-1`..`M0-4` all signed off 2026-12-15.
 - Staged UI-first frontend (`M0.2` tokens/fonts/icons/22 primitives/gallery + 1-to-1 Electron Show-Mode Layout v2, Edit Mode Slide & Template, and Stage Mode views with pure-UI mock data) automated gates + real `1440×900` Skia screenshot verified 2026-12-15 ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)). Zero backend logic wired yet.

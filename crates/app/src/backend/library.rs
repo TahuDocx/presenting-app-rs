@@ -106,7 +106,10 @@ impl LibraryPort for AppBackend {
     if !lock.read_only {
       provision_bibles(&paths, &self.bibles_dir);
     }
-    let library = load_library_settings(&paths, lock.read_only)?;
+    let library = presenting_services::settings::hydrate_library_settings(
+      &paths,
+      load_library_settings(&paths, lock.read_only)?,
+    );
     self.core.state().library = library.clone();
     self.watch_library();
     self.core.emit(BackendEvent::LockChanged(lock.clone()));

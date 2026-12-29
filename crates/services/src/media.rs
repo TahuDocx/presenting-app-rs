@@ -13,6 +13,7 @@ use presenting_core::media::{
   MediaTranscodeProgress, MediaTranscodeStatus,
 };
 use presenting_core::migrate::{MigrationStep, migrate_json};
+use presenting_core::portable_paths::{normalize_portable_media_rel, to_portable_media_ref};
 use presenting_core::{AppError, AppErrorCode, AppResult};
 use presenting_infra::error::from_json;
 use presenting_infra::json::{SELF_WRITE_TTL, read_json, write_json_atomic};
@@ -174,6 +175,23 @@ fn decode_uri_component(text: &str) -> Option<String> {
   String::from_utf8(bytes).ok()
 }
 
+/// Resolve a stored `media.json` `filePath` (either portable `media/<rel>` or legacy absolute) to an absolute path.
+#[must_use]
+pub fn resolve_stored_media_path(paths: &DataPaths, stored: &str) -> PathBuf {
+  if let Some(rel) = normalize_portable_media_rel(stored) {
+    return absolute_or_self(&paths.library_dir.join(rel));
+  }
+  absolute_or_self(Path::new(stored))
+}
+
+/// Convert an absolute file path to portable `media/<rel>` when it lies inside `<library>/media/`.
+#[must_use]
+pub fn to_stored_media_path(paths: &DataPaths, abs_path: &Path) -> String {
+  let abs = absolute_or_self(abs_path);
+  let lib = absolute_or_self(&paths.library_dir);
+  to_portable_media_ref(&abs.to_string_lossy(), &lib.to_string_lossy())
+}
+
 /// File behind `url` when the stage may show it: inside the library or the media folder, or registered
 /// in `media.json`. A song file from somebody else cannot reach other files (React `registerMediaProtocol`).
 #[must_use]
@@ -182,6 +200,13 @@ pub fn resolve_media_url(
   media_folder_setting: Option<&str>,
   url: &str,
 ) -> Option<PathBuf> {
+  if let Some(rel) = normalize_portable_media_rel(url) {
+    let candidate = absolute_or_self(&paths.library_dir.join(rel));
+    if is_path_inside_dir(&candidate, &paths.library_dir) {
+      return Some(candidate);
+    }
+    return None;
+  }
   let path = media_url_to_path(url)?;
   let media_folder = resolve_effective_media_folder(paths, media_folder_setting);
   let is_in_library = [&paths.library_dir, &media_folder]
@@ -272,6 +297,7 @@ pub fn load_media_file(paths: &DataPaths) -> AppResult<MediaLibraryFile> {
 /// Build the UI snapshot: absolute paths, `media_url`, outside-folder flag and missing-on-disk flag per item.
 #[must_use]
 pub fn build_media_snapshot(
+  paths: &DataPaths,
   library: &MediaLibraryFile,
   media_folder: &Path,
 ) -> MediaLibrarySnapshot {
@@ -279,7 +305,7 @@ pub fn build_media_snapshot(
     .items
     .iter()
     .map(|stored| {
-      let resolved = absolute_or_self(Path::new(&stored.file_path));
+      let resolved = resolve_stored_media_path(paths, &stored.file_path);
       let mut record = stored.clone();
       record.file_path = resolved.to_string_lossy().into_owned();
       MediaItem {
@@ -310,7 +336,7 @@ pub fn list_media(
 ) -> AppResult<MediaLibrarySnapshot> {
   let media_folder = resolve_effective_media_folder(paths, media_folder_setting);
   let library = load_media_file(paths)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// Every absolute file path registered in `media.json`. Never fails: any error gives `[]`.
@@ -320,7 +346,7 @@ pub fn get_registered_media_file_paths(paths: &DataPaths) -> Vec<PathBuf> {
     Ok(library) => library
       .items
       .iter()
-      .map(|item| absolute_or_self(Path::new(&item.file_path)))
+      .map(|item| resolve_stored_media_path(paths, &item.file_path))
       .collect(),
     Err(_) => Vec::new(),
   }
@@ -333,7 +359,7 @@ pub fn get_registered_media_file_paths(paths: &DataPaths) -> Vec<PathBuf> {
 pub fn get_media_item_file_path(paths: &DataPaths, media_id: &str) -> AppResult<PathBuf> {
   let library = load_media_file(paths)?;
   match library.items.iter().find(|item| item.id == media_id) {
-    Some(item) => Ok(absolute_or_self(Path::new(&item.file_path))),
+    Some(item) => Ok(resolve_stored_media_path(paths, &item.file_path)),
     None => Err(AppError::new(
       AppErrorCode::NotFound,
       format!("Media item not found: \"{media_id}\""),
@@ -366,8 +392,8 @@ fn now_iso_timestamp() -> String {
 }
 
 /// Whether a stored file path names the same file as `resolved` (case-insensitive on Windows).
-fn same_media_path(stored: &str, resolved: &Path) -> bool {
-  let left = normalize_lexical(&absolute_or_self(Path::new(stored)))
+fn same_media_path(paths: &DataPaths, stored: &str, resolved: &Path) -> bool {
+  let left = normalize_lexical(&resolve_stored_media_path(paths, stored))
     .to_string_lossy()
     .into_owned();
   let right = resolved.to_string_lossy().into_owned();
@@ -442,7 +468,7 @@ pub fn import_media_files(
     if let Some(existing) = library
       .items
       .iter_mut()
-      .find(|item| same_media_path(&item.file_path, &resolved))
+      .find(|item| same_media_path(paths, &item.file_path, &resolved))
     {
       if let Some(name) = valid_collection
         && !existing.collections.iter().any(|known| known == name)
@@ -466,7 +492,7 @@ pub fn import_media_files(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default(),
-      file_path: resolved.to_string_lossy().into_owned(),
+      file_path: to_stored_media_path(paths, &resolved),
       kind: probe.kind,
       collections: default_collections,
       size_bytes: probe.size_bytes,
@@ -485,7 +511,7 @@ pub fn import_media_files(
   }
 
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  let snapshot = build_media_snapshot(&library, &media_folder);
+  let snapshot = build_media_snapshot(paths, &library, &media_folder);
   let imported: Vec<MediaItem> = snapshot
     .items
     .iter()
@@ -515,9 +541,9 @@ pub fn copy_media_into_folder(
     .position(|item| item.id == media_id)
     .ok_or_else(|| media_not_found(media_id))?;
   let stored_path = library.items[index].file_path.clone();
-  let source = absolute_or_self(Path::new(&stored_path));
+  let source = resolve_stored_media_path(paths, &stored_path);
   if is_path_inside_dir(&source, &media_folder) {
-    return Ok(build_media_snapshot(&library, &media_folder));
+    return Ok(build_media_snapshot(paths, &library, &media_folder));
   }
   if !source.is_file() {
     return Err(AppError::new(
@@ -545,13 +571,13 @@ pub fn copy_media_into_folder(
 
   let dest_abs = absolute_or_self(&dest);
   let record = &mut library.items[index];
-  record.file_path = dest_abs.to_string_lossy().into_owned();
+  record.file_path = to_stored_media_path(paths, &dest_abs);
   record.name = dest_abs
     .file_name()
     .map(|name| name.to_string_lossy().into_owned())
     .unwrap_or_default();
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// Remove a media reference from `media.json`; the file on disk is kept.
@@ -574,7 +600,7 @@ pub fn remove_media_item(
     return Err(media_not_found(media_id));
   }
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// React `TranscodeMediaOptions`; `cancel` replaces `AbortSignal`.
@@ -616,7 +642,7 @@ pub fn create_media_collection(
     library.collections.push(trimmed.to_string());
     write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
   }
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// Replace a media item's collections (React `setMediaItemCollections`).
@@ -657,7 +683,7 @@ pub fn set_media_item_collections(
   }
   library.items[index].collections = cleaned;
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// Persist a media item's loop flag (React `setMediaItemLoop`).
@@ -682,7 +708,7 @@ pub fn set_media_item_loop(
     .ok_or_else(|| media_not_found(media_id))?;
   library.items[index].loop_playback = Some(loop_playback);
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }
 
 /// Transcode a media item to H.264/AAC MP4 in the media folder (React `transcodeMediaItem`).
@@ -707,7 +733,7 @@ pub fn transcode_media_item(
     .position(|item| item.id == media_id)
     .ok_or_else(|| media_not_found(media_id))?;
   let source = library.items[target_index].clone();
-  let source_path = absolute_or_self(Path::new(&source.file_path));
+  let source_path = resolve_stored_media_path(paths, &source.file_path);
   if !source_path.is_file() {
     return Err(AppError::new(
       AppErrorCode::NotFound,
@@ -785,7 +811,7 @@ pub fn transcode_media_item(
       .file_name()
       .map(|name| name.to_string_lossy().into_owned())
       .unwrap_or_default(),
-    file_path: output_abs.to_string_lossy().into_owned(),
+    file_path: to_stored_media_path(paths, &output_abs),
     kind: probed.kind,
     collections: source.collections.clone(),
     size_bytes: probed.size_bytes,
@@ -806,5 +832,5 @@ pub fn transcode_media_item(
     library.items[target_index] = record;
   }
   write_json_atomic(&paths.media_file, &library, SELF_WRITE_TTL)?;
-  Ok(build_media_snapshot(&library, &media_folder))
+  Ok(build_media_snapshot(paths, &library, &media_folder))
 }

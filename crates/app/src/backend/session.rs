@@ -13,16 +13,22 @@ use presenting_core::library_types::{BackupArchiveInfo, CreateBackupOptions, Res
 use presenting_core::lock::LOCK_HEARTBEAT_INTERVAL_MS;
 use presenting_core::ports::app::AppPort;
 use presenting_core::ports::backup::BackupPort;
+use presenting_core::ports::output::OutputPort;
 use presenting_core::recovery::RecoverySessionSnapshot;
 use presenting_core::settings::MachineSettings;
+use presenting_core::transfer::{
+  ExportLibraryTransferOptions, ExportServiceBundleOptions, ImportTransferOptions,
+  TransferExportResult, TransferImportResult, TransferInspectResult,
+};
+use presenting_core::types::{resolve_empty_background, resolve_logo_media};
 use presenting_core::workspace::{AppInfo, WindowKind, WindowsOpenPatch};
 use presenting_infra::config::load_library_settings;
 use presenting_infra::lock::{current_host, refresh_library_lock, release_library_lock};
 use presenting_services::backup::{self, BackupClock};
-use presenting_services::recovery;
+use presenting_services::{recovery, transfer};
 use serde_json::json;
 
-use super::{AppBackend, BackendEvent, FileFilter, now_ms, own_pid};
+use super::{AppBackend, BackendEvent, FileFilter, now_ms, output_priority, own_pid};
 use crate::local_time::utc_offset_minutes;
 
 const ZIP_FILTERS: [FileFilter<'static>; 1] = [("ZIP Archives", &["zip"])];
@@ -294,9 +300,97 @@ impl BackupPort for AppBackend {
   fn restore_backup(&self, zip_path: &str) -> AppResult<RestoreBackupResult> {
     let paths = self.writable_paths()?;
     let restored = backup::restore_library_backup(&paths, Path::new(zip_path))?;
-    let library = load_library_settings(&paths, false)?;
+    let library = presenting_services::settings::hydrate_library_settings(
+      &paths,
+      load_library_settings(&paths, false)?,
+    );
     self.core.state().library = library;
     Ok(restored)
+  }
+
+  fn pick_transfer_export_path(&self, default_file_name: &str) -> AppResult<Option<String>> {
+    let fallback = if default_file_name.trim().is_empty() {
+      "presenting-app-transfer.zip"
+    } else {
+      default_file_name
+    };
+    let start = self.paths().backups_dir.join(fallback);
+    let picked = self
+      .shell
+      .pick_save_path("Export Transfer Archive", &start, &ZIP_FILTERS);
+    Ok(picked.map(|path| path.display().to_string()))
+  }
+
+  fn pick_transfer_import_file(&self) -> AppResult<Option<String>> {
+    let start: PathBuf = self.paths().backups_dir;
+    let picked = self.shell.pick_files(
+      "Select Transfer or Service Bundle Archive",
+      Some(&start),
+      &ZIP_FILTERS,
+      false,
+    );
+    Ok(picked.first().map(|path| path.display().to_string()))
+  }
+
+  fn export_library_transfer(
+    &self,
+    options: &ExportLibraryTransferOptions,
+  ) -> AppResult<TransferExportResult> {
+    let media_folder = self.core.state().library.media_folder.clone();
+    transfer::export_library_transfer(
+      &self.paths(),
+      media_folder.as_deref(),
+      options,
+      backup_clock(),
+    )
+  }
+
+  fn export_service_bundle(
+    &self,
+    options: &ExportServiceBundleOptions,
+  ) -> AppResult<TransferExportResult> {
+    let media_folder = self.core.state().library.media_folder.clone();
+    transfer::export_service_bundle(
+      &self.paths(),
+      media_folder.as_deref(),
+      options,
+      backup_clock(),
+    )
+  }
+
+  fn inspect_transfer_archive(&self, zip_path: &str) -> AppResult<TransferInspectResult> {
+    transfer::inspect_transfer_archive(&self.paths(), Path::new(zip_path))
+  }
+
+  fn import_transfer_archive(
+    &self,
+    options: &ImportTransferOptions,
+  ) -> AppResult<TransferImportResult> {
+    let paths = self.writable_paths()?;
+    let imported = transfer::import_transfer_archive(&paths, options)?;
+    let library = presenting_services::settings::hydrate_library_settings(
+      &paths,
+      load_library_settings(&paths, false)?,
+    );
+    let empty = resolve_empty_background(&library.empty_background, library.logo_media.as_deref());
+    let logo = resolve_logo_media(library.logo_media.as_deref());
+    let priority = output_priority(library.background_priority);
+
+    let mut state = self.core.state();
+    state.library = library;
+    let mut output = state.output.clone();
+    drop(state);
+    if output.empty_background != empty
+      || output.logo_media != Some(logo.clone())
+      || output.background_priority != priority
+    {
+      output.empty_background = empty;
+      output.logo_media = Some(logo);
+      output.background_priority = priority;
+      output.rev += 1;
+      self.broadcast_output(&output)?;
+    }
+    Ok(imported)
   }
 
   fn get_recovery_session(&self) -> AppResult<Option<RecoverySessionSnapshot>> {

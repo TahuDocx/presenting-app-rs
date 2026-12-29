@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use presenting_core::js_text::js_trim;
 use presenting_core::library_types::{CorruptFileSummary, TemplateListResult};
 use presenting_core::migrate::{MigrateOutcome, migrate_json};
+use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
 use presenting_core::slug::{allocate_unique_slug, slugify_ascii};
 use presenting_core::types::{Template, default_template};
 use presenting_core::{AppError, AppErrorCode, AppResult};
@@ -140,6 +141,32 @@ fn normalize_element_for_migration(raw: &Value, idx: usize) -> Value {
   Value::Object(out)
 }
 
+fn hydrate_template_media(template: &mut Template, templates_dir: &Path) {
+  let Some(lib_dir) = templates_dir.parent() else {
+    return;
+  };
+  let lib_str = lib_dir.to_string_lossy();
+  for element in &mut template.elements {
+    if let Some(src) = element.src.as_deref() {
+      element.src = Some(hydrate_media_ref_to_url(src, &lib_str));
+    }
+  }
+}
+
+fn dehydrate_template_media(template: &Template, templates_dir: &Path) -> Template {
+  let Some(lib_dir) = templates_dir.parent() else {
+    return template.clone();
+  };
+  let lib_str = lib_dir.to_string_lossy();
+  let mut out = template.clone();
+  for element in &mut out.elements {
+    if let Some(src) = element.src.as_deref() {
+      element.src = Some(to_portable_media_ref(src, &lib_str));
+    }
+  }
+  out
+}
+
 fn read_and_migrate_template(file_path: &Path, fallback_id: &str) -> AppResult<(Template, bool)> {
   let mut migrated = false;
   let loaded = read_json::<Value, _>(file_path, |raw| {
@@ -160,7 +187,10 @@ fn read_and_migrate_template(file_path: &Path, fallback_id: &str) -> AppResult<(
     }
   }
 
-  let template = validate_and_normalize_template(&data)?;
+  let mut template = validate_and_normalize_template(&data)?;
+  if let Some(templates_dir) = file_path.parent() {
+    hydrate_template_media(&mut template, templates_dir);
+  }
   Ok((template, migrated))
 }
 
@@ -644,8 +674,11 @@ pub fn save_template(templates_dir: &Path, template: &Template) -> AppResult<Tem
 
   let normalized = validate_and_normalize_template(&raw)?;
   let file_path = resolve_template_path(templates_dir, &normalized.id)?;
-  write_json_atomic(&file_path, &normalized, SELF_WRITE_TTL)?;
-  Ok(normalized)
+  let on_disk = dehydrate_template_media(&normalized, templates_dir);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_template_media(&mut hydrated, templates_dir);
+  Ok(hydrated)
 }
 
 /// Duplicate an existing template with a collision-safe ASCII slug and `(Copy)` suffix.

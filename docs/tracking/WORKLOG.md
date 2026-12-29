@@ -2027,3 +2027,23 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: nothing sends an alert or a prop yet.
 - **Positives / What Went Well**: reading the old code against the spec first gave six gaps; none was in a bug report.
 - **Next Steps**: checked by the user on 2026-12-29 (M13-1 to M13-3).
+
+## 2026-12-29 (M33.4: portable relative media paths, library transfer & service bundles)
+
+- **Category**: Feature, Test
+- **Feature / Function**: `M33.4` (`core::portable_paths`, `core::transfer`, `services::transfer`, `File` menu + `TransferDialog`, D28).
+- **Problem / Request**: User chose to build `M33.4` before `M12` (React `presenting-app` archived, `rs` owns `transfer-manifest.json`; all 3 UI actions in `File` menu only, no `ServicePanel` change).
+- **Goal**: Make in-folder media paths cloud-sync portable across Windows/macOS/Linux and ship Full Library Transfer & Single Service Bundle `.zip` export/inspect/import without touching target machine settings.
+- **Details**:
+  - `crates/core/src/portable_paths.rs` + `crates/core/tests/portable_paths.rs` (5 tests): cross-OS `media/<rel>` normalization, traversal/absolute rejection, `media://` decode (Win32 + POSIX), `to_portable_media_ref`, `hydrate_media_ref_to_url`, and `remap_media_ref_to_portable` (supports legacy absolute paths + React `media://local/...` URLs).
+  - Updated `crates/services/src/{media,settings,storage,presentations,templates,playlists}.rs` + `crates/app/src/backend/{mod,library,session}.rs` to store `"media/<rel>"` on disk for in-folder media and hydrate to `media://local/...` on read; `resolve_media_url` accepts `"media/<rel>"` directly. Test: `crates/services/tests/portable_media_paths.rs`.
+  - `crates/core/src/transfer.rs` + `crates/core/src/ports/backup.rs` + `crates/services/src/transfer.rs` + `crates/services/tests/transfer.rs` (4 tests): `transfer-manifest.json` v1, Full Library Transfer (bundles outside-folder media & optional custom Bibles, skips bundled `kjv`/`web` and `settings.machine.json`, resets `mediaFolder: null`), Single Service Bundle dependency closure, dry-run conflict preview, `MergeKeepNewer` / `OverwriteConflicts` / `ReplaceLibrary`, legacy URL remapping, zip-slip rejection, FTS5 rebuild on import.
+  - `crates/app/src/backend/session.rs` + `crates/app/tests/e2e_transfer.rs` (1 E2E test): Profile A → Profile B (full transfer) & Profile C (service bundle) after deleting A's external media folder, zero `missingOnDisk`, readable stage picture bytes, machine settings preserved.
+  - `crates/ui/src/state/control/{mod,dispatch,modals,transfer}.rs`, `crates/ui/ui/panels/transfer_dialog.slint`, `crates/ui/ui/control_window.slint`, `crates/ui/src/bind/{mod,overlays,titlebar,transfer_dialog}.rs`, `crates/ui/tests/bind_transfer_dialog.rs` (3 tests), `crates/ui/tests/bind_titlebar.rs`: added `File ▸ Transfer Library…`, `Export Service Bundle…` (disabled without active plan), and `Import Service Bundle…` (dry-run preview + conflict policy selector + `Replace Library` danger prompt); background worker threads for export/inspect/import.
+  - Docs updated: `docs/history/DECISIONS.md` (D28), `docs/specs/DEPENDENCIES.md`, `docs/tracking/{TEST_CASES,STATUS,WORKLOG}.md`.
+- **Gaps Still Existing**:
+  - 6 pre-existing workspace tests fail inside the sandbox only (`bible_list` 2, `bible_lookup` 2, `trimm_media_bible` 1 read sibling `../presenting-app/resources/bibles`; `appcore_pid_check` 1 calls `tasklist`).
+  - Manual checks `M33.4-1`..`M33.4-3` remain unchecked for operator verification.
+- **Why the Gap**: Sandbox blocks sibling `../presenting-app` directory and `tasklist`; manual checks require human operator.
+- **Positives / What Went Well**: All 14 new M33.4 tests (unit, service, UI binding, E2E) passed on first green run; `cargo fmt --check` and `cargo clippy -j 1 --workspace --all-targets -- -D warnings` both clean.
+- **Next Steps**: User runs `M33.4-1`..`M33.4-3` (and verifies those 6 sandbox-blocked tests outside sandbox if desired); proceed to `M12` once confirmed.

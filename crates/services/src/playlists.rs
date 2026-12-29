@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use presenting_core::js_text::js_trim;
 use presenting_core::migrate::migrate_json;
+use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
 use presenting_core::service::{
   PlaylistListResult, ServiceItem, ServicePlaylist, ServicePlaylistSummary,
 };
@@ -260,6 +261,26 @@ pub fn list_playlists(paths: &DataPaths) -> AppResult<PlaylistListResult> {
   })
 }
 
+fn hydrate_playlist_media(playlist: &mut ServicePlaylist, paths: &DataPaths) {
+  let lib_str = paths.library_dir.to_string_lossy();
+  for item in &mut playlist.items {
+    if let Some(src) = item.media_src.as_deref() {
+      item.media_src = Some(hydrate_media_ref_to_url(src, &lib_str));
+    }
+  }
+}
+
+fn dehydrate_playlist_media(playlist: &ServicePlaylist, paths: &DataPaths) -> ServicePlaylist {
+  let lib_str = paths.library_dir.to_string_lossy();
+  let mut out = playlist.clone();
+  for item in &mut out.items {
+    if let Some(src) = item.media_src.as_deref() {
+      item.media_src = Some(to_portable_media_ref(src, &lib_str));
+    }
+  }
+  out
+}
+
 /// Read a single service playlist JSON file by id, persisting schema migrations.
 ///
 /// # Errors
@@ -267,10 +288,12 @@ pub fn list_playlists(paths: &DataPaths) -> AppResult<PlaylistListResult> {
 /// invalid JSON or missing schema fields, or `SchemaTooNew` for unsupported schema versions.
 pub fn read_playlist(paths: &DataPaths, playlist_id: &str) -> AppResult<ServicePlaylist> {
   let file_path = playlist_file_path(paths, playlist_id)?;
-  let (normalized, migrated) = read_and_migrate_playlist(&file_path, playlist_id)?;
+  let (mut normalized, migrated) = read_and_migrate_playlist(&file_path, playlist_id)?;
   if migrated {
-    write_json_atomic(&file_path, &normalized, SELF_WRITE_TTL)?;
+    let on_disk = dehydrate_playlist_media(&normalized, paths);
+    write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
   }
+  hydrate_playlist_media(&mut normalized, paths);
   Ok(normalized)
 }
 
@@ -305,8 +328,11 @@ pub fn create_playlist(
     updated_at: now,
     items: items.to_vec(),
   };
-  write_json_atomic(&playlist_file_path(paths, &id)?, &playlist, SELF_WRITE_TTL)?;
-  Ok(playlist)
+  let on_disk = dehydrate_playlist_media(&playlist, paths);
+  write_json_atomic(&playlist_file_path(paths, &id)?, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_playlist_media(&mut hydrated, paths);
+  Ok(hydrated)
 }
 
 /// Atomically persist an updated service playlist (`name`, `items`, ordering, notes).
@@ -335,8 +361,11 @@ pub fn save_playlist(paths: &DataPaths, playlist: &ServicePlaylist) -> AppResult
     updated_at: now,
     items: playlist.items.clone(),
   };
-  write_json_atomic(&file_path, &updated, SELF_WRITE_TTL)?;
-  Ok(updated)
+  let on_disk = dehydrate_playlist_media(&updated, paths);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_playlist_media(&mut hydrated, paths);
+  Ok(hydrated)
 }
 
 /// Delete a saved service playlist JSON file by id.

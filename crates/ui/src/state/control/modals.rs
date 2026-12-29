@@ -4,7 +4,9 @@
 
 use presenting_core::ports::Backend;
 
-use super::{BackupWork, ControlState, DangerAction, DangerConfirmRequest, SettingsTabId};
+use super::{
+  BackupWork, ControlState, DangerAction, DangerConfirmRequest, SettingsTabId, TransferWork,
+};
 use crate::state::toasts::ToastTone;
 
 impl ControlState {
@@ -70,10 +72,16 @@ impl ControlState {
 
   /// Opens the app-close danger confirmation prompt listing any active output/remote surfaces.
   pub fn request_app_close_prompt(&mut self) {
-    if self.backup_busy == Some(BackupWork::Restore) {
+    if self.backup_busy == Some(BackupWork::Restore)
+      || self.transfer_busy == Some(TransferWork::Import)
+    {
       // Leaving now would leave half of the archive in the library.
       let detail = Some("Presenting App can be closed when it is done.");
-      let title = "A backup is being restored";
+      let title = if self.backup_busy == Some(BackupWork::Restore) {
+        "A backup is being restored"
+      } else {
+        "A transfer archive is being imported"
+      };
       self.toasts.push_toast(ToastTone::Info, title, detail);
       return;
     }

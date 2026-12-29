@@ -70,6 +70,8 @@ export { RemoteBridge }
 import { RemotePopover } from "./panels/remote_popover.slint";
 import { BackupBridge, BackupDialog } from "./panels/backup_dialog.slint";
 export { BackupBridge, BackupRow } from "./panels/backup_dialog.slint";
+import { TransferBridge, TransferDialog } from "./panels/transfer_dialog.slint";
+export { TransferBridge } from "./panels/transfer_dialog.slint";
 export { ShortcutRow, ShortcutsBridge } from "./panels/shortcuts_dialog.slint";
 export { NoteDialog }
 export { NameDialog }
@@ -237,7 +239,7 @@ export component ControlWindow inherits Window {
   }
 
   // A closed dialog gives the keyboard back to the shortcuts.
-  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || QuickEdit.open || NewPresentation.open || QuickSlide.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || SettingsBridge.open || BackupBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
+  out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || QuickEdit.open || NewPresentation.open || QuickSlide.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || SettingsBridge.open || BackupBridge.open || TransferBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;
   changed dialog-open => {
     if (!root.dialog-open) {
@@ -736,6 +738,12 @@ export component ControlWindow inherits Window {
   }
 
   BackupDialog {
+    width: root.width;
+    height: root.height;
+    covered: root.danger-open;
+  }
+
+  TransferDialog {
     width: root.width;
     height: root.height;
     covered: root.danger-open;

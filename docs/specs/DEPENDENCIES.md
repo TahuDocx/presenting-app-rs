@@ -60,6 +60,8 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 | **1** | `core::migrate` | `core::types`, `core::error` — pure JSON `schemaVersion` migrators |
 | **1** | `core::lyrics` | `core::types`, `core::error` — pure `lyrics.txt` parser & serializer (`M3`/`M11`/`M15`/`M24`/`M24.1`) |
 | **1** | `core::output_diff` | `core::types` — per-layer `OutputState` slice comparison (`D21`/`D23`) |
+| **1** | `core::portable_paths` | `core::js_text` — cross-OS `media/<rel>` normalization & legacy URL remapping (`M33.4`) |
+| **1** | `core::transfer` | `core::media` — transfer manifest, conflict policy & preview/result contracts (`M33.4`) |
 | **1** | `core::geometry` | `core::types` — fractional `(0..1)` 1920×1080 layout & snapping math |
 | **1** | `core::autofit` | `core::types` — binary-search font size auto-shrink math |
 | **1** | `core::group_colors` | `core::types` — section-type color mapping |
@@ -99,6 +101,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 | **4** | `services::settings` | `core::*`, `infra::{config, paths, error}` |
 | **4** | `services::storage` | `services::search` *(declared one-way edge §7.2)* + `core::*`, `infra::{db, paths, json, error}` |
 | **4** | `services::presentations` | `services::search` *(declared one-way edge §7.2)* + `core::*`, `infra::{db, paths, json, error}` |
+| **5** | `services::transfer` | Lower-rank `services::*`, `core::*`, `infra::{archive, paths, json, error}` — Full Transfer & Service Bundles (`M33.4`) |
 
 ### 4.2 `crates/audio/` (Workspace Rank 2)
 - Depends on `core` + `infra`. Owns the native audio playback engine: `ffmpeg` decodes every format to samples, `cpal` sends them to the default sound device (D30). `core::audio::AudioPlayer` is its contract, so `ui` needs no sound dependency. Also gain-ramp fades/crossfades (`M21`), and audio output device routing (`M34.1`). Owned exclusively by Control in `crates/app`.

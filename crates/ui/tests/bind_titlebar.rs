@@ -51,6 +51,10 @@ fn titlebar_menus_match_react() {
       "file-backup-now|Backup Library Now…|",
       "file-restore-backup|Restore Backup…|",
       "-",
+      "file-transfer-library|Transfer Library…|",
+      "!file-export-service-bundle|Export Service Bundle…|",
+      "file-import-service-bundle|Import Service Bundle…|",
+      "-",
       "file-settings|Settings…|Ctrl+,",
       "-",
       "file-close-window|Close Window|"

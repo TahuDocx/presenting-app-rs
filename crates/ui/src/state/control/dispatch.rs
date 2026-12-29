@@ -148,6 +148,9 @@ impl ControlState {
       DangerAction::RestoreBackup { zip_path } => {
         let _ = self.restore_backup(be, &zip_path);
       }
+      DangerAction::ImportTransfer { options } => {
+        let _ = self.import_transfer_archive(be, &options);
+      }
       DangerAction::RemoveMedia { media_id } => self.remove_media(be, &media_id),
       DangerAction::DeletePlaylist { id } => self.delete_playlist(be, &id),
       DangerAction::ResetShortcuts => self.reset_shortcuts(be),

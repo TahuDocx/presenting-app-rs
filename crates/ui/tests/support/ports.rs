@@ -451,6 +451,10 @@ mod backup_impl {
   };
   use presenting_core::ports::backup::BackupPort;
   use presenting_core::recovery::RecoverySessionSnapshot;
+  use presenting_core::transfer::{
+    ExportLibraryTransferOptions, ExportServiceBundleOptions, ImportTransferOptions,
+    TransferExportResult, TransferImportResult, TransferInspectResult,
+  };
 
   impl BackupPort for FakeBackend {
     fn list_backups(&self) -> AppResult<Vec<BackupArchiveInfo>> {
@@ -467,6 +471,33 @@ mod backup_impl {
     }
     fn restore_backup(&self, zip_path: &str) -> AppResult<RestoreBackupResult> {
       self.answer("restoreBackup", json!([zip_path]))
+    }
+    fn pick_transfer_export_path(&self, default_file_name: &str) -> AppResult<Option<String>> {
+      self.answer("pickTransferExportPath", json!([default_file_name]))
+    }
+    fn pick_transfer_import_file(&self) -> AppResult<Option<String>> {
+      self.answer("pickTransferImportFile", json!([]))
+    }
+    fn export_library_transfer(
+      &self,
+      options: &ExportLibraryTransferOptions,
+    ) -> AppResult<TransferExportResult> {
+      self.answer("exportLibraryTransfer", json!([options]))
+    }
+    fn export_service_bundle(
+      &self,
+      options: &ExportServiceBundleOptions,
+    ) -> AppResult<TransferExportResult> {
+      self.answer("exportServiceBundle", json!([options]))
+    }
+    fn inspect_transfer_archive(&self, zip_path: &str) -> AppResult<TransferInspectResult> {
+      self.answer("inspectTransferArchive", json!([zip_path]))
+    }
+    fn import_transfer_archive(
+      &self,
+      options: &ImportTransferOptions,
+    ) -> AppResult<TransferImportResult> {
+      self.answer("importTransferArchive", json!([options]))
     }
     fn get_recovery_session(&self) -> AppResult<Option<RecoverySessionSnapshot>> {
       self.answer("getRecoverySession", json!([]))

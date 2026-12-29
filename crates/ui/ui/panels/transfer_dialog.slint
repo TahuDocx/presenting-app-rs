@@ -1,0 +1,231 @@
+// ui/panels/transfer_dialog.slint -- Full Library Transfer & Single Service Bundle dialog (M33.4).
+// Layer: ui  Rank: 3 (feature panel; `ui::bind::transfer_dialog` connects it to the state)
+// Invariant: Shows only what Rust sets; Replace Library always prompts the window danger dialog first.
+
+import { Tokens } from "../tokens.slint";
+import { UiBadge, UiButton, UiCheckbox, UiEmptyState, UiModal, UiSelect, UiTabs } from "../primitives/mod.slint";
+
+export global TransferBridge {
+  in property <bool> open: false;
+  in property <int> tab: 0; // 0 = Export Library, 1 = Import Archive
+  in property <bool> busy: false;
+  in property <string> busy-label: "Working…";
+  in property <bool> read-only: false;
+  in-out property <bool> include-custom-bibles: false;
+
+  // Dry-run inspection preview for Import tab
+  in property <bool> has-preview: false;
+  in property <string> archive-name: "";
+  in property <string> archive-kind: ""; // "Full Library" | "Service Bundle"
+  in property <string> archive-meta: "";
+  in property <string> archive-counts: "";
+  in property <string> conflict-text: "";
+  in property <bool> has-conflicts: false;
+  in property <bool> can-replace-library: false;
+  in-out property <int> policy-index: 0; // 0 = Merge Keep Newer, 1 = Overwrite Conflicts, 2 = Replace Library
+
+  callback tab-selected(int);
+  callback export-clicked();
+  callback browse-import-clicked();
+  callback policy-selected(int);
+  callback import-clicked();
+  callback closed();
+}
+
+component BodyText inherits Text {
+  font-family: Tokens.font-ui;
+  font-size: Tokens.font-size-13;
+  color: Tokens.text-secondary;
+  wrap: word-wrap;
+}
+
+component ExportPanel inherits VerticalLayout {
+  spacing: 10px;
+
+  BodyText {
+    text: "Packs the entire library (songs, presentations, service plans, templates, stage/confidence layouts, shortcuts, library settings, and all referenced media including outside-folder files) into one portable .zip for another computer. Machine monitor and window settings are never included.";
+  }
+
+  Rectangle {
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border-default;
+    background: Tokens.bg-surface;
+    VerticalLayout {
+      padding: 10px;
+      spacing: 6px;
+      UiCheckbox {
+        label: "Include user-imported custom Bibles (bibles/*.sqlite)";
+        checked <=> TransferBridge.include-custom-bibles;
+      }
+      BodyText {
+        text: "Built-in KJV and WEB Bibles are already bundled on every computer and are skipped automatically.";
+        font-size: Tokens.font-size-11;
+        color: Tokens.text-muted;
+      }
+    }
+  }
+}
+
+component ImportPanel inherits VerticalLayout {
+  spacing: 10px;
+
+  if TransferBridge.read-only: Rectangle {
+    border-radius: Tokens.radius-md;
+    background: Tokens.warning-bg;
+    VerticalLayout {
+      padding: 8px;
+      BodyText {
+        text: "Library is currently read-only. Override the library lock before importing a transfer or service bundle.";
+        font-size: Tokens.font-size-12;
+        color: Tokens.warning-fg;
+      }
+    }
+  }
+
+  if !TransferBridge.has-preview: UiEmptyState {
+    has-icon: true;
+    icon: @image-url("../../../../resources/icons/tabler/archive.svg");
+    title: "Select a Transfer or Service Bundle .zip";
+    description: "Click Browse .zip… to preview contents and conflicts before anything is written. Computer monitor settings are never overwritten.";
+  }
+
+  if TransferBridge.has-preview: VerticalLayout {
+    spacing: 10px;
+
+    Rectangle {
+      border-radius: Tokens.radius-md;
+      border-width: 1px;
+      border-color: Tokens.border-default;
+      background: Tokens.bg-surface;
+      VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+
+        HorizontalLayout {
+          spacing: 8px;
+          Text {
+            horizontal-stretch: 1;
+            text: TransferBridge.archive-name;
+            font-family: Tokens.font-mono;
+            font-size: Tokens.font-size-12;
+            font-weight: 600;
+            color: Tokens.text-primary;
+            overflow: elide;
+            vertical-alignment: center;
+          }
+          UiBadge {
+            text: TransferBridge.archive-kind;
+            tone: TransferBridge.can-replace-library ? "accent" : "neutral";
+          }
+        }
+
+        BodyText {
+          text: TransferBridge.archive-meta;
+          font-size: Tokens.font-size-11;
+          color: Tokens.text-muted;
+        }
+
+        BodyText {
+          text: TransferBridge.archive-counts;
+          font-size: Tokens.font-size-12;
+          color: Tokens.text-primary;
+        }
+      }
+    }
+
+    Rectangle {
+      border-radius: Tokens.radius-md;
+      border-width: 1px;
+      border-color: TransferBridge.has-conflicts ? Tokens.warning-fg : Tokens.border-subtle;
+      background: TransferBridge.has-conflicts ? Tokens.warning-bg : Tokens.bg-surface;
+      VerticalLayout {
+        padding: 8px;
+        BodyText {
+          text: TransferBridge.conflict-text;
+          font-size: Tokens.font-size-12;
+          color: TransferBridge.has-conflicts ? Tokens.warning-fg : Tokens.text-secondary;
+        }
+      }
+    }
+
+    HorizontalLayout {
+      spacing: 10px;
+      BodyText {
+        horizontal-stretch: 1;
+        text: "Conflict Policy";
+        color: Tokens.text-primary;
+        vertical-alignment: center;
+      }
+      UiSelect {
+        horizontal-stretch: 0;
+        height: 30px;
+        text-px: 12px;
+        pad-x: 10px;
+        options: TransferBridge.can-replace-library
+          ? ["Merge · Keep Newer", "Overwrite Conflicts", "Replace Library"]
+          : ["Merge · Keep Newer", "Overwrite Conflicts"];
+        selected-index: TransferBridge.policy-index;
+        changed(index) => { TransferBridge.policy-selected(index); }
+      }
+    }
+  }
+}
+
+component TransferForm inherits Rectangle {
+  in property <bool> covered;
+
+  init => { modal.focus(); }
+  changed covered => {
+    if (!root.covered) {
+      modal.focus();
+    }
+  }
+
+  modal := UiModal {
+    open: true;
+    dialog-width: 520px;
+    title: TransferBridge.tab == 0 ? "Transfer Library" : "Import Transfer / Service Bundle";
+    description: "Portable archives remap media paths automatically and keep computer display settings untouched.";
+    cancel-label: "Close";
+    second-label: TransferBridge.tab == 1 ? "Browse .zip…" : "";
+    second-icon: @image-url("../../../../resources/icons/tabler/folder-open.svg");
+    second-disabled: TransferBridge.busy || TransferBridge.read-only;
+    has-confirm: TransferBridge.tab == 0 || TransferBridge.has-preview;
+    confirm-label: TransferBridge.busy
+      ? TransferBridge.busy-label
+      : (TransferBridge.tab == 0 ? "Export Transfer…" : "Import Archive");
+    confirm-disabled: TransferBridge.busy || (TransferBridge.tab == 1 && (TransferBridge.read-only || !TransferBridge.has-preview));
+    danger: TransferBridge.tab == 1 && TransferBridge.can-replace-library && TransferBridge.policy-index == 2;
+    second-clicked => { TransferBridge.browse-import-clicked(); }
+    confirmed => {
+      if (TransferBridge.tab == 0) {
+        TransferBridge.export-clicked();
+      } else {
+        TransferBridge.import-clicked();
+      }
+    }
+    cancelled => { TransferBridge.closed(); }
+
+    HorizontalLayout {
+      alignment: start;
+      UiTabs {
+        items: ["Export Library", "Import Archive"];
+        active-index: TransferBridge.tab;
+        tab-selected(index) => { TransferBridge.tab-selected(index); }
+      }
+    }
+    if TransferBridge.tab == 0: ExportPanel {}
+    if TransferBridge.tab == 1: ImportPanel {}
+  }
+}
+
+export component TransferDialog inherits Rectangle {
+  in property <bool> covered;
+
+  if TransferBridge.open: TransferForm {
+    width: root.width;
+    height: root.height;
+    covered: root.covered;
+  }
+}

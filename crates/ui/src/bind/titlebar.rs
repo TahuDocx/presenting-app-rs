@@ -13,7 +13,7 @@ use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString,
 use super::service_menu::{submenu_radio, with_submenu};
 use super::{Studio, remote_settings};
 use crate::generated::{UiContextMenuItem, UiMenuGroupData, UiSubmenuItem};
-use crate::state::control::{BackupModalMode, ControlState, SettingsTabId};
+use crate::state::control::{BackupModalMode, ControlState, SettingsTabId, TransferModalMode};
 use crate::state::toasts::ToastTone;
 use crate::{ControlWindow, Tokens};
 
@@ -23,6 +23,9 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   window.on_menubar_command(move |id| match id.as_str() {
     "file-backup-now" => st.open_backup_dialog(BackupModalMode::Backup),
     "file-restore-backup" => st.open_backup_dialog(BackupModalMode::Restore),
+    "file-transfer-library" => st.open_transfer_dialog(TransferModalMode::ExportLibrary),
+    "file-export-service-bundle" => st.export_active_service_bundle(),
+    "file-import-service-bundle" => st.browse_and_inspect_transfer(),
     _ => st.dispatch(move |state, be| run_menu_item(state, be, id.as_str())),
   });
   let st = Rc::clone(studio);
@@ -246,6 +249,16 @@ fn menus(state: &ControlState, is_mac: bool) -> Vec<UiMenuGroupData> {
         separator("file-sep-backup"),
         item("file-backup-now", "Backup Library Now…", ""),
         item("file-restore-backup", "Restore Backup…", ""),
+        separator("file-sep-transfer"),
+        item("file-transfer-library", "Transfer Library…", ""),
+        UiContextMenuItem {
+          disabled: state.active_playlist.is_none(),
+          ..item("file-export-service-bundle", "Export Service Bundle…", "")
+        },
+        UiContextMenuItem {
+          disabled: state.library_lock.read_only,
+          ..item("file-import-service-bundle", "Import Service Bundle…", "")
+        },
         separator("file-sep-1"),
         item("file-settings", "Settings…", &format!("{m}+,")),
         separator("file-sep-2"),

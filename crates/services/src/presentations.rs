@@ -16,6 +16,7 @@ use presenting_core::library_types::{
 };
 use presenting_core::lyrics::{SongToDeckOptions, song_to_deck_item};
 use presenting_core::migrate::migrate_json;
+use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
 use presenting_core::search::SearchItemKind;
 use presenting_core::settings::SongEmptySlideMode;
 use presenting_core::slug::allocate_unique_slug;
@@ -377,6 +378,39 @@ pub fn list_presentations(paths: &DataPaths) -> AppResult<PresentationListResult
   })
 }
 
+fn transform_section_media_refs(sections: &mut [Section], map_fn: impl Fn(&str) -> String) {
+  for section in sections {
+    for slide in &mut section.slides {
+      if let Some(bg) = slide.background.as_mut() {
+        bg.src = map_fn(&bg.src);
+      }
+      if let Some(elements) = slide.elements.as_mut() {
+        for element in elements {
+          if let Some(src) = element.src.as_deref() {
+            element.src = Some(map_fn(src));
+          }
+        }
+      }
+    }
+  }
+}
+
+fn hydrate_presentation_media(presentation: &mut Presentation, paths: &DataPaths) {
+  let lib_str = paths.library_dir.to_string_lossy().into_owned();
+  transform_section_media_refs(&mut presentation.sections, |src| {
+    hydrate_media_ref_to_url(src, &lib_str)
+  });
+}
+
+fn dehydrate_presentation_media(presentation: &Presentation, paths: &DataPaths) -> Presentation {
+  let lib_str = paths.library_dir.to_string_lossy().into_owned();
+  let mut out = presentation.clone();
+  transform_section_media_refs(&mut out.sections, |src| {
+    to_portable_media_ref(src, &lib_str)
+  });
+  out
+}
+
 /// Read and migrate a single presentation from `presentations/<slug>/presentation.json`.
 ///
 /// # Errors
@@ -424,7 +458,7 @@ pub fn read_presentation(paths: &DataPaths, slug: &str) -> AppResult<Presentatio
     .unwrap_or(now_iso);
   let last_presented_at = raw_obj.and_then(|m| non_empty_field(m, "lastPresentedAt"));
 
-  Ok(Presentation {
+  let mut presentation = Presentation {
     schema_version: CURRENT_PRESENTATION_SCHEMA_VERSION,
     slug: safe_slug,
     title,
@@ -435,7 +469,9 @@ pub fn read_presentation(paths: &DataPaths, slug: &str) -> AppResult<Presentatio
     created_at,
     updated_at,
     last_presented_at,
-  })
+  };
+  hydrate_presentation_media(&mut presentation, paths);
+  Ok(presentation)
 }
 
 fn trimmed_non_empty(raw: Option<&str>) -> Option<String> {
@@ -545,9 +581,12 @@ pub fn create_presentation(
   };
 
   let file_path = resolve_presentation_file_path(paths, &presentation.slug)?;
-  write_json_atomic(&file_path, &presentation, SELF_WRITE_TTL)?;
-  upsert_presentation_in_index(paths, &presentation)?;
-  Ok(presentation)
+  let on_disk = dehydrate_presentation_media(&presentation, paths);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_presentation_media(&mut hydrated, paths);
+  upsert_presentation_in_index(paths, &hydrated)?;
+  Ok(hydrated)
 }
 
 /// Save edits to an existing presentation while keeping its folder `slug` immutable.
@@ -588,9 +627,12 @@ pub fn save_presentation(
   };
 
   let file_path = resolve_presentation_file_path(paths, &safe_slug)?;
-  write_json_atomic(&file_path, &updated, SELF_WRITE_TTL)?;
-  upsert_presentation_in_index(paths, &updated)?;
-  Ok(updated)
+  let on_disk = dehydrate_presentation_media(&updated, paths);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_presentation_media(&mut hydrated, paths);
+  upsert_presentation_in_index(paths, &hydrated)?;
+  Ok(hydrated)
 }
 
 /// Duplicate an existing presentation into a new unique slug with `(Copy)` title suffix.
@@ -615,9 +657,12 @@ pub fn duplicate_presentation(paths: &DataPaths, slug: &str) -> AppResult<Presen
   };
 
   let file_path = resolve_presentation_file_path(paths, &copy.slug)?;
-  write_json_atomic(&file_path, &copy, SELF_WRITE_TTL)?;
-  upsert_presentation_in_index(paths, &copy)?;
-  Ok(copy)
+  let on_disk = dehydrate_presentation_media(&copy, paths);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_presentation_media(&mut hydrated, paths);
+  upsert_presentation_in_index(paths, &hydrated)?;
+  Ok(hydrated)
 }
 
 /// Delete a presentation folder under `presentations/<slug>/` and remove it from search.
@@ -707,7 +752,10 @@ pub fn convert_song_to_presentation(paths: &DataPaths, song_slug: &str) -> AppRe
   };
 
   let file_path = resolve_presentation_file_path(paths, &presentation.slug)?;
-  write_json_atomic(&file_path, &presentation, SELF_WRITE_TTL)?;
-  upsert_presentation_in_index(paths, &presentation)?;
-  Ok(presentation)
+  let on_disk = dehydrate_presentation_media(&presentation, paths);
+  write_json_atomic(&file_path, &on_disk, SELF_WRITE_TTL)?;
+  let mut hydrated = on_disk;
+  hydrate_presentation_media(&mut hydrated, paths);
+  upsert_presentation_in_index(paths, &hydrated)?;
+  Ok(hydrated)
 }

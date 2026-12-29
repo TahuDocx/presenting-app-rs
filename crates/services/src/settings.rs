@@ -5,7 +5,8 @@
 use std::path::Path;
 
 use presenting_core::js_text::js_trim;
-use presenting_core::settings::{LibrarySettings, MachineSettings};
+use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
+use presenting_core::settings::{EmptyBackground, LibrarySettings, MachineSettings};
 use presenting_core::shortcuts::normalize_clicker_keys;
 use presenting_core::timer_names::{TIMER_NAME_MAX_LENGTH, normalize_timer_name};
 use presenting_core::{AppError, AppErrorCode, AppResult};
@@ -76,6 +77,38 @@ fn merge_key_object(base: &mut Map<String, Value>, key: &str, patch_value: &Valu
   } else {
     base.insert(key.to_string(), patch_value.clone());
   }
+}
+
+/// Resolve portable `media/<rel>` references in `settings` (`logoMedia`, `emptyBackground`) to runtime `media://` URLs.
+#[must_use]
+pub fn hydrate_library_settings(
+  paths: &DataPaths,
+  mut settings: LibrarySettings,
+) -> LibrarySettings {
+  let lib_dir = paths.library_dir.to_string_lossy();
+  if let Some(logo) = settings.logo_media.as_deref() {
+    settings.logo_media = Some(hydrate_media_ref_to_url(logo, &lib_dir));
+  }
+  if let EmptyBackground::Media { media } = &mut settings.empty_background
+    && let Some(src) = media.get("src").and_then(Value::as_str).map(str::to_string)
+  {
+    media["src"] = Value::String(hydrate_media_ref_to_url(&src, &lib_dir));
+  }
+  settings
+}
+
+/// Convert in-folder media references in `settings` to portable `media/<rel>` before writing to disk.
+fn dehydrate_library_settings(paths: &DataPaths, mut settings: LibrarySettings) -> LibrarySettings {
+  let lib_dir = paths.library_dir.to_string_lossy();
+  if let Some(logo) = settings.logo_media.as_deref() {
+    settings.logo_media = Some(to_portable_media_ref(logo, &lib_dir));
+  }
+  if let EmptyBackground::Media { media } = &mut settings.empty_background
+    && let Some(src) = media.get("src").and_then(Value::as_str).map(str::to_string)
+  {
+    media["src"] = Value::String(to_portable_media_ref(&src, &lib_dir));
+  }
+  settings
 }
 
 /// Validate, deep-merge, and persist a partial machine settings update.
@@ -317,8 +350,9 @@ pub fn update_library_settings(
   let next_library: LibrarySettings = serde_json::from_value(next_val)
     .map_err(|err| invalid_input("Invalid settings patch.").with_detail(err.to_string()))?;
 
-  save_library_settings(paths, &next_library)?;
-  Ok(next_library)
+  let on_disk = dehydrate_library_settings(paths, next_library.clone());
+  save_library_settings(paths, &on_disk)?;
+  Ok(hydrate_library_settings(paths, on_disk))
 }
 
 #[cfg(test)]
