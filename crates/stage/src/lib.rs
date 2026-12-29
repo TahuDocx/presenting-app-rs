@@ -16,3 +16,4 @@ pub mod stage_display;
 pub mod surface;
 pub mod text;
 pub mod video;
+pub mod video_layer;

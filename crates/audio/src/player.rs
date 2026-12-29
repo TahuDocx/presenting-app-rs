@@ -651,6 +651,31 @@ mod tests {
   }
 
   #[test]
+  fn a_video_that_fades_its_sound_keeps_its_place() {
+    let mut b = bench_for(true);
+    lock(&b.player.queue).set_fade(0.3);
+    video(&b.dir.path().join("a.mkv"), 4.0, Some(4.0));
+    b.apply(Some("a.mkv"), Playing, false);
+    b.hear(0.5);
+    let is_near = |b: &Bench, seconds: f64| (b.player.position_sec() - seconds).abs() < 0.01;
+    wait("the rest", || b.waiting() >= RATE as usize);
+    b.apply(Some("a.mkv"), Paused, false);
+    let mut out = vec![0.0; RATE as usize / 5 * CHANNELS];
+    lock(&b.player.queue).fill(&mut out);
+    assert!(out[0] > 0.3, "still heard");
+    assert!(is_near(&b, 0.5), "the picture stands");
+    b.apply(Some("a.mkv"), Playing, false);
+    b.hear(0.5);
+    assert!(is_near(&b, 1.0), "on from the pause");
+    b.player.seek(3.0);
+    b.hear(0.5);
+    assert!(is_near(&b, 3.5));
+    b.apply(None, Idle, false);
+    lock(&b.player.queue).fill(&mut out);
+    assert!(out[0] > 0.3, "a stopped video fades");
+  }
+
+  #[test]
   fn mp3_and_m4a_play() {
     let mut b = bench();
     for name in ["a.mp3", "a.m4a"] {

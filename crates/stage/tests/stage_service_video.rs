@@ -6,10 +6,11 @@ use std::time::{Duration, Instant};
 
 use presenting_core::stage_host::{StageFrame, StageRenderHost, WallClock};
 use presenting_core::types::{
-  BackgroundKind, BackgroundSpec, OutputState, ShowState, VideoPlaybackStatus,
+  BackgroundKind, BackgroundSpec, OutputState, ShowState, TransitionKind, VideoPlaybackStatus,
 };
 use presenting_core::video::{VideoFrame, VideoInfo, VideoOpener, VideoReader};
 use presenting_core::video_sync::start_playback;
+use presenting_stage::dissolve::ease_out;
 use presenting_stage::media::PictureSource;
 use presenting_stage::renderer::StageRenderer;
 use serde_json::Value;
@@ -17,8 +18,11 @@ use skia_safe::{Color, EncodedImageFormat, surfaces};
 
 const WIDTH: u32 = 480;
 
-/// A tall green video, 10 pictures a second, 3 s long: green 100, 101, 102 ...
-struct Fake(u8);
+/// A tall video, 10 pictures a second, 3 s long: 100, 101, 102 ... in green, or in blue.
+struct Fake {
+  next: u8,
+  is_blue: bool,
+}
 
 impl VideoReader for Fake {
   fn info(&self) -> VideoInfo {
@@ -29,20 +33,28 @@ impl VideoReader for Fake {
   }
 
   fn next_frame(&mut self) -> Option<VideoFrame> {
-    let green = 100 + self.0;
-    self.0 += 1;
-    (green < 130).then(|| VideoFrame {
+    let light = 100 + self.next;
+    self.next += 1;
+    let (green, blue) = if self.is_blue { (0, light) } else { (light, 0) };
+    (light < 130).then(|| VideoFrame {
       width: 18,
       height: 32,
-      rgba: [0, green, 0, 255].repeat(18 * 32),
+      rgba: [0, green, blue, 255].repeat(18 * 32),
     })
   }
 }
 
 /// A renderer with moving videos; every still picture is plain white, `red` is a red picture.
 fn renderer() -> StageRenderer {
-  let opener: VideoOpener =
-    Arc::new(|request| Ok(Box::new(Fake((request.start_sec * 10.0).round() as u8))));
+  let opener: VideoOpener = Arc::new(|request| {
+    if request.src == "gone" {
+      return Err("no such file".to_string());
+    }
+    Ok(Box::new(Fake {
+      next: (request.start_sec * 10.0).round() as u8,
+      is_blue: request.src == "blue",
+    }))
+  });
   let stills = Arc::new(|src: &str, _: PictureSource| {
     let mut surface = surfaces::raster_n32_premul((18, 32)).unwrap();
     let color = if src == "red" {
@@ -195,4 +207,124 @@ fn service_video_on_a_card_is_a_still_picture() {
     "React's dark area"
   );
   assert!(!stage.is_playing(), "a card never plays");
+}
+
+/// `scene` with React's default fade of 300 ms.
+fn fading(is_live: bool) -> OutputState {
+  let mut state = scene(is_live);
+  state.template.transition.transition_type = TransitionKind::Fade;
+  state.template.transition.duration_ms = 300.0;
+  state.rev += u64::from(is_live);
+  state
+}
+
+/// `fading` with the video `src` in place of "tall".
+fn fading_to(src: &str) -> OutputState {
+  let mut state = fading(true);
+  if let Some(Some(video)) = &mut state.video_playback {
+    video.src = src.to_string();
+  }
+  state
+}
+
+/// `from` and `to` mixed as after half of a fade.
+fn half(from: u8, to: u8) -> f32 {
+  let share = ease_out(0.5);
+  f32::from(from) * (1.0 - share) + f32::from(to) * share
+}
+
+fn assert_near(pixel: [u8; 3], wanted: [f32; 3], what: &str) {
+  let is_near = pixel
+    .iter()
+    .zip(wanted)
+    .all(|(is, wanted)| (f32::from(*is) - wanted).abs() <= 2.0);
+  assert!(is_near, "{what}: {pixel:?}, not {wanted:?}");
+}
+
+#[test]
+fn service_video_fades_in_over_the_slide() {
+  let mut stage = renderer();
+  let slide = frame(&mut stage, &fading(false), 0);
+  let live = fading(true);
+  let start = frame(&mut stage, &live, 1000);
+  assert!(start.rgba == slide.rgba, "nothing changes before the fade");
+  let middle = frame(&mut stage, &live, 1150);
+  let bar = pixel(&middle, 0.05, 0.05);
+  assert_near(bar, [half(255, 0), 0.0, 0.0], "red to the black bar");
+  let picture = pixel(&middle, 0.5, 0.01);
+  assert_near(picture, [half(255, 0), half(0, 111), 0.0], "red to green");
+  assert!(stage.needs_frame(1150));
+  let end = frame(&mut stage, &live, 1300);
+  assert_eq!(pixel(&end, 0.5, 0.01), [0, 113, 0]);
+  assert!(end.rgba.chunks_exact(4).all(|p| p[0] == 0), "no slide left");
+  frame(&mut stage, &live, 1700);
+  assert!(!stage.needs_frame(1700), "only the video's next picture");
+}
+
+#[test]
+fn service_video_fades_out_over_the_next_slide_and_goes_on_moving() {
+  let mut stage = renderer();
+  let slide = frame(&mut renderer(), &fading(false), 0);
+  frame(&mut stage, &fading(true), 0);
+  let before = frame(&mut stage, &fading(true), 1000);
+  assert_eq!(pixel(&before, 0.5, 0.01), [0, 110, 0]);
+  let mut next = fading(false);
+  next.rev += 2;
+  let start = frame(&mut stage, &next, 1000);
+  assert!(start.rgba == before.rgba, "nothing changes before the fade");
+  let middle = frame(&mut stage, &next, 1150);
+  let picture = pixel(&middle, 0.5, 0.01);
+  assert_near(picture, [half(0, 255), half(111, 0), 0.0], "green to red");
+  assert!(stage.is_playing(), "the old picture moves");
+  let end = frame(&mut stage, &next, 1300);
+  assert!(end.rgba == slide.rgba, "only the slide");
+  frame(&mut stage, &next, 1700);
+  assert!(!stage.is_playing() && !stage.needs_frame(1700));
+}
+
+#[test]
+fn service_video_fades_to_another_video_without_the_slide() {
+  let mut stage = renderer();
+  frame(&mut stage, &fading(false), 0);
+  frame(&mut stage, &fading(true), 0);
+  frame(&mut stage, &fading(true), 1000);
+  let other = fading_to("blue");
+  frame(&mut stage, &other, 1400);
+  let middle = frame(&mut stage, &other, 1550);
+  let picture = pixel(&middle, 0.5, 0.01);
+  assert_near(picture, [0.0, half(115, 0), half(0, 115)], "green to blue");
+  assert!(middle.rgba.chunks_exact(4).all(|p| p[0] == 0), "no slide");
+  let end = frame(&mut stage, &other, 1700);
+  assert_eq!(pixel(&end, 0.5, 0.01), [0, 0, 117]);
+}
+
+#[test]
+fn service_video_without_a_picture_keeps_the_slide_for_half_a_second() {
+  let mut stage = renderer();
+  let slide = frame(&mut stage, &fading(false), 0);
+  let gone = fading_to("gone");
+  for now_ms in [1000, 1499] {
+    let waiting = frame(&mut stage, &gone, now_ms);
+    assert!(waiting.rgba == slide.rgba, "{now_ms}");
+    assert!(stage.needs_frame(now_ms));
+  }
+  frame(&mut stage, &gone, 1500);
+  let end = frame(&mut stage, &gone, 1800);
+  assert_eq!(pixel(&end, 0.05, 0.05), [0, 0, 0]);
+}
+
+#[test]
+fn service_video_under_black_is_there_when_black_goes() {
+  let mut stage = renderer();
+  let with_black = |mut state: OutputState| {
+    state.show_state = ShowState::Black;
+    state
+  };
+  frame(&mut stage, &with_black(fading(false)), 0);
+  frame(&mut stage, &with_black(fading(true)), 1000);
+  frame(&mut stage, &fading(true), 1100);
+  let middle = frame(&mut stage, &fading(true), 1250);
+  let picture = pixel(&middle, 0.5, 0.01);
+  assert_near(picture, [0.0, half(0, 112), 0.0], "black to the video");
+  assert!(middle.rgba.chunks_exact(4).all(|p| p[0] == 0), "no slide");
 }

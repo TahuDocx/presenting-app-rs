@@ -140,6 +140,16 @@ impl ServiceVideo {
     }
   }
 
+  /// An empty layer for the next video, which is read as wide as this one from its start.
+  #[must_use]
+  pub fn successor(&self) -> Self {
+    Self {
+      opener: self.opener.clone(),
+      width: self.width,
+      live: None,
+    }
+  }
+
   /// Whether videos move; without an opener they show a still picture.
   #[must_use]
   pub fn is_on(&self) -> bool {

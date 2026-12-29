@@ -29,6 +29,8 @@ use crate::{FocusSlot, display_windows};
 /// How long the live sound fades when the operator stops, pauses or replaces it (user, 2026-12-26; React
 /// stops it at once).
 const LIVE_FADE_SEC: f64 = 1.0;
+/// The sound of a service video fades out as fast as its picture does by default.
+const VIDEO_FADE_SEC: f64 = 0.3;
 
 /// Ends the backend session when the window that owns it is gone.
 struct EndSession(Arc<AppBackend>);
@@ -92,9 +94,9 @@ pub(crate) fn connect(app_data_dir: &Path, session_token: &str) -> AppResult<Con
   handle.studio().set_sound(live, preview);
   let library = Arc::downgrade(&backend);
   let find = Box::new(move |url: &str| library.upgrade()?.media_path(url));
-  handle
-    .studio()
-    .set_video_sound(Box::new(FfmpegPlayer::for_video(find)));
+  handle.studio().set_video_sound(Box::new(
+    FfmpegPlayer::for_video(find).with_fade(VIDEO_FADE_SEC),
+  ));
   let clip = StageClip::new(video_opener(&backend));
   handle.studio().set_clip(Box::new(clip));
 

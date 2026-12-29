@@ -138,11 +138,16 @@ fn stage_video_moves_and_loops_under_the_lyrics() {
   assert!(!stage.is_playing(), "nothing was drawn yet");
   stage.render(0, WIDTH);
   assert!(stage.is_playing());
-  assert_eq!(at(&mut stage, 1000), [0, 200, 0]);
-  assert!(!stage.needs_frame(1050), "the same picture still shows");
-  assert!(stage.needs_frame(1100));
-  let seen: Vec<u8> = (1..6).map(|n| at(&mut stage, 1000 + n * 100)[1]).collect();
-  assert_eq!(seen, [201, 202, 200, 201, 202]);
+  // The video starts at the first frame that has a picture. A quick worker has it in the frame above already,
+  // so this one is drawn at the same time.
+  assert_eq!(at(&mut stage, 0), [0, 200, 0]);
+  assert!(!stage.needs_frame(50), "the same picture still shows");
+  assert!(stage.needs_frame(100));
+  let seen: Vec<u8> = (1..12).map(|n| at(&mut stage, n * 100)[1]).collect();
+  assert_eq!(
+    seen,
+    [201, 202, 200, 201, 202, 200, 201, 202, 200, 201, 202]
+  );
   let asked = log.asked.lock().unwrap().clone();
   let [request] = asked.as_slice() else {
     panic!("{asked:?}");
@@ -153,7 +158,7 @@ fn stage_video_moves_and_loops_under_the_lyrics() {
   let mut next = scene(Some("green"), true);
   next.content.lines = vec!["Another line".to_string()];
   stage.set_state(&next);
-  assert_eq!(at(&mut stage, 1600), [0, 200, 0]);
+  assert_eq!(at(&mut stage, 1200), [0, 200, 0]);
   assert_eq!(log.asked.lock().unwrap().len(), 1);
 }
 
