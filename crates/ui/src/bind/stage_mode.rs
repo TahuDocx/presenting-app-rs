@@ -124,6 +124,7 @@ struct Readouts {
   clock: String,
   auto_is_12h: bool,
   countdown: String,
+  countdown_blinking: bool,
   elapsed: String,
   elapsed_overrun: bool,
   elapsed_blinking: bool,
@@ -142,6 +143,8 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
     )
   };
   let (elapsed, elapsed_overrun, elapsed_blinking) = show(find(TimerKind::Elapsed));
+  let (countdown, _, countdown_blinking) =
+    show(find(TimerKind::Countdown).or(state.timers.first()));
   let clock_timer = find(TimerKind::Clock);
   let clock_format = clock_timer.and_then(|timer| timer.clock_format);
   Readouts {
@@ -152,7 +155,8 @@ fn readouts(state: &ControlState, now_ms: i64) -> Readouts {
       state.clock_style,
     ),
     auto_is_12h: state.clock_style.uses_12h,
-    countdown: show(find(TimerKind::Countdown).or(state.timers.first())).0,
+    countdown,
+    countdown_blinking,
     elapsed,
     elapsed_overrun,
     elapsed_blinking,
@@ -230,7 +234,11 @@ fn box_rows(state: &ControlState, now_ms: i64) -> Vec<StageBoxData> {
         selected,
         handles: selected && !state.library_lock.read_only,
         overrun: is_elapsed && read.elapsed_overrun,
-        blinking: is_elapsed && read.elapsed_blinking,
+        blinking: match item.kind {
+          StageItemKind::Timer => read.elapsed_blinking,
+          StageItemKind::Countdown => read.countdown_blinking,
+          _ => false,
+        },
       }
     })
     .collect()

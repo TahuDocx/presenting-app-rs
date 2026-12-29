@@ -2008,3 +2008,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: I2 asked for open menus and lists; a letter on a closed one would change a setting unseen.
 - **Positives / What Went Well**: the existing parts fitted every list without a change.
 - **Next Steps**: checked by the user on 2026-12-29 (M0-5, M0-6). M13 (countdown on the Output) comes next.
+
+## 2026-12-29 (M13: the countdown on the Output)
+
+- **Category**: Feature, Bugfix, Test
+- **Feature / Function**: overlay layer of the stage renderer, timers of Control, Stage window (M13, D38).
+- **Problem / Request**: User: start M13.
+- **Goal**: the countdown lies on top of the Output, blinks at `00:00` or shows its end message until it is cleared, and reads the same as
+  on the Stage window.
+- **Details**:
+  - Found: after one Clear no timer came back before a restart, because `cleared.overlay` was never taken back.
+    `toggle_timer_output` now does it, for `F1`, `Out` and the row menu.
+  - The overlay layer is drawn above the Logo and below Black.
+  - `output_diff` compares only which timers show and where, so Start, Pause and `+1m` no longer fade the layer.
+  - The Stage window and the Confidence window use `format_timer_clock`, as the Output does; `core::stage_helpers` had no other user and
+    is gone. Two box tests against React now state the overrun setting, the one case in which React's two windows differ.
+- **Gaps Still Existing**: alerts and props lie in the same layer, so they would show above the Logo too.
+- **Why the Gap**: nothing sends an alert or a prop yet.
+- **Positives / What Went Well**: reading the old code against the spec first gave six gaps; none was in a bug report.
+- **Next Steps**: checked by the user on 2026-12-29 (M13-1 to M13-3).

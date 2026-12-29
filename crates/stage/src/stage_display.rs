@@ -6,11 +6,10 @@
 
 use presenting_core::group_colors::section_color_css;
 use presenting_core::js_text::js_trim;
-use presenting_core::stage_helpers::{FormattedStageTimer, format_stage_timer};
 use presenting_core::stage_host::{
   STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost, WallClock,
 };
-use presenting_core::timers::format_local_clock;
+use presenting_core::timers::{FormattedTimerDisplay, format_local_clock};
 use presenting_core::types::{
   ClockFormat, ConfidenceLayout, OutputState, ShowState, SlideContent, StageItem, StageItemKind,
   TextAlign, TextStyle, TimerKind, TimerState, TimerStatus, default_stage_layout,
@@ -19,7 +18,7 @@ use skia_safe::{Canvas, Color, Color4f, Paint, Point, RRect, Rect};
 
 use crate::confidence_display::place_parts;
 use crate::css::parse_color;
-use crate::overlays::blink;
+use crate::overlays::{blink, display};
 use crate::surface::draw_on;
 use crate::text::{FontBook, Paragraph, TextLook, weight_of, with_opacity};
 
@@ -156,10 +155,10 @@ impl Card {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Readouts {
   pub(crate) clock: String,
-  countdown: FormattedStageTimer,
+  countdown: FormattedTimerDisplay,
   /// The countdown of the Confidence window: the first one, also when another one runs.
-  pub(crate) first_countdown: Option<FormattedStageTimer>,
-  elapsed: FormattedStageTimer,
+  pub(crate) first_countdown: Option<FormattedTimerDisplay>,
+  elapsed: FormattedTimerDisplay,
 }
 
 impl Readouts {
@@ -176,6 +175,17 @@ impl Readouts {
       .find(|timer| timer.status == TimerStatus::Running);
     let first = countdowns.next();
     let elapsed = on_stage().find(|timer| timer.kind == TimerKind::Elapsed);
+    // Without a timer the card stays and shows 00:00.
+    let read = |timer: Option<&TimerState>| {
+      let none = || FormattedTimerDisplay {
+        text: "00:00".to_string(),
+        is_overrun: false,
+        is_done: false,
+        is_running: false,
+        is_blinking: false,
+      };
+      timer.map_or_else(none, |timer| display(timer, clock))
+    };
     Self {
       clock: format_local_clock(
         clock.epoch_ms,
@@ -183,14 +193,14 @@ impl Readouts {
         format.unwrap_or(ClockFormat::Auto),
         clock.style,
       ),
-      countdown: format_stage_timer(running.or(first), clock.epoch_ms),
-      first_countdown: first.map(|timer| format_stage_timer(Some(timer), clock.epoch_ms)),
-      elapsed: format_stage_timer(elapsed, clock.epoch_ms),
+      countdown: read(running.or(first)),
+      first_countdown: first.map(|timer| display(timer, clock)),
+      elapsed: read(elapsed),
     }
   }
 
   fn is_blinking(&self) -> bool {
-    self.elapsed.is_overrun && self.elapsed.is_running
+    self.countdown.is_blinking || self.elapsed.is_blinking
   }
 }
 
@@ -660,7 +670,11 @@ fn place_countdown(fonts: &mut FontBook, item: &StageItem, readouts: &Readouts) 
   card.border = border;
   let name = (item.label.as_deref().unwrap_or("COUNTDOWN"), name_color);
   let text = (shown.text.as_str(), digits(font_size(item, DIGITS), color));
-  place_readout(fonts, card, name, text, true)
+  let mut card = place_readout(fonts, card, name, text, true);
+  if let Some(text) = card.pieces.last_mut() {
+    text.is_blinking = shown.is_blinking;
+  }
+  card
 }
 
 fn place_elapsed(fonts: &mut FontBook, item: &StageItem, readouts: &Readouts) -> Card {
@@ -676,7 +690,7 @@ fn place_elapsed(fonts: &mut FontBook, item: &StageItem, readouts: &Readouts) ->
   let text = (shown.text.as_str(), digits(font_size(item, DIGITS), color));
   let mut card = place_readout(fonts, card, (name, name_color), text, true);
   if let Some(text) = card.pieces.last_mut() {
-    text.is_blinking = readouts.is_blinking();
+    text.is_blinking = shown.is_blinking;
   }
   card
 }
@@ -904,9 +918,88 @@ impl StageRenderHost for StageDisplay {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
+  use presenting_core::timers::create_default_timers;
   use presenting_core::types::{BackgroundPriority, create_initial_output_state};
 
   use super::*;
+
+  /// The Stage window reads the same as the Output (D38).
+  #[test]
+  fn readouts_equal_the_timers_of_the_output() {
+    let clock = WallClock {
+      epoch_ms: 1_800_000_000_000,
+      ..WallClock::default()
+    };
+    let now = clock.epoch_ms;
+    let base = TimerState {
+      status: TimerStatus::Running,
+      show_on_output: true,
+      ..create_default_timers().remove(0)
+    };
+    let to_time = TimerState {
+      kind: TimerKind::CountdownTo,
+      paused_remaining_ms: None,
+      ..base.clone()
+    };
+    let cases = [
+      ("runs", 90_000, base.clone(), "03:30", false),
+      ("holds zero", 400_000, base.clone(), "00:00", true),
+      (
+        "was an elapsed timer before",
+        400_000,
+        TimerState {
+          allow_overrun: None,
+          ..base.clone()
+        },
+        "00:00",
+        true,
+      ),
+      (
+        "overrun",
+        400_000,
+        TimerState {
+          allow_overrun: Some(true),
+          ..base.clone()
+        },
+        "-01:40",
+        false,
+      ),
+      (
+        "end message",
+        400_000,
+        TimerState {
+          allow_overrun: None,
+          end_message: Some(" Welcome ".to_string()),
+          ..base
+        },
+        "Welcome",
+        false,
+      ),
+      (
+        "to a time, paused",
+        0,
+        TimerState {
+          status: TimerStatus::Paused,
+          target_epoch_ms: Some(now + 60_000),
+          paused_remaining_ms: Some(120_000.0),
+          ..to_time
+        },
+        "02:00",
+        false,
+      ),
+    ];
+    for (name, ago, mut timer, want, blinks) in cases {
+      timer.started_at_epoch_ms = Some(now - ago);
+      let mut state = create_initial_output_state(BackgroundPriority::Slide, None, None, None, 0.0);
+      state.timers = vec![timer];
+      let read = Readouts::new(&state, &clock);
+      assert_eq!(read.countdown.text, want, "{name}");
+      assert_eq!(read.is_blinking(), blinks, "{name}");
+      let output = crate::overlays::timer_displays(&state, &clock);
+      assert_eq!(read.countdown, output[0], "{name}");
+      assert_eq!(read.first_countdown, Some(output[0].clone()), "{name}");
+    }
+  }
 
   #[test]
   fn the_own_label_replaces_the_word_current() {

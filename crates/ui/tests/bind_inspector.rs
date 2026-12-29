@@ -9,6 +9,7 @@ use std::sync::Arc;
 use presenting_core::content::Song;
 use presenting_core::workspace::InspectorTabId;
 use presenting_ui::bind::Studio;
+use presenting_ui::state::control::timers::TimerConfigPatch;
 use presenting_ui::{ControlWindow, InspectorBridge};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
@@ -140,6 +141,39 @@ fn inspector_metadata_and_settings() {
   bridge.invoke_edit_properties();
   let target = studio.state().song_properties_target.clone();
   assert_eq!(target.map(|song| song.slug), Some("grace".to_string()));
+}
+
+#[test]
+fn inspector_countdown_row_reads_as_the_output() {
+  const NOW: i64 = 1_700_000_000_000;
+  let (_backend, window, studio) = open(false);
+  let bridge = window.global::<InspectorBridge>();
+  let row = || {
+    let text = bridge.get_countdown_display().to_string();
+    (text, bridge.get_countdown_live())
+  };
+  studio.set_clock(|| NOW);
+  studio.dispatch(|state, be| {
+    let end = Some(Some("Welcome".to_string()));
+    let patch = TimerConfigPatch {
+      end_message: end,
+      ..TimerConfigPatch::default()
+    };
+    state.update_timer_config(be, "timer-countdown", &patch, NOW);
+    state.toggle_timer_start_pause(be, Some("timer-countdown"), NOW);
+  });
+  assert_eq!(row(), ("05:00".to_string(), false));
+  studio.set_clock(|| NOW + 10_000);
+  studio.tick();
+  assert_eq!(row(), ("04:50".to_string(), false));
+  studio.set_clock(|| NOW + 300_000);
+  studio.tick();
+  assert_eq!(row(), ("Welcome".to_string(), false));
+  // A timer on the output goes before the countdown.
+  studio.dispatch(|state, be| state.toggle_timer_output(be, "timer-elapsed"));
+  assert_eq!(row(), ("00:00".to_string(), true));
+  bridge.invoke_clear_layer("overlay".into());
+  assert_eq!(row(), ("Welcome".to_string(), false));
 }
 
 #[test]

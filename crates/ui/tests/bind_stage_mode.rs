@@ -339,4 +339,17 @@ fn stagemode_clock_and_timers_follow_the_tick() {
   });
   let row = boxes(&window).remove(4);
   assert_eq!((row.body.as_str(), row.overrun), ("00:10", true));
+
+  // A finished countdown blinks, as on the Stage window.
+  let countdown = || {
+    let found = boxes(&window).into_iter().find(|row| row.kind == 3);
+    let row = found.unwrap();
+    (row.body.to_string(), row.blinking)
+  };
+  assert_eq!(countdown(), ("05:00".to_string(), false));
+  studio.dispatch(|state, _| {
+    state.timers[0].status = TimerStatus::Running;
+    state.timers[0].started_at_epoch_ms = Some(NOW - 600_000);
+  });
+  assert_eq!(countdown(), ("00:00".to_string(), true));
 }

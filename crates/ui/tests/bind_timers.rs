@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use presenting_core::types::{TimerKind, TimerState, TimerStatus};
 use presenting_ui::bind::Studio;
+use presenting_ui::state::output::ClearLayerTarget;
 use presenting_ui::{ControlWindow, TimersBridge};
 use slint::{ComponentHandle, Model};
 use support::FakeBackend;
@@ -106,6 +107,41 @@ fn bind_timers_row_is_red_past_the_limit_and_blinks_while_it_runs() {
   assert_eq!(row(), (true, true));
   window.global::<TimersBridge>().invoke_play_clicked(2); // pause
   assert_eq!(row(), (true, false));
+}
+
+#[test]
+fn bind_timers_row_of_a_finished_countdown_blinks_until_reset() {
+  let (window, studio, _be) = open();
+  let bridge = window.global::<TimersBridge>();
+  bridge.invoke_play_clicked(0);
+  studio.set_clock(|| NOW + 300_000);
+  studio.tick();
+  assert_eq!(display(&window, 0), "00:00");
+  assert!(window.get_timers().row_data(0).unwrap().blinking);
+  bridge.invoke_reset_clicked();
+  assert!(!window.get_timers().row_data(0).unwrap().blinking);
+}
+
+#[test]
+fn bind_timers_out_is_lit_only_while_the_timer_can_be_seen() {
+  let (window, studio, _be) = open();
+  let bridge = window.global::<TimersBridge>();
+  let lit = || {
+    let rows = window.get_timers();
+    let row = |index| rows.row_data(index).unwrap().show_output;
+    (row(0), row(3), bridge.get_show_out())
+  };
+  bridge.invoke_out_clicked(0);
+  bridge.invoke_out_clicked(3);
+  assert_eq!(lit(), (true, true, true));
+  studio.dispatch(|state, be| state.output.clear_layer(be, ClearLayerTarget::Overlay));
+  assert_eq!(lit(), (false, false, false));
+  bridge.invoke_adjust_out_clicked();
+  assert_eq!(lit(), (true, false, true), "only the one asked for");
+  bridge.invoke_out_clicked(3);
+  assert_eq!(lit(), (true, true, true));
+  bridge.invoke_out_clicked(0);
+  assert_eq!(lit(), (false, true, false));
 }
 
 #[test]

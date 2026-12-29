@@ -415,7 +415,8 @@ pub fn format_timer_clock(
     is_overrun: evaluated.is_overrun,
     is_done: evaluated.is_done,
     is_running,
-    is_blinking: evaluated.is_overrun && timer.kind == TimerKind::Elapsed && is_running,
+    // A finished countdown blinks too (D38); React only blinks a late elapsed timer.
+    is_blinking: evaluated.should_blink_zero,
   }
 }
 
@@ -789,6 +790,17 @@ mod tests {
     assert_eq!(at_zero.display_ms, 0.0);
     assert!(at_zero.is_done && at_zero.should_blink_zero && !at_zero.is_overrun);
     assert_eq!(text_at(&resumed, T0 + 420_000), "00:00");
+    let blinks = |timer: &TimerState, now: i64| {
+      let shown = format_timer_clock(timer, now, 0, ClockStyle::H24);
+      (shown.text, shown.is_blinking)
+    };
+    assert_eq!(blinks(&resumed, T0 + 409_000), ("00:01".to_string(), false));
+    assert_eq!(blinks(&resumed, T0 + 420_000), ("00:00".to_string(), true));
+    let paused_at_zero = pause_timer(&resumed, T0 + 420_000, 0);
+    assert_eq!(
+      blinks(&paused_at_zero, T0 + 430_000),
+      ("00:00".to_string(), false)
+    );
 
     let overrun = TimerState {
       allow_overrun: Some(true),

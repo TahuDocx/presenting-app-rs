@@ -106,8 +106,13 @@ impl Shown {
       .set(content, &next, duration, under(video_cover));
     let message = plan.message.then_some(self.keys.message);
     self.message.set(message, &next, duration, under_cover);
+    // They lie above the logo, so only black covers them.
+    let under_black = under(Cover {
+      now: plan.black,
+      before: plan_layers(&self.state, false).black,
+    });
     let overlays = plan.overlays.then_some(self.keys.overlays);
-    self.overlays.set(overlays, &next, duration, under_cover);
+    self.overlays.set(overlays, &next, duration, under_black);
     let plain = DissolveOptions::default();
     let logo = plan.logo.then_some(0);
     self.logo.set(logo, &next, duration, plain);
@@ -437,13 +442,13 @@ impl StageRenderHost for StageRenderer {
           draw_message(tools, canvas, state, now_ms);
         });
       }
+      for (state, opacity) in pictures(&shown.logo, &shown.state) {
+        with_opacity(canvas, opacity, || draw_logo(tools, canvas, state));
+      }
       for (state, opacity) in pictures(&shown.overlays, &shown.state) {
         with_opacity(canvas, opacity, || {
           draw_overlay_layer(tools, canvas, state, &clock, now_ms);
         });
-      }
-      for (state, opacity) in pictures(&shown.logo, &shown.state) {
-        with_opacity(canvas, opacity, || draw_logo(tools, canvas, state));
       }
       let black = shown.black.view();
       let blacks = black.outgoing.map(|(_, opacity)| opacity);
@@ -482,11 +487,11 @@ impl StageRenderHost for StageRenderer {
       if plan.message {
         draw_message(tools, canvas, state, 0);
       }
-      if plan.overlays {
-        draw_overlay_layer(tools, canvas, state, &clock, 0);
-      }
       if plan.logo {
         draw_logo(tools, canvas, state);
+      }
+      if plan.overlays {
+        draw_overlay_layer(tools, canvas, state, &clock, 0);
       }
       if plan.black {
         canvas.draw_color(Color4f::from(Color::BLACK), None);

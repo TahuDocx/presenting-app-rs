@@ -51,7 +51,7 @@ pub struct LayerPlan<'a> {
   pub content: bool,
   /// The message bar shows.
   pub message: bool,
-  /// Alert, timers and props show.
+  /// Alert, timers and props show, also above the logo (D38).
   pub overlays: bool,
   /// The logo cover shows.
   pub logo: bool,
@@ -86,7 +86,7 @@ pub fn plan_layers(state: &OutputState, is_thumbnail: bool) -> LayerPlan<'_> {
         .message
         .as_ref()
         .is_some_and(|message| message.visible),
-    overlays: shows_stage && !state.cleared.overlay,
+    overlays: state.show_state != ShowState::Black && !state.cleared.overlay,
     logo: state.show_state == ShowState::Logo || idle_logo,
     black: state.show_state == ShowState::Black,
   }

@@ -3,7 +3,9 @@
 //! Invariant: Lyric/content changes never trigger background or shared slide-background transitions (D21);
 //! the effective background is `background` falling back to `empty_background` only when `background` is None (D23).
 
-use crate::types::{BackgroundPriority, BackgroundSpec, LayoutElement, OutputState, TimerState};
+use crate::types::{
+  BackgroundPriority, BackgroundSpec, LayoutElement, OutputState, TimerOverlayPosition, TimerState,
+};
 
 /// Per-layer change flags between two `OutputState` snapshots (`OutputDiffResult` in TS).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -18,7 +20,7 @@ pub struct OutputDiffResult {
   pub content_changed: bool,
   /// The message strip differs.
   pub message_changed: bool,
-  /// Timers, alert, props, or the overlay clear flag differ.
+  /// The shown timers or their corners, alert, props, or the overlay clear flag differ.
   pub overlays_changed: bool,
 }
 
@@ -95,7 +97,7 @@ pub fn diff_output_state(prev: Option<&OutputState>, next: &OutputState) -> Outp
     prev.cleared.message != next.cleared.message || prev.message != next.message;
 
   let overlays_changed = prev.cleared.overlay != next.cleared.overlay
-    || !timers_equal(&prev.timers, &next.timers)
+    || !shown_timers_equal(&prev.timers, &next.timers)
     || prev.alert != next.alert
     || slice_or_empty(&prev.props) != slice_or_empty(&next.props);
 
@@ -170,23 +172,16 @@ fn layout_elements_equal(a: &[&LayoutElement], b: &[&LayoutElement]) -> bool {
     })
 }
 
-/// Compare timers on the fields the TS diff checks; label, target text, overrun, threshold,
-/// clock format, and position are not compared, matching `output-diff.ts`.
-fn timers_equal(a: &[TimerState], b: &[TimerState]) -> bool {
-  a.len() == b.len()
-    && a.iter().zip(b).all(|(x, y)| {
-      x.id == y.id
-        && x.kind == y.kind
-        && x.status == y.status
-        && x.started_at_epoch_ms == y.started_at_epoch_ms
-        && x.target_epoch_ms == y.target_epoch_ms
-        && x.duration_ms == y.duration_ms
-        && x.paused_remaining_ms == y.paused_remaining_ms
-        && x.show_on_output == y.show_on_output
-        && x.show_on_stage == y.show_on_stage
-        && x.end_message == y.end_message
-    })
+/// True when the same timers show on the output in the same corners (D38).
+///
+/// A new time or text is drawn at once; `output-diff.ts` fades the layer for it, also for a hidden timer.
+fn shown_timers_equal(a: &[TimerState], b: &[TimerState]) -> bool {
+  let shown = |timer: &&TimerState| timer.show_on_output;
+  let place = |timer: &TimerState| timer.position.unwrap_or(TimerOverlayPosition::TopRight);
+  let a = a.iter().filter(shown).map(|t| (&t.id, place(t)));
+  a.eq(b.iter().filter(shown).map(|t| (&t.id, place(t))))
 }
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -492,6 +487,62 @@ mod tests {
         ..OutputDiffResult::default()
       }
     );
+  }
+
+  #[test]
+  fn overlays_change_only_when_a_shown_timer_comes_goes_or_moves_d38() {
+    use crate::types::TimerOverlayPosition::{BottomLeft, TopRight};
+    let hidden = TimerState {
+      show_on_output: false,
+      ..running_timer("hidden")
+    };
+    let prev = OutputState {
+      timers: vec![running_timer("shown"), hidden.clone()],
+      ..initial()
+    };
+    let changed = |shown: TimerState, hidden: TimerState| {
+      let next = OutputState {
+        timers: vec![shown, hidden],
+        ..prev.clone()
+      };
+      diff_output_state(Some(&prev), &next).overlays_changed
+    };
+    let shown = || running_timer("shown");
+    let at = |position| TimerState {
+      position,
+      ..shown()
+    };
+    let started = TimerState {
+      started_at_epoch_ms: Some(5),
+      paused_remaining_ms: Some(60_000.0),
+      end_message: Some("Welcome".to_string()),
+      ..shown()
+    };
+    assert!(!changed(started, hidden.clone()), "another time or text");
+    assert!(!changed(at(Some(TopRight)), hidden.clone()), "the default");
+    assert!(changed(at(Some(BottomLeft)), hidden.clone()));
+    assert!(!changed(
+      shown(),
+      TimerState {
+        status: TimerStatus::Paused,
+        position: Some(BottomLeft),
+        ..hidden.clone()
+      }
+    ));
+    assert!(changed(
+      TimerState {
+        show_on_output: false,
+        ..shown()
+      },
+      hidden.clone()
+    ));
+    assert!(changed(
+      shown(),
+      TimerState {
+        show_on_output: true,
+        ..hidden.clone()
+      }
+    ));
   }
 
   #[test]

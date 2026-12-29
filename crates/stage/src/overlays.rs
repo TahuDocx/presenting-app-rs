@@ -142,7 +142,8 @@ pub fn timer_text(state: &OutputState, clock: &WallClock) -> String {
   first.map_or_else(String::new, |timer| display(timer, clock).text)
 }
 
-fn display(timer: &TimerState, clock: &WallClock) -> FormattedTimerDisplay {
+/// Text and flags of `timer` now; the Output, the Stage window and the Confidence window all use it.
+pub(crate) fn display(timer: &TimerState, clock: &WallClock) -> FormattedTimerDisplay {
   let WallClock {
     epoch_ms,
     utc_offset_minutes,

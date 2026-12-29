@@ -366,6 +366,14 @@ impl OutputStore {
     });
   }
 
+  /// Sets `timers` and takes back a clear of the overlay layer, in one broadcast.
+  pub fn show_timers(&mut self, be: &dyn OutputPort, timers: Vec<TimerState>) {
+    self.set_output(be, |state| {
+      state.timers = timers;
+      state.cleared.overlay = false;
+    });
+  }
+
   /// Sets `deck_sections` (and optionally `deck_arrangement`); skips broadcast when unchanged.
   ///
   /// `deck_arrangement`: `None` = argument not passed; `Some(None)` = explicit `null`.

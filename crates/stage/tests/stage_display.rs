@@ -109,6 +109,10 @@ fn stage_window_boxes_equal_react() {
   for scene in scenes() {
     let (mut state, clock) = state_of(&scene);
     use_digit_sizes_of_react(&mut state);
+    for timer in &mut state.timers {
+      // Without this setting React's Stage goes below zero, its Output and we do not (D38).
+      timer.allow_overrun = timer.allow_overrun.or(Some(true));
+    }
     let cards = place_cards(&mut fonts, &state, &clock);
     let want = scene["cards"].as_array().unwrap();
     assert_eq!(cards.len(), want.len(), "{}", scene["name"]);

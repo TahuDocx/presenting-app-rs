@@ -176,7 +176,7 @@ pub(super) fn tick(window: &ControlWindow, state: &ControlState, now_ms: i64) {
       overrun: display.is_overrun,
       blinking: display.is_blinking,
       is_running: timer.status == TimerStatus::Running && timer.kind != TimerKind::Clock,
-      show_output: timer.show_on_output,
+      show_output: state.is_timer_on_output(timer),
       show_stage: timer.show_on_stage,
       allow_overrun: timer.allow_overrun.unwrap_or(false),
       is_selected: shown == Some(timer.id.as_str()),
@@ -241,7 +241,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     bridge.set_placement_index(position_of(&POSITIONS, &place));
     let format = timer.clock_format.unwrap_or(ClockFormat::Auto);
     bridge.set_clock_format_index(position_of(&CLOCK_FORMATS, &format));
-    bridge.set_show_out(timer.show_on_output);
+    bridge.set_show_out(state.is_timer_on_output(timer));
     bridge.set_show_stage(timer.show_on_stage);
     bridge.set_allow_overrun(timer.allow_overrun.unwrap_or(false));
     bridge.set_running(timer.status == TimerStatus::Running);
@@ -356,10 +356,14 @@ fn configure(
   }
 }
 
-fn flip_output(timer: &TimerState) -> TimerConfigPatch {
-  TimerConfigPatch {
-    show_on_output: Some(!timer.show_on_output),
-    ..TimerConfigPatch::default()
+/// Show or hide timer `index`, or the selected one for `None`, on the output.
+fn flip_output(state: &mut ControlState, be: &dyn Backend, index: Option<i32>) {
+  let timer = match index {
+    Some(index) => timer_at(state, index),
+    None => selected(state).cloned(),
+  };
+  if let Some(timer) = timer {
+    state.toggle_timer_output(be, &timer.id);
   }
 }
 
@@ -392,7 +396,7 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       state.toggle_timer_start_pause(be, Some(&timer.id), state.now_ms);
     }
   });
-  bind!(on_out_clicked, (index) => |state, be| configure(state, be, Some(index), flip_output));
+  bind!(on_out_clicked, (index) => |state, be| flip_output(state, be, Some(index)));
   bind!(on_stage_clicked, (index) => |state, be| configure(state, be, Some(index), flip_stage));
   bind!(on_format_clicked, (index) => |state, be| {
     let style = state.clock_style;
@@ -423,7 +427,7 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       ..TimerConfigPatch::default()
     });
   });
-  bind!(on_adjust_out_clicked, () => |state, be| configure(state, be, None, flip_output));
+  bind!(on_adjust_out_clicked, () => |state, be| flip_output(state, be, None));
   bind!(on_adjust_stage_clicked, () => |state, be| configure(state, be, None, flip_stage));
   bind!(on_overrun_clicked, () => |state, be| {
     configure(state, be, None, |timer| TimerConfigPatch {
@@ -523,7 +527,7 @@ fn items(state: &ControlState, index: i32) -> Vec<UiContextMenuItem> {
     list.push(menu_item("reset", "Reset", icon!("refresh")));
     list.push(menu_separator());
   }
-  let output = if timer.show_on_output {
+  let output = if state.is_timer_on_output(&timer) {
     "Hide on Output"
   } else {
     "Show on Output"
@@ -548,7 +552,7 @@ fn run(state: &mut ControlState, be: &dyn Backend, index: i32, id: &str) {
     "rename-timer" => VIEW.with_borrow_mut(|view| view.rename = usize::try_from(index).ok()),
     "start-pause" => state.toggle_timer_start_pause(be, Some(&timer.id), state.now_ms),
     "reset" => state.reset_timer_by_id(be, Some(&timer.id)),
-    "toggle-output" => configure(state, be, Some(index), flip_output),
+    "toggle-output" => flip_output(state, be, Some(index)),
     "toggle-stage" => configure(state, be, Some(index), flip_stage),
     "hide-everywhere" => state.hide_timer_by_id(be, &timer.id),
     _ => {}

@@ -247,6 +247,31 @@ impl ControlState {
     });
   }
 
+  /// True when `timer` can be seen on the output: switched on and not cleared.
+  #[must_use]
+  pub fn is_timer_on_output(&self, timer: &TimerState) -> bool {
+    timer.show_on_output && !self.output.output_state.cleared.overlay
+  }
+
+  /// Shows `timer_id` on the output, or hides it when it can be seen there (D38).
+  ///
+  /// After a clear it comes back alone: the other timers that the clear took away are switched off.
+  pub fn toggle_timer_output(&mut self, be: &dyn Backend, timer_id: &str) {
+    let Some(timer) = self.timers.iter().find(|t| t.id == timer_id) else {
+      return;
+    };
+    let shows = !self.is_timer_on_output(timer);
+    let was_cleared = self.output.output_state.cleared.overlay;
+    for timer in &mut self.timers {
+      if timer.id == timer_id {
+        timer.show_on_output = shows;
+      } else if was_cleared {
+        timer.show_on_output = false;
+      }
+    }
+    self.output.show_timers(be, self.timers.clone());
+  }
+
   /// Renames timer `timer_id`, persists `timerNames` and broadcasts updated timers (React `renameTimer`).
   pub fn rename_timer(&mut self, be: &dyn Backend, timer_id: &str, name: &str) {
     let names = with_timer_name(&self.settings.library.timer_names, timer_id, name);

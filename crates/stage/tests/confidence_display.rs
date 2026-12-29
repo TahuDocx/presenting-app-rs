@@ -83,7 +83,11 @@ fn confidence_window_boxes_equal_react() {
     .line_boxes()[0];
   let mut wrong = Vec::new();
   let mut checked = 0;
-  for scene in scenes() {
+  for mut scene in scenes() {
+    for timer in &mut scene.state.timers {
+      // Without this setting React's Stage goes below zero, its Output and we do not (D38).
+      timer.allow_overrun = timer.allow_overrun.or(Some(true));
+    }
     let parts = place_parts(&mut fonts, &scene.state, &scene.layout, &scene.clock);
     // The line above the next slide has no text.
     let parts: Vec<&Card> = parts

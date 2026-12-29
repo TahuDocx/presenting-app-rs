@@ -9,7 +9,6 @@ use presenting_core::types::{ShowState, TimerKind, TimerState};
 use presenting_core::workspace::WindowKind;
 
 use super::ControlState;
-use super::timers::TimerConfigPatch;
 use crate::state::output::{ClearLayerTarget, PresentSlideOptions, ScreenTarget};
 
 /// True for countdown-like timers (`countdown` or `countdownTo`).
@@ -68,13 +67,9 @@ impl ControlState {
           .iter()
           .find(|t| t.id == self.selected_timer_id && is_countdown(t))
           .or_else(|| self.timers.iter().find(|t| is_countdown(t)))
-          .map(|t| (t.id.clone(), t.show_on_output));
-        if let Some((id, show)) = target {
-          let patch = TimerConfigPatch {
-            show_on_output: Some(!show),
-            ..TimerConfigPatch::default()
-          };
-          self.update_timer_config(be, &id, &patch, self.now_ms);
+          .map(|t| t.id.clone());
+        if let Some(id) = target {
+          self.toggle_timer_output(be, &id);
         }
       }
       A::CountdownStartPause => self.toggle_timer_start_pause(be, None, self.now_ms),

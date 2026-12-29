@@ -136,12 +136,20 @@ fn stage_layers_follow_the_show_state() {
     "played | sb1 sb2 | message overlays",
   );
   check(|s| s.show_state = ShowState::Black, "- |  | black");
-  check(|s| s.show_state = ShowState::Logo, "- |  | logo");
+  // Timers lie above the logo (D38).
+  check(|s| s.show_state = ShowState::Logo, "- |  | overlays logo");
+  check(
+    |s| {
+      s.show_state = ShowState::Logo;
+      s.cleared.overlay = true;
+    },
+    "- |  | logo",
+  );
 }
 
 #[test]
 fn stage_layers_idle_logo_only_covers_program() {
-  check(|s| s.idle_output = IDLE_LOGO, "- |  | logo");
+  check(|s| s.idle_output = IDLE_LOGO, "- |  | overlays logo");
   check(
     |s| {
       s.idle_output = IDLE_LOGO;
@@ -195,7 +203,7 @@ fn stage_layers_video_replaces_background_and_slide() {
       s.video_playback = video();
       s.idle_output = IDLE_LOGO;
     },
-    "- |  | logo",
+    "- |  | overlays logo",
   );
   check(
     |s| s.video_playback = Some(None),

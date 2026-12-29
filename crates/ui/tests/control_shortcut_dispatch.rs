@@ -6,6 +6,7 @@ use presenting_core::settings::MachineSettings;
 use presenting_core::shortcuts::ShortcutActionId as A;
 use presenting_core::types::{ShowState, TimerKind, TimerState, TimerStatus};
 use presenting_ui::state::control::ControlState;
+use presenting_ui::state::control::timers::TimerConfigPatch;
 use serde_json::json;
 use support::FakeBackend;
 
@@ -195,6 +196,39 @@ fn control_shdisp_timers() {
   let before = ctl.timers.clone();
   ctl.dispatch_shortcut_action(&be, A::ToggleCountdownOverlay);
   assert_eq!(ctl.timers, before);
+}
+
+#[test]
+fn control_shdisp_countdown_comes_back_alone_after_a_clear() {
+  let be = FakeBackend::new();
+  let mut ctl = fresh();
+  let clock = TimerConfigPatch {
+    show_on_output: Some(true),
+    ..TimerConfigPatch::default()
+  };
+  ctl.update_timer_config(&be, "timer-clock", &clock, BASE);
+  ctl.dispatch_shortcut_action(&be, A::ToggleCountdownOverlay);
+  let seen = |ctl: &ControlState| -> Vec<String> {
+    let shown = ctl.timers.iter().filter(|t| ctl.is_timer_on_output(t));
+    shown.map(|t| t.id.clone()).collect()
+  };
+  assert_eq!(seen(&ctl), ["timer-countdown", "timer-clock"]);
+
+  ctl.dispatch_shortcut_action(&be, A::ClearAll);
+  assert_eq!(seen(&ctl), [""; 0]);
+  let rev = ctl.output.output_state.rev;
+  ctl.dispatch_shortcut_action(&be, A::ToggleCountdownOverlay);
+  assert_eq!(seen(&ctl), ["timer-countdown"], "the clock stays away");
+  assert!(!ctl.output.output_state.cleared.overlay);
+  assert!(
+    ctl.output.output_state.cleared.message,
+    "the rest stays cleared"
+  );
+  assert_eq!(ctl.output.output_state.timers, ctl.timers);
+  assert_eq!(ctl.output.output_state.rev, rev + 1, "one new picture");
+
+  ctl.dispatch_shortcut_action(&be, A::ToggleCountdownOverlay);
+  assert_eq!(seen(&ctl), [""; 0]);
 }
 
 #[test]

@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use presenting_core::stage_host::{StageFrame, StageRenderHost, WallClock};
-use presenting_core::types::{LayoutElementType, OutputState, TimerStatus};
+use presenting_core::types::{
+  InitialOutputMode, LayoutElementType, OutputState, ShowState, TimerKind, TimerStatus,
+};
 use presenting_stage::elements::{Tools, place_text, with_timer_text};
 use presenting_stage::layers::safe_area;
 use presenting_stage::media::{PictureLoader, PictureStore};
@@ -248,6 +250,82 @@ fn stage_overlays_blink_once_a_second() {
     !stage.needs_frame(3000),
     "nothing blinks when it is cleared"
   );
+}
+
+#[test]
+fn stage_overlays_do_not_fade_when_a_timer_only_reads_something_else() {
+  let (mut stage, mut state, _) = shown("timers");
+  state.template.transition.transition_type = presenting_core::types::TransitionKind::Fade;
+  state.template.transition.duration_ms = 300.0;
+  stage.set_state(&state);
+  stage.render(0, WIDTH);
+  let red = |frame: &StageFrame| pixel(frame, 1676, 75)[0];
+  let before = stage.render(1000, WIDTH);
+  assert!(red(&before).abs_diff(141) <= 1);
+
+  state.timers[0].paused_remaining_ms = Some(3_599_000.0);
+  stage.set_state(&state);
+  stage.render(2000, WIDTH);
+  let after = stage.render(2100, WIDTH);
+  assert!(
+    red(&after).abs_diff(141) <= 1,
+    "the box beside it stays as it is"
+  );
+  let row = 40 * WIDTH as usize * 4..110 * WIDTH as usize * 4;
+  assert!(
+    before.rgba[row.clone()] != after.rgba[row],
+    "the new time shows at once"
+  );
+
+  state.timers[1].show_on_output = false;
+  stage.set_state(&state);
+  stage.render(3000, WIDTH);
+  let part = red(&stage.render(3100, WIDTH));
+  assert!((10..135).contains(&part), "a timer that goes fades: {part}");
+}
+
+#[test]
+fn stage_overlays_lie_above_the_logo_and_below_black() {
+  let (mut stage, mut state, _) = shown("timers");
+  let red = |stage: &mut StageRenderer, now: i64| {
+    stage.render(now, WIDTH);
+    pixel(&stage.render(now + 900, WIDTH), 1676, 75)[0]
+  };
+  state.show_state = ShowState::Logo;
+  stage.set_state(&state);
+  assert!(red(&mut stage, 0) >= 140, "the logo");
+  state.show_state = ShowState::Program;
+  state.idle_output = Some(Some(InitialOutputMode::Logo));
+  stage.set_state(&state);
+  assert!(red(&mut stage, 2000) >= 140, "the logo at the start");
+  state.show_state = ShowState::Black;
+  stage.set_state(&state);
+  assert_eq!(red(&mut stage, 4000), 0, "black");
+  assert!(!stage.needs_frame(5000), "nothing blinks under black");
+}
+
+#[test]
+fn stage_overlays_blink_a_finished_countdown_until_it_is_reset() {
+  let (mut stage, mut state, clock) = shown("timer-element");
+  stage.render(0, WIDTH);
+  let timer = &mut state.timers[0];
+  timer.kind = TimerKind::Countdown;
+  timer.status = TimerStatus::Running;
+  timer.started_at_epoch_ms = Some(clock.epoch_ms - 600_000);
+  timer.paused_remaining_ms = Some(300_000.0);
+  timer.allow_overrun = None;
+  stage.set_state(&state);
+  stage.render(1000, WIDTH);
+  assert!(stage.needs_frame(1016), "00:00 blinks");
+  state.timers[0].end_message = Some("Welcome".to_string());
+  stage.set_state(&state);
+  stage.render(2000, WIDTH);
+  assert!(!stage.needs_frame(2016), "the end message stands still");
+  state.timers[0].end_message = None;
+  state.timers[0].status = TimerStatus::Idle;
+  stage.set_state(&state);
+  stage.render(3000, WIDTH);
+  assert!(!stage.needs_frame(3016));
 }
 
 #[test]

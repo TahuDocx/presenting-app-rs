@@ -8,7 +8,8 @@ use presenting_core::content::Section;
 use presenting_core::ports::Backend;
 use presenting_core::service_plan::reorder_list;
 use presenting_core::settings::{EndOfDeckAction, SongEmptySlideMode};
-use presenting_core::types::{TickerMode, TimerKind, TimerState};
+use presenting_core::timers::format_timer_clock;
+use presenting_core::types::{TickerMode, TimerKind};
 use presenting_core::workspace::InspectorTabId;
 use serde_json::json;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -308,24 +309,25 @@ fn refresh_overlays(window: &ControlWindow, state: &ControlState) {
     .as_ref()
     .is_some_and(|m| m.visible && m.mode == TickerMode::Scroll);
   bridge.set_ticker_live(!cleared.message && scrolling);
-  bridge.set_countdown_display(countdown_display(&output.timers).into());
-  let timer_shown = output.timers.iter().any(|timer| timer.show_on_output);
-  bridge.set_countdown_live(!cleared.overlay && timer_shown);
+  tick(window, state, state.now_ms);
 }
 
-/// React `formatCountdownDisplay`: the end message, else `mm:ss` of the paused or full duration.
-fn countdown_display(timers: &[TimerState]) -> String {
-  let first = timers
-    .iter()
-    .find(|timer| timer.kind == TimerKind::Countdown || timer.show_on_output);
-  let Some(timer) = first else {
-    return "05:00".to_string();
-  };
-  if let Some(message) = timer.end_message.as_deref().filter(|m| !m.is_empty()) {
-    return message.to_string();
-  }
-  let ms = timer.paused_remaining_ms.or(timer.duration_ms);
-  let seconds = (ms.unwrap_or(300_000.0) / 1000.0).floor().max(0.0);
-  let seconds = seconds as u64;
-  format!("{:02}:{:02}", seconds / 60, seconds % 60)
+/// The Countdown row, which moves with the clock.
+pub(super) fn tick(window: &ControlWindow, state: &ControlState, now_ms: i64) {
+  let bridge = window.global::<InspectorBridge>();
+  let is_live = state.timers.iter().any(|t| state.is_timer_on_output(t));
+  bridge.set_countdown_live(is_live);
+  bridge.set_countdown_display(countdown_text(state, now_ms).into());
+}
+
+/// What the first timer on the output reads now, else the first countdown (D38; React's text stands still).
+fn countdown_text(state: &ControlState, now_ms: i64) -> String {
+  let timers = &state.timers;
+  let is_countdown = |kind| matches!(kind, TimerKind::Countdown | TimerKind::CountdownTo);
+  let found = timers.iter().find(|t| state.is_timer_on_output(t));
+  let found = found.or_else(|| timers.iter().find(|t| is_countdown(t.kind)));
+  found.map_or_else(
+    || "00:00".to_string(),
+    |timer| format_timer_clock(timer, now_ms, state.utc_offset_minutes, state.clock_style).text,
+  )
 }

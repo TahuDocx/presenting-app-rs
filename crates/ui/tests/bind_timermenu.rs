@@ -10,6 +10,7 @@ use i_slint_backend_testing::ElementHandle;
 use presenting_core::settings::MachineSettings;
 use presenting_core::types::{TimerState, TimerStatus};
 use presenting_ui::bind::Studio;
+use presenting_ui::state::output::ClearLayerTarget;
 use presenting_ui::{ControlWindow, TimersBridge};
 use serde_json::json;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -77,6 +78,15 @@ fn bind_timermenu_lists_reacts_items_and_runs_them() {
   window.invoke_menu_action("start-pause".into());
   assert_eq!(timer(&studio, 0).status, TimerStatus::Running);
   assert_eq!(menu_of(&window, "Pre-Service")[2], "Pause");
+  window.invoke_menu_action("toggle-output".into());
+  assert_eq!(menu_of(&window, "Pre-Service")[5], "Hide on Output");
+  // After a clear the menu offers to show it again, and does.
+  studio.dispatch(|state, be| state.output.clear_layer(be, ClearLayerTarget::All));
+  assert_eq!(menu_of(&window, "Pre-Service")[5], "Show on Output");
+  window.invoke_menu_action("toggle-output".into());
+  assert!(!studio.state().output.output_state.cleared.overlay);
+  assert!(timer(&studio, 0).show_on_output);
+  menu_of(&window, "Pre-Service");
   window.invoke_menu_action("hide-everywhere".into());
   assert!(!timer(&studio, 0).show_on_output && !timer(&studio, 0).show_on_stage);
 }

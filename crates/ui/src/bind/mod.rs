@@ -618,6 +618,7 @@ impl Studio {
     if let (Some(window), Ok(state)) = (self.window.upgrade(), self.state.try_borrow()) {
       timers::tick(&window, &state, now_ms); // running timers redraw; nothing goes to the backend
       stage_mode::tick(&window, &state, now_ms);
+      inspector::tick(&window, &state, now_ms);
       if self.wanted_place.get().is_none() {
         video_panel::tick(&window, &state, now_ms);
       }

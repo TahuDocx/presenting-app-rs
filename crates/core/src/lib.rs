@@ -32,7 +32,6 @@ pub mod settings;
 pub mod shortcuts;
 pub mod slide_elements;
 pub mod slug;
-pub mod stage_helpers;
 pub mod stage_host;
 pub mod tags;
 pub mod time;
