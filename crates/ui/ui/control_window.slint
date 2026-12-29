@@ -228,6 +228,14 @@ export component ControlWindow inherits Window {
     key-scope.focus();
   }
 
+  // A button that was clicked takes the keyboard from a text field; in a dialog the dialog keeps it.
+  private property <int> mouse-clicks: KeyOrigin.mouse-clicks;
+  changed mouse-clicks => {
+    if (!root.dialog-open) {
+      root.focus-keys();
+    }
+  }
+
   // A closed dialog gives the keyboard back to the shortcuts.
   out property <bool> dialog-open: root.danger-open || NewSong.open || SongProperties.open || QuickEdit.open || NewPresentation.open || QuickSlide.open || NoteDialog.open || NameDialog.open || ShortcutsBridge.open || SettingsBridge.open || BackupBridge.open || SongsBridge.delete-text != "" || PresBridge.delete-text != ""
     || TemplatesBridge.delete-open || NoticesBridge.error-log-open;

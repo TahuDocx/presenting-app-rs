@@ -3,7 +3,7 @@
 // Invariant: Zero hardcoded hex colors; inputs expose context-menu-requested for studio dark menus.
 
 import { Tokens } from "../tokens.slint";
-import { UiFocus } from "./focus.slint";
+import { KeyOrigin, UiFocus } from "./focus.slint";
 
 // The window draws the right-click menu; the field that asked for it runs the chosen row.
 export global InputMenu {
@@ -369,7 +369,10 @@ export component UiNumberInput inherits HorizontalLayout {
         }
         dec-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { root.step-by(-1); }
+          clicked => {
+            root.step-by(-1);
+            KeyOrigin.mouse-clicks += 1;
+          }
         }
       }
 
@@ -446,7 +449,10 @@ export component UiNumberInput inherits HorizontalLayout {
         }
         inc-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { root.step-by(1); }
+          clicked => {
+            root.step-by(1);
+            KeyOrigin.mouse-clicks += 1;
+          }
         }
       }
     }

@@ -3,7 +3,7 @@
 // Invariant: Zero hardcoded hex colors; every control binds Tokens.*.
 
 import { Tokens } from "../tokens.slint";
-import { UiFocus } from "./focus.slint";
+import { KeyOrigin, UiFocus } from "./focus.slint";
 
 // 1. Button -- primary | secondary | ghost | danger x sm | md | lg
 export component UiButton inherits Rectangle {
@@ -185,7 +185,10 @@ export component UiButton inherits Rectangle {
   touch := TouchArea {
     enabled: !root.disabled;
     mouse-cursor: root.disabled ? default : pointer;
-    clicked => { root.clicked(); }
+    clicked => {
+      root.clicked();
+      KeyOrigin.mouse-clicks += 1;
+    }
   }
 }
 
@@ -258,7 +261,10 @@ export component UiIconButton inherits Rectangle {
   touch := TouchArea {
     enabled: !root.disabled;
     mouse-cursor: root.disabled ? default : pointer;
-    clicked => { root.clicked(); }
+    clicked => {
+      root.clicked();
+      KeyOrigin.mouse-clicks += 1;
+    }
   }
 }
 
@@ -309,6 +315,7 @@ export component UiToggle inherits HorizontalLayout {
       clicked => {
         root.checked = !root.checked;
         root.toggled(root.checked);
+        KeyOrigin.mouse-clicks += 1;
       }
     }
   }
@@ -376,6 +383,7 @@ export component UiCheckbox inherits HorizontalLayout {
       clicked => {
         root.checked = !root.checked;
         root.toggled(root.checked);
+        KeyOrigin.mouse-clicks += 1;
       }
     }
   }
@@ -396,6 +404,7 @@ export component UiCheckbox inherits HorizontalLayout {
       clicked => {
         root.checked = !root.checked;
         root.toggled(root.checked);
+        KeyOrigin.mouse-clicks += 1;
       }
     }
   }

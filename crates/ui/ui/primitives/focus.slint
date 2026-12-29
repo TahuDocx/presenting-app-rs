@@ -7,6 +7,9 @@ import { Tokens } from "../tokens.slint";
 export global KeyOrigin {
   // The key now going up to the window came from a focused control, not from a text field.
   in-out property <bool> control: false;
+  // Goes up by 1 when the mouse clicks a button, toggle or stepper. The window watches it and takes the keyboard
+  // from a text field, so Ctrl+Z undoes what the button did (in React the clicked button takes it).
+  in-out property <int> mouse-clicks: 0;
 }
 
 // React :focus-visible: outline 2 px, offset 2 px
