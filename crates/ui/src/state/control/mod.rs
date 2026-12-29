@@ -403,6 +403,8 @@ pub struct ControlState {
   pub audio_volume: f64,
   /// Sounds are muted (not in React).
   pub is_audio_muted: bool,
+  /// Id of the service item whose video was presented last (not in React).
+  pub live_video_item_id: Option<String>,
   /// `videoError`.
   pub video_error: Option<String>,
   /// `transcodeJobs` (by media id).
@@ -547,6 +549,7 @@ impl ControlState {
       video_volume: 1.0,
       audio_volume: 1.0,
       is_audio_muted: false,
+      live_video_item_id: None,
       video_error: None,
       transcode_jobs: BTreeMap::new(),
       playlists: Vec::new(),

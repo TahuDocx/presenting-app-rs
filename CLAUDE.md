@@ -141,7 +141,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
 - 2026-12-26: A tool that runs test programs writes their output to a file, never a pipe
   (`capture_output=True`), and kills the whole process tree at the time limit; give a background run a
   time to look at it. Why: a suspended `reg.exe` left by a test kept the pipe open, so the 240 s limit
-  in `run_tests.py` never ended and a 5 min run stood still for 1 h 40 min until the user asked.
+  in `run_tests.py` never ended and a 5 min run stood still for 1 h 40 min until the user asked. 12-29: run tools from a copy outside `target` (a running `hear_tone.exe` broke the build, only 81 tests ran).
 - 2026-12-26: Every action that a text in the UI promises ("or drop a .txt file") gets a test on exactly that screen, and a
   system event (drop, display, sleep) is tried through the real window before hand-over. Why: drops on the open New
   Song dialog were refused in code, and I told the user that a real drop could not be tested; a probe could.
@@ -152,7 +152,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   level filter made one channel quiet); where sound and picture share a clock, test the time before the first sound (the picture ran ahead).
 - 2026-12-27: A test that waits for a worker thread polls a real "ready" signal with a time limit, never a fixed
   `sleep`; run it in 16 parallel copies before the whole check. Why: 30 ms was enough alone, but two video tests
-  failed in the full run while the PC was busy.
+  failed in the full run while the PC was busy. 12-29: a worker can also be quicker than the test thinks (one failure in over 600 runs).
 - 2026-12-27: Before `git add -f` on an ignored folder, print the list of new files and stop above ~10. Why: Windows had
   emptied the temp folder; my rewritten `save_wire.sh` put 1,200 log files on the `wire` branch (local, redone).
 - 2026-12-27: A second window is checked in the real app for (0) Alt+F4 on every window, not only our own buttons (12-28: it hid Control

@@ -235,7 +235,7 @@ impl ControlState {
     match self.active_playlist.as_ref() {
       Some(playlist) => Some(resolve_remote_insert_index(
         &playlist.items,
-        self.active_service_item_id.as_deref(),
+        self.current_service_item_id(),
       )),
       None => Some(0),
     }

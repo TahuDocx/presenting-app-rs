@@ -167,10 +167,14 @@ pub(super) fn apply(state: &mut ControlState, be: &dyn Backend, report: Report) 
     Report::Place(seconds) => state.video_report_time(be, seconds),
     Report::Ended => state.video_ended(be),
     Report::Failed(reason) => {
-      let item = super::video_panel::selected_video(state);
+      let item = state.live_video_item();
       let name = item.map_or_else(|| "the video".to_string(), |item| item.title.clone());
+      let is_selected = state.current_service_item_id() == state.active_service_item_id.as_deref();
       sound::report(state, be, &name, &reason);
       state.video_fail(be, FAILED);
+      if !is_selected {
+        state.video_error = None; // the player shows another video, which is fine
+      }
     }
   }
 }

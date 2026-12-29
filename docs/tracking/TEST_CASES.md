@@ -11,7 +11,11 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (player for the live sound) — whole workspace: **1494 tests** over 209 test programs: 1493 passed, 1 failed (an error in the new test itself), and that program passed after the fix; clippy clean.
+Last run: 2026-12-29 (other items while a video is live) — whole workspace: **1505 tests** over 209 test programs: 1504 passed, 1 failed (`stage_video`, a test that depended on the speed of a thread); that program passed after the test was fixed, also in 320 parallel runs; clippy clean.
+
+Previous run: 2026-12-29 (fades of a service video) — whole workspace: **1500 passed, 0 failed** over 209 test programs; clippy clean.
+
+Previous run: 2026-12-29 (player for the live sound) — whole workspace: **1494 tests** over 209 test programs: 1493 passed, 1 failed (an error in the new test itself), and that program passed after the fix; clippy clean.
 
 Previous run: 2026-12-28 (sounds beside a service video) — whole workspace: **1488 passed, 0 failed** over 209 test programs; clippy clean.
 
@@ -217,6 +221,8 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M32a-2** While it plays, drag the seek bar, pause / resume, change `Volume`, `Mute`; the Output picture follows within a fraction of a second after each action and the elapsed / total labels match. Repeat with Output on a second monitor; the picture never freezes or skips visibly.
 - [x] **M32a-3** Let the video end: the Output freezes on the last frame and the button reads `Replay`; `Replay` restarts it. Turn `Loop` on (same row as the time bar): it restarts by itself with no black flash; turn it off mid-play and it freezes at the end.
 - [x] **M32a-4** While a video is live: `Space` plays/pauses, `←` / `→` seek 5 s, `Next` / `Prev` slide keys do nothing, `↓` moves to the next service item; `Clear All` (`Ctrl/Cmd+K`) removes the video, `Black` hides the picture but sound continues, double-clicking a song or Bible verse stops the video and returns the slide grid.
+- [x] **M32a-5** With the Audience Output open: present a song slide, then a video, then another video, then the song again. Every change fades, on the Output and in the live preview; there is no black flash, and the slide does not shine through between the two videos. The sound of the video fades out when you leave or pause it.
+- [x] **M32a-6** While a video is live, click another video, a song, a presentation and a verse of the plan once each, and a song in the `Songs` tab: the live video goes on, picture and sound, while the center panel shows the clicked item. Click the live video's row: its player is back with the right time. Open the song again and click one of its slides: the slide fades in and the video stops. While you look at another item, `↓` goes to the item after the live video.
 
 ### M21a — Player for the Live Sound `[manual]`
 - [x] **M21a-1** Present a video of the Service Plan, then double-click an audio item: a row with the sound's name appears at the bottom of the center panel, under the video's own controls. Pause, resume, drag its seek bar, change its volume, `Mute`: only the sound changes, the video goes on. `Stop` (`×`) takes the row away.

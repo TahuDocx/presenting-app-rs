@@ -25,9 +25,11 @@ const SEEK_EVERY: Duration = Duration::from_millis(33);
 /// Step of the volume slider in percent.
 const VOLUME_STEP: f32 = 5.0;
 
-/// The selected item of the service when it is a video.
-pub(super) fn selected_video(state: &ControlState) -> Option<&ServiceItem> {
-  let id = state.active_service_item_id.as_deref()?;
+/// The selected item of the service when it is a video. Slides that were opened from a tab since then come
+/// before it.
+fn selected_video(state: &ControlState) -> Option<&ServiceItem> {
+  let id = state.active_service_item_id.as_deref();
+  let id = id.filter(|_| state.active_deck.is_none())?;
   let items = &state.active_playlist.as_ref()?.items;
   let item = items.iter().find(|item| item.id == id);
   item.filter(|item| is_video_service_item(item))
@@ -163,6 +165,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     Some(_) => "Live",
   };
   bridge.set_badge(badge.into());
+  bridge.set_other_live(video.is_none() && live_video(state).is_some());
   bridge.set_error(state.video_error.as_deref().unwrap_or_default().into());
   bridge.set_playing(status == Some(VideoPlaybackStatus::Playing));
   bridge.set_looping(video.is_some_and(|video| video.loop_playback));

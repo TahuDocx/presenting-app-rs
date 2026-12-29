@@ -1902,3 +1902,43 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: `Down` did not leave the video in 3 of 9 scripted runs. In the three runs that logged it, another
   program had the keyboard (one of them failed). A test with an active window covers the keys after a click in the player.
 - **Next Steps**: checked by the user on 2026-12-29 (M21a-1 to M21a-3). The fade to and from a video (I32) comes next.
+
+## 2026-12-29 (fades of a service video)
+
+- **Category**: Feature, Test
+- **Feature / Function**: stage renderer, sound of a service video (I32, D34).
+- **Problem / Request**: User: a change between a video and any other item has no fade.
+- **Goal**: the same fade as between two slides, in every direction.
+- **Details**:
+  - `stage/src/video_layer.rs` holds the live video with its opacity and the one before it. `renderer.rs` draws it above the text;
+    under a video that fades in, the slide stays as it is.
+  - The fade in waits for the first picture (at most 500 ms). The old video is read on during the fade out.
+  - The sound of the video fades out in 0.3 s (`with_fade` of the sound player). The place of the picture does not change by it.
+  - `app/examples/fade_check.rs` measures the fades with real files. Development build at 1920 px, slide with a moving background:
+    a picture takes 6 to 8 ms to draw, and at most 48 ms lie between two of them.
+  - Seen in the real window: slide to video, video to video and video to song.
+- **Gaps Still Existing**: a change that comes before the fade before it is over cuts the slide below.
+- **Why the Gap**: only one old picture is kept, as in the background layer.
+- **Positives / What Went Well**: the tests compare the exact mix of both pictures in the middle of a fade.
+- **Next Steps**: the user checks M32a-5.
+
+## 2026-12-29 (look at other items while a video is live)
+
+- **Category**: Feature, Test
+- **Feature / Function**: Service Plan, service video (D35, M32a-6).
+- **Problem / Request**: User: a video should go on while the preview shows another one, and its player with the time should be back
+  after a click on it. Then: the same for songs, presentations and verses, to get them ready.
+- **Goal**: only presenting replaces a live video.
+- **Details**:
+  - `select_service_item` keeps the live video unless the item is presented. `live_video_item_id` remembers which row is live.
+  - Under a live video no slide of a reopened song counts as live; otherwise an edit of it would have brought its slide back.
+  - Slides opened from the Songs, Presentations or Bible tab show in place of the player; they were hidden behind it before.
+  - A locked output stopped the video on a double click although it presents nothing; now the video goes on.
+  - The next item, the phone's mark, the place where a phone adds an item and the error text follow the live video.
+  - The volume slider does nothing while another video is live, because it would change that one.
+  - One case of `control_video_advance.rs` had another video selected than the live one; the live one is now the last item there.
+  - Seen in the real window: the tone of the live video had no gap while another one was selected and after the way back.
+- **Gaps Still Existing**: while a video is live, Space and the left and right arrows control it, also when slides are open.
+- **Why the Gap**: they are the keys of the live video; a click on a slide presents it.
+- **Positives / What Went Well**: the sound and the picture needed no change: both follow the live state, not the selection.
+- **Next Steps**: checked by the user on 2026-12-29 (M32a-5 and M32a-6). The lost double click (I33) comes next.

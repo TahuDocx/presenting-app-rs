@@ -9,6 +9,7 @@ use presenting_core::types::{
   AudioStatus, BackgroundFit, BackgroundKind, BackgroundSource, BackgroundSpec, VideoPlaybackStatus,
 };
 use presenting_ui::state::control::{ActiveBiblePassage, ControlState, LiveSlide};
+use presenting_ui::state::output::PresentSlideOptions;
 use serde_json::{Value, json};
 use support::FakeBackend;
 
@@ -597,11 +598,14 @@ fn control_service_select_video() {
   let be = setup_backend();
   let mut state = setup_state();
   state.select_service_item(&be, "i-vid", true);
-  state.select_service_item(&be, "i-song", false);
-  assert_eq!(
-    state.output.output_state.video_playback.clone().flatten(),
-    None
-  );
+  state.output_locked = true;
+  for id in ["i-song", "i-img"] {
+    state.select_service_item(&be, id, true);
+    assert!(state.is_video_live(), "{id}: the lock keeps the video");
+  }
+  state.output_locked = false;
+  state.select_service_item(&be, "i-song", true);
+  assert!(!state.is_video_live());
 
   let be = setup_backend();
   let mut state = setup_state();
@@ -625,4 +629,43 @@ fn control_service_select_video() {
     state.status_message,
     "Output locked \u{2014} unlock to play video"
   );
+}
+
+#[test]
+fn control_service_peek_beside_a_live_video() {
+  let live = |state: &ControlState| state.output.output_state.video_playback.clone().flatten();
+  for (id, title) in [
+    ("i-song", "Grace"),
+    ("i-pres", "Welcome"),
+    ("i-verse", "John 3:16"),
+  ] {
+    let be = setup_backend();
+    let mut state = setup_state();
+    // The same item was on before the video, so its slide is still the last one of the output.
+    state.select_service_item(&be, id, true);
+    state.select_service_item(&be, "i-vid", true);
+    let video = live(&state);
+    assert!(video.is_some());
+    state.select_service_item(&be, id, false);
+    assert_eq!(live(&state), video, "{id}: the video goes on");
+    assert_eq!(state.active_service_item_id.as_deref(), Some(id));
+    let deck = state.active_deck.as_ref().expect(id);
+    assert!(deck.title.starts_with(title), "{id}: {}", deck.title);
+    assert_eq!(state.active_slide_index, None, "{id}: no slide is live");
+    assert_eq!(state.selected_slide_index, Some(0), "{id}: ready");
+
+    // A sound beside it does not bring the player back.
+    state.select_service_item(&be, "i-aud", true);
+    assert_eq!(live(&state), video);
+    assert!(state.active_deck.is_some());
+
+    // Back to the video, then to the item again, and now it goes on.
+    state.select_service_item(&be, "i-vid", false);
+    assert_eq!(live(&state), video);
+    assert!(state.active_deck.is_none(), "the player, no slides");
+    state.select_service_item(&be, id, false);
+    state.present_slide_at(&be, 0, &PresentSlideOptions::default());
+    assert_eq!(live(&state), None, "{id}: a presented slide replaces it");
+    assert_eq!(state.active_slide_index, Some(0));
+  }
 }

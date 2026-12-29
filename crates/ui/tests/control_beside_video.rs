@@ -4,6 +4,7 @@
 
 mod support;
 
+use presenting_core::group_colors::TransportDirection;
 use presenting_core::types::{AudioStatus, VideoPlaybackState};
 use presenting_ui::state::control::ControlState;
 use serde_json::json;
@@ -101,7 +102,7 @@ fn notes_countdowns_and_previews_leave_the_player_alone() {
 
 #[test]
 fn what_takes_the_place_of_the_video_still_stops_it() {
-  for (id, twice) in [("pic", true), ("vid2", false), ("hymn", false)] {
+  for (id, twice) in [("pic", true), ("hymn", true)] {
     let (be, mut state) = open();
     state.select_service_item(&be, "vid", true);
     state.select_service_item(&be, id, twice);
@@ -135,4 +136,40 @@ fn the_next_item_counts_from_the_video_and_leaves_it() {
   state.select_service_item(&be, "vid", false);
   state.video_advance_item(&be);
   assert_eq!(selected(&state), Some("song"));
+}
+
+#[test]
+fn another_video_can_be_looked_at_while_one_is_live() {
+  let (be, mut state) = open();
+  state.select_service_item(&be, "vid", true);
+  let video = live(&state);
+  state.select_service_item(&be, "vid2", false);
+  assert_eq!(live(&state), video, "it goes on");
+  assert_eq!(selected(&state), Some("vid2"));
+  state.select_service_item(&be, "song", true);
+  assert_eq!(live(&state), video);
+  assert_eq!(selected(&state), Some("vid2"), "a sound changes neither");
+  state.select_service_item(&be, "vid", false);
+  assert_eq!((live(&state), selected(&state)), (video, Some("vid")));
+
+  state.select_service_item(&be, "vid2", false);
+  state.select_service_item(&be, "vid2", true);
+  assert_eq!(live(&state).unwrap().src, "media://vid2", "presented");
+}
+
+#[test]
+fn the_next_item_counts_from_the_live_video_not_from_the_one_looked_at() {
+  let (be, mut state) = open();
+  state.select_service_item(&be, "vid", true);
+  state.select_service_item(&be, "vid2", false);
+  state.step_slide(&be, TransportDirection::NextGroup);
+  assert_eq!((selected(&state), live(&state)), (Some("song"), None));
+
+  // A video that is not live any more does not count.
+  let (be, mut state) = open();
+  state.select_service_item(&be, "vid", true);
+  state.select_service_item(&be, "vid2", false);
+  state.video_stop(&be);
+  state.video_advance_item(&be);
+  assert_eq!(selected(&state), Some("count"));
 }

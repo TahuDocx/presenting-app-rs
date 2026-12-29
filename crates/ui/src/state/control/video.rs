@@ -14,6 +14,26 @@ use presenting_core::video_sync::{
 use super::ControlState;
 
 impl ControlState {
+  /// Whether a service video is on the output, playing or not.
+  #[must_use]
+  pub fn is_video_live(&self) -> bool {
+    matches!(self.output.output_state.video_playback, Some(Some(_)))
+  }
+
+  /// The item of the open service whose video is live; another one may be selected to look at it.
+  #[must_use]
+  pub fn live_video_item(&self) -> Option<&ServiceItem> {
+    let id = self.live_video_item_id.as_deref();
+    self.service_item(id.filter(|_| self.is_video_live())?)
+  }
+
+  /// Id of the item that is on: the live video's, else the selected one. The next item counts from it.
+  #[must_use]
+  pub fn current_service_item_id(&self) -> Option<&str> {
+    let live = self.live_video_item().map(|item| item.id.as_str());
+    live.or(self.active_service_item_id.as_deref())
+  }
+
   /// Presents a service video item onto the live output.
   pub fn video_present(&mut self, be: &dyn Backend, item: &ServiceItem) {
     if self.output_locked {
@@ -26,6 +46,7 @@ impl ControlState {
       return;
     };
     self.video_error = None;
+    self.live_video_item_id = Some(item.id.clone());
     self.status_message = format!("Playing Video: {}", item.title);
     // Re-presenting while a video is live must still make the host seek back to 0, so `seek_rev` keeps growing.
     let previous = self.output.output_state.video_playback.clone().flatten();
@@ -167,7 +188,7 @@ impl ControlState {
       .active_playlist
       .as_ref()
       .and_then(|playlist| {
-        find_next_presentable_service_item(&playlist.items, self.active_service_item_id.as_deref())
+        find_next_presentable_service_item(&playlist.items, self.current_service_item_id())
       })
       .cloned();
     let Some(next) = next else {

@@ -114,7 +114,7 @@ impl Effects {
   fn publish_service(&mut self, state: &ControlState, be: &dyn Backend) {
     let inputs = (
       state.active_playlist.clone(),
-      state.active_service_item_id.clone(),
+      state.current_service_item_id().map(str::to_string),
     );
     if self.service.as_ref() == Some(&inputs) {
       return;

@@ -112,10 +112,11 @@ impl ControlState {
         empty_slide: Some(self.settings.library.default_song_empty_slide),
       },
     );
-    // Reopening the song that is on air keeps its live slide.
+    // Reopening the song that is on air keeps its live slide; under a live video no slide is on air.
     let restored_index = match &self.live_slide {
       Some(live)
-        if live.song_slug.as_deref() == Some(song.slug.as_str())
+        if !self.is_video_live()
+          && live.song_slug.as_deref() == Some(song.slug.as_str())
           && live.index < build_flat_deck_slides(Some(&deck)).len() =>
       {
         Some(live.index)

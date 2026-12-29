@@ -11,6 +11,7 @@ export global VideoBridge {
   in property <bool> open: false; // the selected item of the service is a video
   in property <string> title: "";
   in property <string> badge: ""; // "Live", "Ended", or "" before it is live
+  in property <bool> other-live: false; // another video is live: the volume slider would change that one
   in property <string> error: "";
   in property <bool> playing: false;
   in property <bool> looping: false;
@@ -227,6 +228,7 @@ export component VideoPlayerPanel inherits Rectangle {
           y: (parent.height - self.height) / 2;
           width: 90px;
           label: "Volume";
+          disabled: VideoBridge.other-live;
           value <=> VideoBridge.volume;
           changed(percent) => { VideoBridge.volume-changed(percent); }
         }

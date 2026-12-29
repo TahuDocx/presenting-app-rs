@@ -109,7 +109,7 @@ struct Bench {
   studio: Rc<Studio>,
   sound: FakePlayer,
   stage: FakeStage,
-  _backend: Arc<FakeBackend>,
+  backend: Arc<FakeBackend>,
 }
 
 /// A service with a video, an image and a video that is gone; the first is selected, not live.
@@ -153,7 +153,7 @@ fn open() -> Bench {
     studio,
     sound,
     stage,
-    _backend: backend,
+    backend,
   }
 }
 
@@ -505,4 +505,63 @@ fn a_video_that_is_gone_says_so_when_it_is_presented() {
   b.press("Present");
   assert_eq!(b.bridge().get_error(), "Video file is missing: Lost");
   assert!(b.live().is_none() && b.told().1 == Idle);
+}
+
+#[test]
+fn another_video_can_be_looked_at_and_the_live_one_shows_its_time_again() {
+  let b = open();
+  b.present();
+  b.play(3000);
+  let live = b.live();
+  b.studio
+    .dispatch(|state, be| state.select_service_item(be, "gone", false));
+  assert_eq!(b.live(), live, "it goes on");
+  let bridge = b.bridge();
+  assert_eq!(
+    (bridge.get_title(), bridge.get_badge()),
+    ("Lost".into(), "".into())
+  );
+  assert_eq!(bridge.get_elapsed(), "00:00");
+  assert!(b.button("Present").is_some());
+  let volume = b.button("Volume").unwrap();
+  b.press_at(&volume, 0.5);
+  assert_eq!(b.live(), live, "the slider is not for the live video");
+  b.play(2000);
+  b.studio
+    .dispatch(|state, be| state.select_service_item(be, "clip", false));
+  assert_eq!(bridge.get_badge(), "Live");
+  assert_eq!(bridge.get_elapsed(), "00:05");
+  assert!(b.button("Present").is_none());
+
+  // A failure is told with the name of the live video, not in the player of the other one.
+  b.studio
+    .dispatch(|state, be| state.select_service_item(be, "gone", false));
+  b.sound.0.borrow_mut().event = Some(AudioEvent::Failed("disk is gone".into()));
+  b.studio.tick();
+  assert_eq!((b.live(), bridge.get_error()), (None, "".into()));
+  let toast = format!("{:?}", b.studio.state().toasts);
+  assert!(toast.contains("Baptism"), "{toast}");
+}
+
+#[test]
+fn a_song_of_the_library_can_be_looked_at_over_the_player() {
+  let b = open();
+  b.present();
+  let live = b.live();
+  let song = json!({
+    "schemaVersion": 1, "slug": "grace", "title": "Grace", "tags": [], "collections": [], "lyricsRaw": "",
+    "sections": [{ "id": "s", "label": "Verse 1", "type": "verse",
+      "slides": [{ "id": "1", "lines": ["Amazing grace"] }] }]
+  });
+  b.backend.ok("readSong", song);
+  b.studio
+    .dispatch(|state, be| state.select_song(be, "grace", false));
+  assert!(!b.bridge().get_open(), "its slides show");
+  assert!(b.button("+ Quick Slide").is_some());
+  assert_eq!(b.live(), live);
+  assert_eq!(b.told().1, Playing);
+  b.studio
+    .dispatch(|state, be| state.select_service_item(be, "clip", false));
+  assert!(b.bridge().get_open());
+  assert_eq!(b.bridge().get_badge(), "Live");
 }

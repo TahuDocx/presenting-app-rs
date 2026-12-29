@@ -379,8 +379,8 @@ impl ControlState {
 
   /// Selects a service item in the active playlist, stopping or keeping live video and routing by kind (React `selectServiceItem`).
   ///
-  /// Unlike React, an item that does not take the place of a video leaves the live video alone, and a selected
-  /// video stays selected, so its player stays and the next item counts from it (user, 2026-12-28).
+  /// Unlike React, only a presented item stops the live video (user, 2026-12-29). An item without a view of its
+  /// own in the center panel, such as a sound, also leaves a selected video selected, so its player stays.
   ///
   /// # Side Effects
   /// Updates `active_service_item_id`, `status_message`, output playback/background, and active deck/selection state.
@@ -389,9 +389,14 @@ impl ControlState {
       return;
     };
     let is_beside_video = !self.takes_place_of_video(&item, present_first);
+    let has_view = is_video_service_item(&item)
+      || matches!(
+        item.kind,
+        ServiceItemKind::Song | ServiceItemKind::Presentation | ServiceItemKind::Verse
+      );
     let selected = self.active_service_item_id.as_deref();
     let selected = selected.and_then(|id| self.service_item(id));
-    let keeps_player = is_beside_video && selected.is_some_and(is_video_service_item);
+    let keeps_player = is_beside_video && !has_view && selected.is_some_and(is_video_service_item);
     if !keeps_player {
       self.active_service_item_id = Some(item.id.clone());
     }
@@ -428,22 +433,23 @@ impl ControlState {
     is_sound && audio.status == AudioStatus::Playing && src.is_some() && audio.src.as_deref() == src
   }
 
-  fn service_item(&self, item_id: &str) -> Option<&ServiceItem> {
+  /// The item `item_id` of the open service.
+  pub(super) fn service_item(&self, item_id: &str) -> Option<&ServiceItem> {
     let items = &self.active_playlist.as_ref()?.items;
     items.iter().find(|entry| entry.id == item_id)
   }
 
-  /// Whether choosing `item` puts something else on the output or in the center panel. Sounds, notes,
-  /// countdowns and the preview of a picture do not.
+  /// Whether choosing `item` puts something else on the output. Sounds, notes and countdowns never do.
   fn takes_place_of_video(&self, item: &ServiceItem, present_first: bool) -> bool {
     match item.kind {
       ServiceItemKind::Audio | ServiceItemKind::Note | ServiceItemKind::Countdown => false,
       ServiceItemKind::Media => match item.media_kind {
         Some(MediaKind::Audio) => false,
-        Some(MediaKind::Video) => true,
         _ => self.presents_media(present_first),
       },
-      ServiceItemKind::Song | ServiceItemKind::Presentation | ServiceItemKind::Verse => true,
+      ServiceItemKind::Song | ServiceItemKind::Presentation | ServiceItemKind::Verse => {
+        present_first
+      }
     }
   }
 
@@ -461,9 +467,11 @@ impl ControlState {
     present_first: bool,
     is_beside_video: bool,
   ) {
-    // Leaving the live video's item stops it; re-selecting that same video item keeps it playing.
+    // A presented item stops the live video; presenting that same video again keeps it. A locked output
+    // presents nothing, so the video goes on.
     if let Some(live_video) = self.output.output_state.video_playback.clone().flatten()
       && !is_beside_video
+      && !self.output_locked
     {
       let keeps_video = is_video_service_item(item)
         && resolve_service_video_src(item, &self.media_items)

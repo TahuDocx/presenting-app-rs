@@ -170,8 +170,8 @@ fn control_vidadv_end() {
   let be = FakeBackend::new();
   let mut ctl = setup_state(
     &be,
-    Some(playlist_from(vec![vid1_json(), vid2_json()])),
-    Some("item-2"),
+    Some(playlist_from(vec![vid2_json(), vid1_json()])),
+    Some("item-1"), // the live one is the last
   );
   ctl.video_advance_item(&be);
   assert_eq!(ctl.status_message, "End of service playlist");
@@ -180,7 +180,7 @@ fn control_vidadv_end() {
     Some("media://local/v1.mp4")
   );
   assert_eq!(ctl.output.output_state.rev, 1);
-  assert_eq!(ctl.active_service_item_id.as_deref(), Some("item-2"));
+  assert_eq!(ctl.active_service_item_id.as_deref(), Some("item-1"));
 
   let be = FakeBackend::new();
   let mut ctl = setup_state(
