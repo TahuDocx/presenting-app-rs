@@ -1961,3 +1961,34 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: does not apply.
 - **Positives / What Went Well**: measuring first; the fix for the first guess would have changed nothing.
 - **Next Steps**: checked by the user on 2026-12-29 (M5-5). Ctrl+Z in the Stage mode (I30) comes next.
+
+## 2026-12-29 (Ctrl+Z after a click on a button)
+
+- **Category**: Bug fix, Test
+- **Feature / Function**: buttons, switches, check boxes and number steppers; Stage mode and Edit mode (I30, M10-4).
+- **Problem / Request**: User: fix Ctrl+Z in the Stage mode, which was known from the code only.
+- **Goal**: Ctrl+Z undoes the last thing that was done.
+- **Details**:
+  - `crates/ui/tests/undo_after_click.rs` showed it with real clicks and keys, in the Edit mode too.
+  - A mouse click on a button, switch, check box or stepper counts up `KeyOrigin.mouse-clicks`; the window then takes the keyboard back
+    for its shortcuts. In an open dialog the dialog keeps it. The Tab key and Enter or Space on a button work as before.
+  - The fix is in the shared controls, so it holds for every panel.
+- **Gaps Still Existing**: not tried in the real window: a script cannot post Ctrl+Z.
+- **Why the Gap**: posted keys do not set the state of the Ctrl key.
+- **Positives / What Went Well**: the test found the Edit mode, which was not in the entry.
+- **Next Steps**: checked by the user on 2026-12-29 (M10-4).
+
+## 2026-12-29 (label of the Current Slide box)
+
+- **Category**: Feature, Test
+- **Feature / Function**: Stage window (D37, M10-5).
+- **Problem / Request**: User: the `Header Label` of the Current Slide box shows in the editor but not on the Stage window.
+- **Goal**: the Stage window shows what the editor shows.
+- **Details**:
+  - `title_of_current` in `stage/src/stage_display.rs` puts the label in the place of the word `CURRENT`; the slide number, `BLACK`, `LOGO`
+    and `CLEARED` follow as before.
+  - The palette gives a new box the label `CURRENT SLIDE` by itself; that one counts as no label, or the heading would say it twice.
+- **Gaps Still Existing**: none known.
+- **Why the Gap**: does not apply.
+- **Positives / What Went Well**: looking for the default labels first showed the double heading before it was built.
+- **Next Steps**: checked by the user on 2026-12-29 (M10-5). The rest of I2 (keyboard) comes next.

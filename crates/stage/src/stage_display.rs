@@ -524,21 +524,36 @@ pub(crate) fn lyrics_of(
   }
 }
 
+/// The label that the palette of the Stage mode gives a new box for the current slide.
+const PALETTE_LABEL: &str = "CURRENT SLIDE";
+
+/// The heading of the current slide's card: its name, then the slide number or what hides the lyrics.
+fn title_of_current(item: &StageItem, state: &OutputState) -> String {
+  let content = &state.content;
+  let number = content.slide_number.filter(|number| *number > 0);
+  let total = content.total_slides.filter(|total| *total > 0);
+  // User, 2026-12-29: the own label replaces React's fixed word. A box added from the palette is called
+  // "CURRENT SLIDE" by itself, which would read twice in front of the slide number.
+  let own = item.label.as_deref().map(str::trim);
+  let own = own.filter(|label| !label.is_empty() && !label.eq_ignore_ascii_case(PALETTE_LABEL));
+  let name = own.unwrap_or("CURRENT");
+  let mut title = match (hidden_by(state), number.zip(total)) {
+    (Some(cover), _) => format!("{name} \u{b7} {cover}"),
+    (None, Some((number, total))) => format!("{name} \u{b7} SLIDE {number} OF {total}"),
+    (None, None) => name.to_string(),
+  };
+  if is_cleared(state) {
+    title.push_str(" \u{b7} CLEARED");
+  }
+  title
+}
+
 fn place_current(fonts: &mut FontBook, item: &StageItem, state: &OutputState) -> Card {
   let content = &state.content;
   let hidden = hidden_by(state);
   let is_cleared = is_cleared(state);
   let is_off = is_cleared || hidden.is_some();
-  let number = content.slide_number.filter(|number| *number > 0);
-  let total = content.total_slides.filter(|total| *total > 0);
-  let mut title = match (hidden, number.zip(total)) {
-    (Some(name), _) => format!("CURRENT \u{b7} {name}"),
-    (None, Some((number, total))) => format!("CURRENT \u{b7} SLIDE {number} OF {total}"),
-    (None, None) => "CURRENT".to_string(),
-  };
-  if is_cleared {
-    title.push_str(" \u{b7} CLEARED");
-  }
+  let title = title_of_current(item, state);
 
   let mut card = Card::new(item);
   card.border = if is_off { rgb(0x3B362F) } else { AMBER };
@@ -883,5 +898,38 @@ impl StageRenderHost for StageDisplay {
       tracing::error!(%error, "Could not draw a text window");
     }
     frame
+  }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+  use presenting_core::types::{BackgroundPriority, create_initial_output_state};
+
+  use super::*;
+
+  #[test]
+  fn the_own_label_replaces_the_word_current() {
+    let mut state = create_initial_output_state(BackgroundPriority::Slide, None, None, None, 0.0);
+    let title = |label: Option<&str>, state: &OutputState| {
+      let mut item = default_stage_layout().items.remove(0);
+      assert_eq!(item.kind, StageItemKind::Current);
+      item.label = label.map(str::to_string);
+      title_of_current(&item, state)
+    };
+    assert_eq!(title(Some("CS"), &state), "CS");
+    (state.content.slide_number, state.content.total_slides) = (Some(2), Some(5));
+    assert_eq!(title(Some("CS"), &state), "CS \u{b7} SLIDE 2 OF 5");
+    // No label, an emptied one, and the one that the palette gives by itself.
+    for label in [None, Some(""), Some("  "), Some("CURRENT SLIDE")] {
+      let shown = title(label, &state);
+      assert_eq!(shown, "CURRENT \u{b7} SLIDE 2 OF 5", "{label:?}");
+    }
+    state.show_state = ShowState::Black;
+    assert_eq!(title(Some("CS"), &state), "CS \u{b7} BLACK");
+    state.show_state = ShowState::Program;
+    state.cleared.content = true;
+    let cleared = "CS \u{b7} SLIDE 2 OF 5 \u{b7} CLEARED";
+    assert_eq!(title(Some("CS"), &state), cleared);
   }
 }

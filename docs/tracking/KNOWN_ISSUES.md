@@ -6,7 +6,7 @@ Problems found in the app and not fixed yet. Delete an entry when its fix is che
 
 I3, I4, I6, I8, I9, I10 and I11 were fixed and checked in the real window on 2026-12-25
 ([PLAN-known-issues.md](../wire/PLAN-known-issues.md)). I5, I7, I12 to I23 and I25 to I27 were checked by the user
-from 2026-12-26 to 2026-12-28, I31 to I33 on 2026-12-29.
+from 2026-12-26 to 2026-12-28, I30 to I33 on 2026-12-29.
 
 ## App
 
@@ -34,14 +34,6 @@ from 2026-12-26 to 2026-12-28, I31 to I33 on 2026-12-29.
 - **Found**: `app.log` and `settings.machine.json.tmp` had 0 bytes, so it stopped at its first file writes. Windows has no
   crash report. Six more starts on new folders each took 0.8 seconds.
 - **Not known**: the cause. If it happens again, look at what the main thread waits for before ending the app.
-
-### I30. Stage mode: Ctrl+Z can stay in a text field
-
-- **From code** 2026-12-28, not tested: type in a text field of the inspector, click one of its buttons (for example an
-  align button), press Ctrl+Z.
-- **Expected**: the click on the button is undone, as in React, where the button takes the keyboard.
-- **Probably**: the text field keeps the keyboard, so Ctrl+Z only undoes typing. A click on the canvas or on a palette row
-  gives the keyboard back; Undo in the Edit menu does not depend on it.
 
 ## Not built yet
 

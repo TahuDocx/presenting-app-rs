@@ -11,7 +11,11 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (lost double click) — whole workspace: **1510 passed, 0 failed** over 210 test programs; clippy clean.
+Last run: 2026-12-29 (label of the Current Slide box) — whole workspace: **1514 passed, 0 failed** over 211 test programs; clippy clean.
+
+Previous run: 2026-12-29 (Ctrl+Z after a click on a button) — whole workspace: **1513 passed, 0 failed** over 211 test programs; clippy clean.
+
+Previous run: 2026-12-29 (lost double click) — whole workspace: **1510 passed, 0 failed** over 210 test programs; clippy clean.
 
 Previous run: 2026-12-29 (other items while a video is live) — whole workspace: **1505 tests** over 209 test programs: 1504 passed, 1 failed (`stage_video`, a test that depended on the speed of a thread); that program passed after the test was fixed, also in 320 parallel runs; clippy clean.
 
@@ -155,7 +159,7 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M5-2** Right-click media cards and service rows to verify dark `ContextMenu` actions (`Set as Background` / `Play Audio` / `Add to Service` / `Copy into Media Folder` / `Collections` / `Reveal in File Manager` / `Transcode to MP4…` / `Remove`; and `Present` / `Edit Note…` / `Move Up` / `Move Down` / `Duplicate Item` / `Remove from Service`).
 - [x] **M5-3** Build a mixed Service Plan (Song + Bible passage + Media + Operator Note), drag or move items to reorder, set `Inspector ▸ Metadata ▸ End of Deck` = `Advance to next item` and step past the last slide to jump cleanly into the next item, then restart the app to confirm `reopenLastOnStartup` restores the service plan and notes.
 - [x] **M5-4** Right-click a video and an audio item in `Media` (and in `Service Plan`), toggle `Loop Playback` on/off: confirm badge updates (`LOOP` ⇄ `VID`, `AUD` ⇄ `AUD · LOOP`), live playing video/audio updates without restarting, non-looping video/audio stops at end, still images omit `Loop Playback`, and the choice persists across restart.
-- [ ] **M5-5** Collapse the bottom panel and double-click a sound or picture near the bottom of a long Service Plan: it plays or shows at once and the panel stays closed. Click it once: the item is selected, and after about half a second the panel opens with its preview.
+- [x] **M5-5** Collapse the bottom panel and double-click a sound or picture near the bottom of a long Service Plan: it plays or shows at once and the panel stays closed. Click it once: the item is selected, and after about half a second the panel opens with its preview.
 
 ### M6 — Show States, Per-Layer Fade Transitions & Rebindable Keyboard Shortcuts `[manual]`
 - [x] **M6-1** Present lyrics over a background, then toggle `Ctrl+B` Black, `Ctrl+L` Logo (after Media `Set as Logo` on an image), `Clear`, and `Ctrl+K` Clear All: each state switches and restores cleanly with fades and no black dip; Preview right-click `Clear Logo Media` falls back to the built-in LOGO badge.
@@ -205,6 +209,8 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M10-1** Open Stage Display (`F3`), switch Control to TopBar `Stage` mode (matching the React app): drag/resize boxes with magnetic snapping guides, add/remove a `Custom Text` box from the left palette, tweak Style Inspector bounds/colors/radius/font, test `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` Undo/Redo, duplicate/create/delete a layout (with danger confirmation prompt), and click `Save Layout` — verify the open Stage Display window updates live immediately without restart and persists in `stagelayouts/*.json` across restart.
 - [x] **M10-2** Open Bottom Bin `Timers` (matching the React app): verify all 4 fixed timers (`Pre-Service`, `Start 10:00`, `Sermon`, `System Clock`), test Start/Pause/Reset, `-1m`/`+1m`/`+5m` nudges, mode switch (`CD | To Time | Up | Clock`), corner placement (`Top-Right`..`Bottom-Left`), `Out`/`Stg`/`Overrun` pills + `End message`, `Sermon` elapsed `Limit:` threshold turning red + blinking while running (solid red when paused), `Hide`, and keyboard shortcuts (`Ctrl/Cmd+F5` Start/Pause, `Ctrl/Cmd+Shift+F5` Reset, `F1` Toggle Countdown Overlay) — verify live Stage Display and Audience Preview/Output countdown stay in sync with zero drift or flicker.
 - [x] **M10-3** Bottom Bin `Timers`: double-click a timer name, or right-click the row and pick `Rename…`, to rename any of the four timers; `Enter` saves, `Escape` cancels, an empty name restores the default, and the name is still there after restart.
+- [ ] **M10-4** In `Stage` mode type a letter into `Header Label`, click an align button, press `Ctrl/Cmd+Z`: the box goes back and the letter stays. Type a letter and press `Ctrl/Cmd+Z` without a click: the letter goes. The same in `Edit` mode with a text field, an align button and the `Auto-Shrink` switch.
+- [ ] **M10-5** In `Stage` mode select the `Current Slide` box, type a `Header Label`, press `Save Layout` and open the Stage window (`F3`) with a song slide live: the heading reads `<LABEL> · SLIDE 2 OF 5`. Empty the label and save: it reads `CURRENT · SLIDE 2 OF 5` again.
 
 ### M18 — Wireless Server & PIN-Gated Remote `[manual]`
 - [x] **M18-1** Open `cargo run -p presenting-app`, enable Wireless Phone Remote via TitleBar `Remote` QR popover (or `File ▸ Settings… ▸ Remote`, matching the React app), verify the server starts off by default, inspect the LAN URL / NIC interface switcher / QR code / Access PIN, scan the QR code on a real phone on the same Wi-Fi network, confirm wrong PIN shows attempt feedback, enter the live PIN, and drive `‹ Prev` / `Next ›` / `Next Section »`, `Program / Black / Clear / Logo`, and `Layer Clear` buttons while verifying Control Preview and Audience Output (`F2`) mirror live with zero lag.
