@@ -11,9 +11,10 @@ use std::time::Duration;
 
 use i_slint_backend_testing::ElementHandle;
 use presenting_ui::{
-  BibleBridge, BibleVerseData, ControlHandle, ControlWindow, DeckCardData, MediaBridge,
-  MediaCardData, PresBridge, ServiceBridge, ServiceItemData, SlideCardData, SongRowData,
-  SongsBridge,
+  BibleBridge, BibleVerseData, ControlHandle, ControlWindow, DeckCardData, EditBridge,
+  EditLayerData, MediaBridge, MediaCardData, PresBridge, ServiceBridge, ServiceItemData, SideRow,
+  SlideCardData, SongRowData, SongsBridge, TemplateCardData, TemplatesBridge, TimerRowData,
+  TimersBridge,
 };
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, LogicalSize, ModelRc, SharedString, VecModel};
@@ -213,7 +214,10 @@ fn slides_keep_left_right_and_space_for_presenting() {
   passed.take();
   for row in ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5"] {
     tap(&window, Key::DownArrow);
-    assert!(is_on(&window, row), "one slide at a time, four cards in a row");
+    assert!(
+      is_on(&window, row),
+      "one slide at a time, four cards in a row"
+    );
   }
   tap(&window, Key::UpArrow);
   taps(&window, &[Key::LeftArrow, Key::RightArrow]);
@@ -317,4 +321,115 @@ fn window_buttons_are_in_the_tab_order() {
   }
   let names: Vec<_> = calls.take().into_iter().map(|(name, _)| name).collect();
   assert_eq!(names, ["minimize", "maximize", "close"]);
+}
+
+#[test]
+fn the_side_lists_choose_with_enter() {
+  let (window, calls) = open(0);
+  let side = |count| {
+    let row = |index| SideRow {
+      label: format!("Side {index}").into(),
+      ..SideRow::default()
+    };
+    ModelRc::new(VecModel::from((0..count).map(row).collect::<Vec<_>>()))
+  };
+  let bridge = window.global::<SongsBridge>();
+  bridge.set_sidebar(side(4));
+  bridge.on_sidebar_clicked(log(&calls, "songs"));
+  tab_to(&window, "Side 0");
+  taps(&window, &[Key::DownArrow, Key::DownArrow, Key::Return]);
+  taps(&window, &[Key::End, Key::DownArrow]);
+  assert!(is_on(&window, "Side 3"));
+  tap(&window, " ");
+  assert_eq!(calls.take(), [("songs", 2), ("songs", 3)]);
+
+  window.set_active_bottom_tab(1);
+  let bridge = window.global::<PresBridge>();
+  bridge.set_sidebar(side(3));
+  bridge.on_sidebar_clicked(log(&calls, "decks"));
+  let add = log(&calls, "new collection");
+  bridge.on_new_collection_clicked(move || add(0));
+  settle();
+  tab_to(&window, "Side 0");
+  taps(&window, &[Key::DownArrow, Key::Return, Key::End]);
+  assert!(is_on(&window, "Collection"), "the last row makes a new one");
+  tap(&window, Key::Return);
+  assert_eq!(calls.take(), [("decks", 1), ("new collection", 0)]);
+  bridge.set_read_only(true);
+  tap(&window, Key::Return);
+  assert!(calls.take().is_empty(), "not in a read-only library");
+
+  window.set_active_bottom_tab(2);
+  let bridge = window.global::<MediaBridge>();
+  bridge.set_sidebar(side(3));
+  bridge.on_sidebar_clicked(log(&calls, "media"));
+  let add = log(&calls, "new playlist");
+  bridge.on_new_playlist_clicked(move || add(0));
+  settle();
+  tab_to(&window, "Side 0");
+  taps(&window, &[Key::DownArrow, Key::Return, Key::End]);
+  assert!(is_on(&window, "Playlist"));
+  tap(&window, Key::Return);
+  assert_eq!(calls.take(), [("media", 1), ("new playlist", 0)]);
+}
+
+#[test]
+fn templates_and_timers_choose_with_enter() {
+  let (window, calls) = open(5);
+  window.set_templates(rows(40, |name| TemplateCardData {
+    name,
+    ..TemplateCardData::default()
+  }));
+  let bridge = window.global::<TemplatesBridge>();
+  bridge.on_card_clicked(log(&calls, "apply"));
+  settle();
+  tab_to(&window, "Row 0");
+  taps(&window, &[Key::RightArrow, Key::RightArrow, Key::LeftArrow]);
+  tap(&window, Key::Return);
+  tap(&window, Key::DownArrow);
+  tap(&window, Key::Return);
+  let chosen = calls.take();
+  assert_eq!(chosen[0], ("apply", 1));
+  assert!((4..10).contains(&chosen[1].1), "one row down: {chosen:?}");
+  tap(&window, Key::End);
+  assert!(is_on(&window, "Row 39"), "scrolled to the end");
+
+  window.set_active_bottom_tab(6);
+  window.set_timers(rows(4, |label| TimerRowData {
+    label,
+    ..TimerRowData::default()
+  }));
+  let bridge = window.global::<TimersBridge>();
+  bridge.on_row_clicked(log(&calls, "timer"));
+  settle();
+  tab_to(&window, "Row 0");
+  taps(&window, &[Key::DownArrow, Key::Return]);
+  assert_eq!(calls.take(), [("timer", 1)]);
+}
+
+#[test]
+fn the_layers_of_the_edit_mode_choose_with_enter() {
+  let (window, calls) = open(0);
+  window.set_active_mode(1);
+  let bridge = window.global::<EditBridge>();
+  let layers = || {
+    rows(30, |title| EditLayerData {
+      title,
+      ..EditLayerData::default()
+    })
+  };
+  bridge.on_layer_clicked(log(&calls, "layer"));
+  for target in [1, 0] {
+    bridge.set_edit_target(target);
+    bridge.set_template_layers(layers());
+    bridge.set_slide_layers(layers());
+    bridge.set_selected_layer(2);
+    bridge.set_slide_layer(2);
+    settle();
+    tab_to(&window, "Row 2");
+    taps(&window, &[Key::DownArrow, Key::Return]);
+    assert_eq!(calls.take(), [("layer", 3)], "target {target}");
+    tap(&window, Key::End);
+    assert!(is_on(&window, "Row 29"), "scrolled to the end");
+  }
 }

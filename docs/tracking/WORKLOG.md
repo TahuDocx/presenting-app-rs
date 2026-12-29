@@ -1992,3 +1992,19 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: does not apply.
 - **Positives / What Went Well**: looking for the default labels first showed the double heading before it was built.
 - **Next Steps**: checked by the user on 2026-12-29 (M10-5). The rest of I2 (keyboard) comes next.
+
+## 2026-12-29 (the rest of the keyboard)
+
+- **Category**: Feature, Test
+- **Feature / Function**: keyboard in lists and menus (I2, M0-5, M0-6).
+- **Problem / Request**: User: finish I2.
+- **Goal**: every list is reached with Tab, and a letter jumps to a row of a menu or select list.
+- **Details**:
+  - The side lists of Songs, Presentations and Media, the template cards, the timer rows and both layer lists of the Edit mode are one
+    Tab stop each, with the parts that the song list uses (`UiListFocus`, `FocusRing`). Enter does what one click does.
+  - `UiTyping` (`overlays.slint`) collects typed letters for one second; `bind/menu_keys.rs` finds the row by the rules of Radix, which
+    React's menus use. Rows that cannot be chosen are skipped. Space belongs to the word while one is typed.
+- **Gaps Still Existing**: a letter on a closed select list does not change it, as Radix does; the list has to be open.
+- **Why the Gap**: I2 asked for open menus and lists; a letter on a closed one would change a setting unseen.
+- **Positives / What Went Well**: the existing parts fitted every list without a change.
+- **Next Steps**: checked by the user on 2026-12-29 (M0-5, M0-6). M13 (countdown on the Output) comes next.

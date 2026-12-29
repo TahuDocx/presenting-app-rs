@@ -72,6 +72,23 @@ export component BinPresentationsTab inherits HorizontalLayout {
     width: 180px;
     background: Tokens.bg-base;
 
+    // One Tab stop for the names; 28 px: 6 px padding, 20 px title, 2 px gap.
+    side := UiListFocus {
+      count: PresBridge.sidebar.length + 1; // the last one: + Collection
+      row-x: 6px;
+      row-y: 28px + self.current * 28px;
+      row-w: parent.width - 12px;
+      row-h: 26px;
+      view-h: parent.height;
+      activated(idx) => {
+        if (idx < PresBridge.sidebar.length) {
+          PresBridge.sidebar-clicked(idx);
+        } else if (!PresBridge.read-only) {
+          PresBridge.new-collection-clicked();
+        }
+      }
+    }
+
     VerticalLayout {
       padding: 6px;
       spacing: 2px;
@@ -121,7 +138,10 @@ export component BinPresentationsTab inherits HorizontalLayout {
 
         c-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { PresBridge.sidebar-clicked(idx); }
+          clicked => {
+            side.current = idx;
+            PresBridge.sidebar-clicked(idx);
+          }
         }
       }
 
@@ -153,6 +173,14 @@ export component BinPresentationsTab inherits HorizontalLayout {
           clicked => { PresBridge.new-collection-clicked(); }
         }
       }
+    }
+
+    if side.has-focus: FocusRing {
+      x: side.row-x;
+      y: side.row-y;
+      width: side.row-w;
+      height: side.row-h;
+      border-radius: Tokens.radius-sm;
     }
   }
 

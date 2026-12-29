@@ -73,6 +73,44 @@ export global MenuKeys {
   pure callback next-row(rows: [UiContextMenuItem], from: int, direction: int) -> int;
   pure callback next-sub-row(rows: [UiSubmenuItem], from: int, direction: int) -> int;
   pure callback row-top(rows: [UiContextMenuItem], row: int) -> length;
+  // The row that begins with the typed letters, else `from`.
+  pure callback typed-row(rows: [UiContextMenuItem], from: int, typed: string) -> int;
+  pure callback typed-sub-row(rows: [UiSubmenuItem], from: int, typed: string) -> int;
+  pure callback typed-option(options: [string], from: int, typed: string) -> int;
+  pure callback typed-text(typed: string, key: string) -> string; // `typed` with the character of `key`, if it has one
+}
+
+// The letters typed into an open menu or select list. They are one word until a second has passed (Radix).
+export component UiTyping {
+  out property <string> typed: "";
+  width: 0px;
+  height: 0px;
+
+  // Take a key. False when it belongs to no word: a key without a character, or Space, which chooses the row
+  // unless a word is being typed.
+  public function add(event: KeyEvent) -> bool {
+    if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta || (event.text == " " && root.typed == "")) {
+      return false;
+    }
+    if (MenuKeys.typed-text(root.typed, event.text) == root.typed) {
+      return false;
+    }
+    root.typed = MenuKeys.typed-text(root.typed, event.text);
+    pause.running = true;
+    pause.restart();
+    return true;
+  }
+
+  public function clear() {
+    root.typed = "";
+    pause.running = false;
+  }
+
+  pause := Timer {
+    interval: 1s;
+    running: false;
+    triggered => { root.clear(); }
+  }
 }
 
 // The second level of a menu. Scrolls when it is taller than `limit-h`; builds only the rows on screen.
@@ -86,7 +124,12 @@ component SubmenuSurface inherits Rectangle {
 
   // Highlight the next usable row from `from` and scroll to it.
   public function move(from: int, direction: int) {
-    root.current = MenuKeys.next-sub-row(root.items, from, direction);
+    root.go(MenuKeys.next-sub-row(root.items, from, direction));
+  }
+
+  // Highlight `row` and scroll to it.
+  public function go(row: int) {
+    root.current = row;
     if (root.current >= 0) {
       list.reveal(root.current * 28px, root.current == root.count - 1 ? root.rows-h - root.current * 28px : 28px);
     }
@@ -242,8 +285,11 @@ export component UiContextMenuSurface inherits Rectangle {
     root.wanted-y = MenuKeys.row-top(root.items, root.current);
     root.open-wanted();
     root.in-submenu = true;
+    typing.clear();
     sub.move(-1, 1);
   }
+
+  typing := UiTyping {}
 
   keys := FocusScope {
     focus-on-click: false;
@@ -251,6 +297,16 @@ export component UiContextMenuSurface inherits Rectangle {
     key-pressed(event) => {
       if (event.text == Key.Escape) {
         return reject; // Slint closes the popup
+      }
+      if (typing.add(event)) {
+        if (root.in-submenu) {
+          sub.go(MenuKeys.typed-sub-row(root.items[root.open-index].submenu, sub.current, typing.typed));
+        } else {
+          root.current = MenuKeys.typed-row(root.items, root.current, typing.typed);
+          root.wanted = -1;
+          root.open-wanted();
+        }
+        return accept;
       }
       if (root.in-submenu) {
         if (event.text == Key.DownArrow) {

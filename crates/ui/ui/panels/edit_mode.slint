@@ -6,11 +6,13 @@ import { Tokens } from "../tokens.slint";
 import { SlideCardData } from "../models.slint";
 import { CanvasTouch, EditGuideData, EditSpot, SnapLine } from "canvas.slint";
 import {
+  FocusRing,
   UiBadge,
   UiButton,
   UiDivider,
   UiHScroll,
   UiIconButton,
+  UiListFocus,
   UiNumberInput,
   UiSelect,
   UiTabs,
@@ -375,9 +377,30 @@ export component EditModePanel inherits HorizontalLayout {
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
         }
 
-        ScrollView {
+        slide-scroll := ScrollView {
           vertical-stretch: 1;
-          VerticalLayout {
+          content-width: self.visible-width;
+          content-height: slide-box.preferred-height;
+
+          slide-keys := UiListFocus {
+            count: EditBridge.slide-layers.length;
+            start: root.slide-layer;
+            row-x: 8px;
+            row-y: 8px + self.current * 48px;
+            row-w: slide-scroll.visible-width - 16px;
+            row-h: 44px;
+            view-y: -slide-scroll.content-y;
+            view-h: slide-scroll.visible-height;
+            scroll-to(y) => { slide-scroll.content-y = -y; }
+            activated(idx) => {
+              root.slide-layer = idx;
+              EditBridge.layer-clicked(idx);
+            }
+          }
+
+          slide-box := VerticalLayout {
+            width: slide-scroll.visible-width;
+            height: self.preferred-height;
             padding: 8px;
             spacing: 4px;
             alignment: start;
@@ -394,6 +417,7 @@ export component EditModePanel inherits HorizontalLayout {
               lt := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                  slide-keys.current = idx;
                   root.slide-layer = idx;
                   EditBridge.layer-clicked(idx);
                 }
@@ -443,6 +467,14 @@ export component EditModePanel inherits HorizontalLayout {
                 }
               }
             }
+          }
+
+          if slide-keys.has-focus && slide-keys.count > 0: FocusRing {
+            x: slide-keys.row-x;
+            y: slide-keys.row-y;
+            width: slide-keys.row-w;
+            height: slide-keys.row-h;
+            border-radius: Tokens.radius-md;
           }
         }
 
@@ -552,9 +584,30 @@ export component EditModePanel inherits HorizontalLayout {
           Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
         }
 
-        ScrollView {
+        template-scroll := ScrollView {
           vertical-stretch: 1;
-          VerticalLayout {
+          content-width: self.visible-width;
+          content-height: template-box.preferred-height;
+
+          template-keys := UiListFocus {
+            count: EditBridge.template-layers.length;
+            start: root.selected-layer;
+            row-x: 8px;
+            row-y: 8px + self.current * 48px;
+            row-w: template-scroll.visible-width - 16px;
+            row-h: 44px;
+            view-y: -template-scroll.content-y;
+            view-h: template-scroll.visible-height;
+            scroll-to(y) => { template-scroll.content-y = -y; }
+            activated(idx) => {
+              root.selected-layer = idx;
+              EditBridge.layer-clicked(idx);
+            }
+          }
+
+          template-box := VerticalLayout {
+            width: template-scroll.visible-width;
+            height: self.preferred-height;
             padding: 8px;
             spacing: 4px;
             alignment: start;
@@ -581,6 +634,7 @@ export component EditModePanel inherits HorizontalLayout {
               tl := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                  template-keys.current = idx;
                   root.selected-layer = idx;
                   EditBridge.layer-clicked(idx);
                 }
@@ -591,6 +645,14 @@ export component EditModePanel inherits HorizontalLayout {
                 }
               }
             }
+          }
+
+          if template-keys.has-focus && template-keys.count > 0: FocusRing {
+            x: template-keys.row-x;
+            y: template-keys.row-y;
+            width: template-keys.row-w;
+            height: template-keys.row-h;
+            border-radius: Tokens.radius-md;
           }
         }
 

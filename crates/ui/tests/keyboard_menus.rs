@@ -304,4 +304,53 @@ fn arrow_keys_choose_in_a_select_list() {
   taps(&window, &[Key::UpArrow, Key::Home]);
   tap(&window, " ");
   assert_eq!(position(), "TopRight");
+  // A letter goes to the option that begins with it.
+  tap(&window, Key::Return);
+  tap(&window, "b");
+  assert_eq!(position(), "TopRight", "only highlighted");
+  tap(&window, Key::Return);
+  assert!(position().starts_with("Bottom"), "{}", position());
+}
+
+#[test]
+fn typed_letters_go_to_a_row_of_a_menu() {
+  let rows = || {
+    vec![
+      row("Add"),
+      disabled("Black"),
+      separator(),
+      row("Bring Up"),
+      row("Bring Back"),
+      row("Delete"),
+    ]
+  };
+  let long = Duration::from_millis(1100);
+  let (window, _studio, log) = context_menu(rows());
+  tap(&window, "b");
+  tap(&window, Key::Return);
+  assert_eq!(*log.borrow(), ["Bring Up"], "not the disabled one");
+
+  // Space belongs to the word; a pause begins a new one.
+  let (window, _studio, log) = context_menu(rows());
+  for key in ["b", "r", "i", "n", "g", " ", "b"] {
+    tap(&window, key);
+  }
+  assert!(log.borrow().is_empty(), "Space chose nothing");
+  i_slint_backend_testing::mock_elapsed_time(long);
+  tap(&window, "d");
+  i_slint_backend_testing::mock_elapsed_time(long);
+  tap(&window, " ");
+  assert_eq!(*log.borrow(), ["Delete"]);
+}
+
+#[test]
+fn typed_letters_go_to_a_row_of_a_submenu() {
+  let rows = vec![row("a"), parent("more", &["one", "-two", "three", "tree"])];
+  let (window, _studio, log) = context_menu(rows);
+  tap(&window, "m");
+  tap(&window, Key::RightArrow);
+  tap(&window, "t");
+  tap(&window, "r");
+  tap(&window, Key::Return);
+  assert_eq!(*log.borrow(), ["tree"]);
 }

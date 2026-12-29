@@ -68,6 +68,19 @@ export component BinSongsTab inherits HorizontalLayout {
     width: 180px;
     background: Tokens.bg-base;
 
+    // One Tab stop for the names; 28 px: 6 px padding, 20 px title, 2 px gap.
+    side := UiListFocus {
+      count: SongsBridge.sidebar.length;
+      row-x: 6px;
+      row-y: 28px + self.current * 28px;
+      row-w: parent.width - 12px;
+      row-h: 26px;
+      view-h: parent.height;
+      activated(idx) => {
+        SongsBridge.sidebar-clicked(idx);
+      }
+    }
+
     VerticalLayout {
       padding: 6px;
       spacing: 2px;
@@ -120,9 +133,20 @@ export component BinSongsTab inherits HorizontalLayout {
 
         c-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { SongsBridge.sidebar-clicked(idx); }
+          clicked => {
+            side.current = idx;
+            SongsBridge.sidebar-clicked(idx);
+          }
         }
       }
+    }
+
+    if side.has-focus: FocusRing {
+      x: side.row-x;
+      y: side.row-y;
+      width: side.row-w;
+      height: side.row-h;
+      border-radius: Tokens.radius-sm;
     }
   }
 

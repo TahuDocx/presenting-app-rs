@@ -117,7 +117,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   prompted the user for each new test exe.
 - 2026-12-22: In a background build command, end with the build's own exit code
   (`cargo build ...; code=$?; tail log; exit $code`), never with a `grep` or `tail`. Why: the stage
-  spike failed to compile (E0277) but the task reported exit code 0.
+  spike failed to compile (E0277) but the task reported exit code 0. 12-29: a build after a change in `ui` runs there without a `timeout`; mine ended it twice (exit code 143).
 - 2026-12-23: In a node scenario for a wire card, reset every React store (settings and toasts too) before each
   case. Why: card 120's failure case kept `reopenLastOnStartup: false` from the case before it, so the card
   expected no `readPlaylist`; from a fresh state both React and Rust open the first playlist.

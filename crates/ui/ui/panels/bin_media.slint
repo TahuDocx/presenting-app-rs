@@ -104,6 +104,23 @@ export component BinMediaTab inherits HorizontalLayout {
     width: 135px;
     background: Tokens.bg-base;
 
+    // One Tab stop for the names; 28 px: 6 px padding, 20 px title, 2 px gap.
+    side := UiListFocus {
+      count: MediaBridge.sidebar.length + 1; // the last one: + Playlist
+      row-x: 6px;
+      row-y: 28px + self.current * 28px;
+      row-w: parent.width - 12px;
+      row-h: 26px;
+      view-h: parent.height;
+      activated(idx) => {
+        if (idx < MediaBridge.sidebar.length) {
+          MediaBridge.sidebar-clicked(idx);
+        } else {
+          MediaBridge.new-playlist-clicked();
+        }
+      }
+    }
+
     VerticalLayout {
       padding: 6px;
       spacing: 2px;
@@ -154,7 +171,10 @@ export component BinMediaTab inherits HorizontalLayout {
 
         p-touch := TouchArea {
           mouse-cursor: pointer;
-          clicked => { MediaBridge.sidebar-clicked(idx); }
+          clicked => {
+            side.current = idx;
+            MediaBridge.sidebar-clicked(idx);
+          }
         }
       }
 
@@ -186,6 +206,14 @@ export component BinMediaTab inherits HorizontalLayout {
           clicked => { MediaBridge.new-playlist-clicked(); }
         }
       }
+    }
+
+    if side.has-focus: FocusRing {
+      x: side.row-x;
+      y: side.row-y;
+      width: side.row-w;
+      height: side.row-h;
+      border-radius: Tokens.radius-sm;
     }
   }
 

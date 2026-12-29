@@ -4,7 +4,7 @@
 
 import { Tokens } from "../tokens.slint";
 import { UiFocus } from "./focus.slint";
-import { UiContextMenuItem, UiContextMenuSurface } from "./overlays.slint";
+import { MenuKeys, UiContextMenuItem, UiContextMenuSurface, UiTyping } from "./overlays.slint";
 import { UiVScroll } from "./scroll.slint";
 
 // 16. Tabs -- pill | underline variants with neutral select/* active indicator
@@ -178,12 +178,18 @@ export component UiSelect inherits Rectangle {
         self.show-current();
       }
 
+      typing := UiTyping {}
+
       list-keys := FocusScope {
         focus-on-click: false;
         focus-on-tab-navigation: false;
         key-pressed(event) => {
           if (event.text == Key.Escape) {
             return reject; // Slint closes the popup
+          }
+          if (typing.add(event)) {
+            list-box.current = MenuKeys.typed-option(root.options, list-box.current, typing.typed);
+            return accept;
           }
           if (event.text == Key.DownArrow) {
             list-box.current = min(list-box.current + 1, root.options.length - 1);

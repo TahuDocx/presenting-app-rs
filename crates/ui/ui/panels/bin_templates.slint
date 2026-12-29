@@ -3,7 +3,7 @@
 
 import { Tokens } from "../tokens.slint";
 import { TemplateCardData } from "../models.slint";
-import { UiBadge, UiButton, UiVScroll } from "../primitives/mod.slint";
+import { FocusRing, UiBadge, UiButton, UiListFocus, UiVScroll } from "../primitives/mod.slint";
 
 // What the tab shows and reports (card 132 fills it); the defaults are the demo content.
 export global TemplatesBridge {
@@ -184,12 +184,27 @@ export component BinTemplatesTab inherits Rectangle {
         private property <length> row-step: root.card-h + grid-gap;
         private property <int> first: max(0, floor((self.scroll-y - grid-pad) / row-step)) * root.cols;
         private property <int> on-screen: (ceil(self.height / row-step) + 1) * root.cols;
+        private property <length> card-w: (self.inner-width - grid-pad * 2 - grid-gap * (root.cols - 1)) / root.cols;
+
+        keys := UiListFocus {
+          count: root.templates.length;
+          columns: root.cols;
+          side-keys: true;
+          row-x: grid-pad + mod(self.current, root.cols) * (grid-scroll.card-w + grid-gap);
+          row-y: grid-pad + floor(self.current / root.cols) * grid-scroll.row-step;
+          row-w: grid-scroll.card-w;
+          row-h: root.card-h;
+          view-y: grid-scroll.scroll-y;
+          view-h: grid-scroll.height;
+          scroll-to(y) => { grid-scroll.scroll-to(y); }
+          activated(idx) => { TemplatesBridge.card-clicked(idx); }
+        }
 
         for slot in max(0, min(grid-scroll.on-screen, root.templates.length - grid-scroll.first)): Rectangle {
           private property <int> idx: grid-scroll.first + slot;
           private property <TemplateCardData> tpl: root.templates[idx];
           private property <bool> is-live-tpl: tpl.is-live;
-          private property <length> card-w: (grid-scroll.inner-width - grid-pad * 2 - grid-gap * (root.cols - 1)) / root.cols;
+          private property <length> card-w: grid-scroll.card-w;
 
           x: grid-pad + mod(idx, root.cols) * (card-w + grid-gap);
           y: grid-pad + floor(idx / root.cols) * (root.card-h + grid-gap);
@@ -262,7 +277,10 @@ export component BinTemplatesTab inherits Rectangle {
 
           t-touch := TouchArea {
             mouse-cursor: pointer;
-            clicked => { TemplatesBridge.card-clicked(idx); }
+            clicked => {
+              keys.current = idx;
+              TemplatesBridge.card-clicked(idx);
+            }
             double-clicked => { TemplatesBridge.card-double-clicked(idx); }
             pointer-event(event) => {
               if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
@@ -270,6 +288,15 @@ export component BinTemplatesTab inherits Rectangle {
               }
             }
           }
+        }
+
+        // Outside the card, so it cannot be taken for the LIVE border.
+        if keys.has-focus && keys.count > 0: FocusRing {
+          x: keys.row-x - 4px;
+          y: keys.row-y - 4px;
+          width: keys.row-w + 8px;
+          height: keys.row-h + 8px;
+          border-radius: Tokens.radius-md + 4px;
         }
       }
     }

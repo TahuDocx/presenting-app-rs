@@ -3,7 +3,9 @@
 
 import { Tokens } from "../tokens.slint";
 import { TimerRowData } from "../models.slint";
-import { BlinkText, UiButton, UiIconButton, UiSelect, UiTextInput, UiVScroll } from "../primitives/mod.slint";
+import {
+  BlinkText, FocusRing, UiButton, UiIconButton, UiListFocus, UiSelect, UiTextInput, UiVScroll,
+} from "../primitives/mod.slint";
 
 // What the tab and the bin header show and report (card 131 fills it); the defaults are the demo content.
 export global TimersBridge {
@@ -69,11 +71,35 @@ export component BinTimersTab inherits Rectangle {
     width: root.width - root.pane-w;
     height: root.height;
 
-    UiVScroll {
+    list := UiVScroll {
       classic: true;
       width: parent.width - 1px;
       height: parent.height;
       content-h: 8px * 2 + root.timers.length * 44px + max(0, root.timers.length - 1) * 6px;
+
+      // Under the rows; their buttons keep their own Tab stops.
+      keys := UiListFocus {
+        count: root.timers.length;
+        start: TimersBridge.selected-index;
+        row-x: 10px;
+        row-y: 8px + self.current * 50px;
+        row-w: list.inner-width - 20px;
+        row-h: 44px;
+        view-y: list.scroll-y;
+        view-h: list.height;
+        scroll-to(y) => { list.scroll-to(y); }
+        activated(idx) => { TimersBridge.row-clicked(idx); }
+      }
+
+      // After the rows in the drawing order only: z lies above them.
+      if keys.has-focus && keys.count > 0: FocusRing {
+        z: 1;
+        x: keys.row-x;
+        y: keys.row-y;
+        width: keys.row-w;
+        height: keys.row-h;
+        border-radius: Tokens.radius-md;
+      }
 
       for timer[idx] in root.timers: Rectangle {
         x: 10px;
@@ -88,7 +114,10 @@ export component BinTimersTab inherits Rectangle {
         // The row's buttons are children, so they get their own clicks.
         row-t := TouchArea {
           mouse-cursor: pointer;
-          clicked => { TimersBridge.row-clicked(idx); }
+          clicked => {
+            keys.current = idx;
+            TimersBridge.row-clicked(idx);
+          }
           double-clicked => { TimersBridge.rename-started(idx); }
           pointer-event(event) => {
             if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {

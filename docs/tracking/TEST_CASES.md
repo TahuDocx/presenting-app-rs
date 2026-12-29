@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (label of the Current Slide box) — whole workspace: **1514 passed, 0 failed** over 211 test programs; clippy clean.
+Last run: 2026-12-29 (the rest of the keyboard) — whole workspace: **1521 passed, 0 failed** over 211 test programs; clippy clean.
+
+Previous run: 2026-12-29 (label of the Current Slide box) — whole workspace: **1514 passed, 0 failed** over 211 test programs; clippy clean.
 
 Previous run: 2026-12-29 (Ctrl+Z after a click on a button) — whole workspace: **1513 passed, 0 failed** over 211 test programs; clippy clean.
 
@@ -121,6 +123,8 @@ Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (
 - [x] **M0-2** Startup writes a rotating log file under `appData/logs/`.
 - [x] **M0-3** Launching a second instance focuses the existing Control window instead of opening a second copy. *(2026-12-15 operator: no second copy, but first window not raised → fixed via winit `focus_window()`; repro script PASS 2/2; operator re-check PASS 2026-12-15)*
 - [x] **M0-4** Right-clicking anywhere in the window **never** opens a generic browser/OS popup; `Ctrl/Cmd+F5` reaches the app as Countdown Start/Pause (bare `F5` reaches the app but never reloads or starts the countdown); dragging across UI chrome does not highlight labels. *(2026-12-15 operator: right-click pass; shortcut label clipped → fixed, screenshot shows full `Ctrl+F5`; operator re-check PASS 2026-12-15)*
+- [x] **M0-5** Without the mouse: press `Tab` until the ring is on the side list of `Songs` (`All Songs`), move with `↑` / `↓` and press `Enter`: the list on the right follows. The same in `Presentations` and `Media`, where the last row is `+ Collection` / `+ Playlist`; on the cards of `Templates` (`←` / `→` too); on the rows of `Timers`; and on the layers of `Edit` mode.
+- [x] **M0-6** Open a menu and type the first letters of a row: that row is highlighted, `Enter` runs it. The same letter again goes to the next row with that letter. The same in a right-click menu and in a long select list, for example the fonts in `Edit` mode.
 
 <!-- Phase 1 items copied 2026-12-24 from presenting-app docs/tracking/TEST_CASES.md (same IDs; signed off
 there, unchecked here). Wording changed only where Electron-specific: `npm run dev` -> `cargo run -p
