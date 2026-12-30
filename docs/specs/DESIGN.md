@@ -4,7 +4,7 @@ The **visual & interaction design** specification for **`presenting-app-rs`**.
 - [AGENTS.md](../../AGENTS.md) — architecture & workflow ("what & why")
 - [CONVENTION.md](CONVENTION.md) — coding standards ("how to write code")
 - [DEPENDENCIES.md](DEPENDENCIES.md) — crate & module rank DAG ("what imports what")
-- [STACK_COMPARISON.md](STACK_COMPARISON.md) — UI toolkit decision gate (`crates/ui` is TBD until Pre-`M0` sign-off)
+- [STACK_COMPARISON.md](STACK_COMPARISON.md) — UI toolkit comparison and choice (`crates/ui` is built with Slint)
 - **DESIGN.md (this file)** — visual language, `presenting-app` source-of-truth workflow, workspace anatomy, desktop context-menu spec, design tokens, and the 22-primitive UI library (`crates/ui/src/primitives/`).
 
 ---

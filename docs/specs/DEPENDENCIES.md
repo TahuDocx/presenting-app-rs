@@ -124,8 +124,8 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 ### 5.1 `crates/remote-server/` (Workspace Rank 3)
 - Depends on `core` + `infra`. Runs the LAN-bound plaintext HTTP + WebSocket server (`axum` + WS + `qrcode`), validates PIN auth + rate-limiting + session tokens, serves static `remote-web/` assets, pushes `OutputState` updates over WS, and emits typed `RemoteCommand` messages upstream to `crates/app`.
 
-### 5.2 `crates/ui/` (Workspace Rank 3 — Toolkit TBD at Pre-`M0` Gate)
-- Depends on `core` + chosen UI toolkit + abstracted stage render surface (`core::stage_host`: `StageRenderHost` trait, `StageFrame` pixels). Never imports `services`, `infra::db`, `remote-server`, or `io`.
+### 5.2 `crates/ui/` (Workspace Rank 3 — Slint)
+- Depends on `core` + Slint + abstracted stage render surface (`core::stage_host`: `StageRenderHost` trait, `StageFrame` pixels). Never imports `services`, `infra::db`, `remote-server`, or `io`.
 
 | Rank | Module(s) | May Import |
 |---|---|---|

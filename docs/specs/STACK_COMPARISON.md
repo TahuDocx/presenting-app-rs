@@ -136,20 +136,22 @@ Native Rust GUI and media stack comparison for **`presenting-app-rs`** — a nat
 
 ## 5. Decoupled Shared Rust Core & Media Pipeline
 
-Regardless of which UI crate is chosen in the Pre-`M0` Gate, all business logic, persistence, audio, and stage math stay decoupled in lower-rank Cargo crates ([DEPENDENCIES.md](DEPENDENCIES.md)):
+All business logic, persistence, audio, and stage math stay decoupled from the UI crate (Slint, section 6) in lower-rank Cargo crates ([DEPENDENCIES.md](DEPENDENCIES.md)):
 
 | Subsystem | Recommended Crates | Role in `presenting-app-rs` |
 |---|---|---|
 | **Pure Core (`crates/core`)** | `serde`, `serde_json`, `unicode-normalization` | `OutputState`, `Song`, `Presentation`, `lyrics.txt` parser/serializer, `output_diff`, `geometry`, `autofit`, `migrate` |
 | **SQLite + FTS5 (`crates/infra`)** | `rusqlite` (`bundled`, `fts5`) | `kjv.sqlite`, `web.sqlite`, `library.sqlite` (`unicode61 remove_diacritics 2`) |
 | **Config, Paths, Logs, Watcher** | `directories`, `thiserror`, `tracing`, `tracing-appender`, `notify`, `zip` | 2-phase `DataPaths`, atomic JSON + self-write map, rotating logs, library watcher, `.zip` backups |
-| **Video Decode → `wgpu` (`crates/stage`)** | **`gstreamer-rs`** (recommended for A/V sync + hardware decode + deck playback) *or* **`ffmpeg-next`** (simpler static-ish bundling, DIY A/V clock sync) | Hardware-accelerated video playback (`MP4`, `MOV`, `ProRes`, `MKV`, `HEVC`), frame upload to `wgpu::Texture`, thumbnail poster extraction |
-| **Fallback Transcode (`M5`)** | System/bundled `ffmpeg` + `ffprobe` CLI or `ffmpeg-next` | Optional background transcode to H.264 MP4 for ultra-heavy ProRes/raw camera clips |
+| **Video Decode (`crates/infra`, `crates/stage`)** | the `ffmpeg` program through a pipe (chosen 2026-12-27, D31) | `infra::video_reader` decodes on the processor and sends RGBA pictures, `stage::video` shows each at its time, `infra::media_still` makes the thumbnail posters |
+| **Fallback Transcode (`M5`)** | the `ffmpeg` and `ffprobe` programs | Optional background transcode to H.264 MP4 for ultra-heavy ProRes/raw camera clips |
 | **Audio (`crates/audio`)** | `cpal`, decoded by `ffmpeg` (chosen 2026-12-26, D30) | Single Control-owned audio engine: gain-ramp fades, crossfades, output device routing (`M34.1`) |
 | **LAN Remote (`crates/remote-server`)** | `axum` (HTTP + WebSocket), `tokio`, `qrcode` | PIN-gated LAN phone remote serving minimal static `remote-web/` SPA |
 | **Broadcast I/O (`crates/io`, Phase 8)** | NDI SDK FFI, `midir`, `rosc` | NDI output (`M34`), bi-directional MIDI/OSC (`M35`) |
 
 ### Video Backend Absolute + / - (`crates/stage`)
+
+The two crates that were compared before `M0`. Neither is used (D31).
 
 - **`gstreamer-rs`**
   - **Absolute +**: Built-in hardware decode (`D3D11` / `VAAPI` / `VideoToolbox`), A/V clock synchronization, seek/loop/in-out trim (`M32`), and live capture (`M20`) pipelines out of the box.
@@ -160,14 +162,15 @@ Regardless of which UI crate is chosen in the Pre-`M0` Gate, all business logic,
 
 ---
 
-## 6. Pre-`M0` Decision Gate (Required Before Scaffolding `M0`)
+## 6. Pre-`M0` Decision Gate (Closed)
 
-Before running `cargo init` or creating `Cargo.toml` for `M0`, lock these two choices:
+Both choices are made:
 
-1. **Desktop UI Crate (`crates/ui`)**:
-   - [ ] **Option A — Slint (`wgpu` + Skia)** *(Recommended)*
+1. **Desktop UI Crate (`crates/ui`)**: Slint 1.19.1, chosen 2026-12-15 ([PHASES.md](PHASES.md), Phase Gate Review log).
+   - [x] **Option A — Slint (`wgpu` + Skia)** *(Recommended)*
    - [ ] **Option B — Iced (`wgpu`)** *(100% pure Rust)*
    - [ ] **Option C — GPUI + `gpui-component`** *(Studio chrome & docking first; accept Windows/video risk)*
-2. **Video Decode Backend (`crates/stage`)**:
+2. **Video Decode Backend (`crates/stage`)**: neither option below. `ffmpeg.exe` decodes and sends the pictures through a pipe
+   (`infra::video_reader`), chosen 2026-12-27 (D31 in [DECISIONS.md](../history/DECISIONS.md)).
    - [ ] **Option A — `gstreamer-rs`** *(Built-in hardware decode, A/V clock, and media pipeline; heavier runtime installer bundling)*
    - [ ] **Option B — `ffmpeg-next` + `crates/audio`** *(Single FFmpeg dependency shared with `M5` probe/transcode; custom playback clock & GPU upload loop)*

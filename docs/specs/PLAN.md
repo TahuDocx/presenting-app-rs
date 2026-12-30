@@ -9,23 +9,23 @@ This plan adapts **`presenting-app`** into **`presenting-app-rs`** — an **open
 | Area | `presenting-app` (Electron/TS) | `presenting-app-rs` (Native Rust) |
 |---|---|---|
 | **Runtime & Shell** | Bundled Chromium + Node.js (`electron-vite`) | **Native OS windows + shared 1920×1080 Skia Stage Renderer**; zero WebView or Chromium runtime (`~50–120 MB` RSS, sub-second cold start) |
-| **Language & UI** | TypeScript + React 19 + Radix UI + Zustand | **100% Rust Cargo workspace** (`core` → `infra` → `services`/`stage`/`audio` → `ui` → `app`); **`crates/ui` toolkit TBD** at Pre-`M0` Gate ([STACK_COMPARISON.md](STACK_COMPARISON.md)) |
+| **Language & UI** | TypeScript + React 19 + Radix UI + Zustand | **100% Rust Cargo workspace** (`core` → `infra` → `services`/`stage`/`audio` → `ui` → `app`); **`crates/ui` is built with Slint** ([STACK_COMPARISON.md](STACK_COMPARISON.md)) |
 | **OS target** | Cross-platform Win/Mac/Linux in MVP | **Cross-platform in MVP** (built Windows-first, verified & packaged natively for **Windows, macOS, and Linux** in `M42`) |
 | **Desktop UX & menus** | Lockdown over Chromium + portaled React menus | **Native custom dark studio chrome** (integrated dark titlebar + menubar, **dark studio-token context menus everywhere** incl. inputs, zero accidental chrome text selection, zero web-shell quirks) |
 | **Design source of truth** | Offline design file + `tokens.css` | **The implemented `../presenting-app` React app** (`tokens.css` + views), mirrored into a **Rust/UI theme module** |
 | **Workspace layout** | ProPresenter 7 studio layout (`M1`) → dockable (`M38.2`) | **Same ProPresenter 7 studio layout (`M1`) → dockable & floating OS panels (`M38.2`)** via `PanelRegistry` |
-| **Media & FFmpeg** | Chromium `<video>` + mandatory `ffmpeg-static` transcode for MOV/HEVC | **Native hardware-accelerated video → `wgpu::Texture`** (`gstreamer-rs` or `ffmpeg-next`, locked at Pre-`M0` Gate) + optional background FFmpeg transcode (`M5`) for ultra-heavy ProRes/camera clips |
+| **Media & FFmpeg** | Chromium `<video>` + mandatory `ffmpeg-static` transcode for MOV/HEVC | **The `ffmpeg` program decodes video and sends the pictures through a pipe** (D31) + optional background FFmpeg transcode (`M5`) for ultra-heavy ProRes/camera clips |
 | **Fonts & Bibles** | `.woff2` font suite + `better-sqlite3` under Electron ABI | **Bundled `.ttf`/`.otf` presentation font suite** + **`rusqlite` (`bundled` SQLite + FTS5)** with zero ABI mismatch + pre-built `kjv.sqlite` / `web.sqlite` |
 | **Broadcast I/O (`M34`–`M35`)** | Deferred `napi-rs` Rust addons inside Node | **First-class native Rust** (`crates/io`: NDI SDK FFI, `midir`, `rosc`) and native GPU stage shaders (`M31` keystone, `M32.1` motion) |
 | **`M37` Web/URL layer** | Native Chromium iframe/webviews | **Caveat**: requires optional embedded WebView (`wry` / CEF) or stays deferred/omitted in pure-native builds |
 
 ---
 
-## Pre-`M0` Decision Gate (Mandatory Before Coding `M0`)
+## Pre-`M0` Decision Gate (Closed)
 
-Before scaffolding `Cargo.toml` or `crates/*`:
-1. Lock **`crates/ui` toolkit** from [STACK_COMPARISON.md](STACK_COMPARISON.md) (**Slint `wgpu`+Skia** recommended, **Iced `wgpu`**, or **GPUI + `gpui-component`**).
-2. Lock **`crates/stage` video decode backend** (**`gstreamer-rs`** or **`ffmpeg-next`**).
+Both choices are made ([STACK_COMPARISON.md](STACK_COMPARISON.md), section 6):
+1. **`crates/ui` toolkit**: Slint 1.19.1 (2026-12-15).
+2. **Video decode backend**: the `ffmpeg` program through a pipe (2026-12-27, D31), in place of `gstreamer-rs` or `ffmpeg-next`.
 
 ---
 
@@ -122,7 +122,7 @@ Tags: **[Core / MVP]** (included in the first release cut), **[Deferred]** (post
 
 ### D. Media & Native Video Pipeline
 - **[Core / MVP]** Reference original files (`media.json`); **⚠ out-of-folder badge** vs `settings.media_folder` + right-click "Copy into Media Folder".
-- **[Core / MVP]** **Native probe + hardware playback (`M5`)**: probe imported media via `crates/infra::media_probe`; native video pipeline (`gstreamer-rs` / `ffmpeg-next`) decodes MP4, WebM, MOV, ProRes, MKV, HEVC, and AVI directly onto GPU `wgpu::Texture`s; optional background FFmpeg transcode → H.264 MP4 (`Transcode to MP4…`) remains available for ultra-heavy camera/ProRes clips with progress feedback.
+- **[Core / MVP]** **Native probe + playback (`M5`)**: probe imported media via `crates/infra::media_probe`; the `ffmpeg` program decodes MP4, WebM, MOV, ProRes, MKV, HEVC, and AVI and sends the pictures through a pipe (`infra::video_reader`, D31); optional background FFmpeg transcode → H.264 MP4 (`Transcode to MP4…`) remains available for ultra-heavy camera/ProRes clips with progress feedback.
 - **[Core / MVP]** Media Bin preview (thumbnails, scrubbable muted preview strip, audio waveform/icon) before presenting; image/video → background layer; audio → audio layer.
 - **[Deferred — M32]** **Video transport on output** (play/pause/seek, **in/out trim points**, loop, speed, scrub strip).
 - **[Online/Late — M41]** Online stock media (e.g., Pexels) browse + download.
@@ -219,7 +219,7 @@ presenting-app-rs/
     stage/                           # Rank 2: shared 1920x1080 Skia frame renderer + text shaping; video frames and shaders later
     io/                              # Rank 2 (Phase 8): native NDI FFI, MIDI (midir), OSC (rosc)
     remote-server/                   # Rank 3: axum HTTP + WebSocket LAN server + PIN auth + QR
-    ui/                              # Rank 3 (toolkit TBD): lib, 22 primitives, stage_host, state, PanelRegistry panels, views
+    ui/                              # Rank 3 (Slint): lib, 22 primitives, stage_host, state, PanelRegistry panels, views
     app/                             # Rank 4: binary root, single-instance, 2-phase init, OS window routing, AppState hub
   remote-web/                        # Minimal static browser SPA served by remote-server (shares JSON/WS schema only)
 ```

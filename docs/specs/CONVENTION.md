@@ -5,7 +5,7 @@ Mechanical coding conventions for **`presenting-app-rs`** — Rust naming, comme
 - Crate graph & layer ranks ("what imports what"): [DEPENDENCIES.md](DEPENDENCIES.md)
 - Visual & interaction system: [DESIGN.md](DESIGN.md)
 
-**Stack**: **100% Rust** Cargo workspace (`core`, `infra`, `services`, `audio`, `stage`, `io`, `remote-server`, `ui` *[toolkit TBD]*, `app`), plus a tiny static browser SPA (`remote-web/`) for the LAN phone remote. **Never fight `rustfmt` or `clippy`** — when formatting disagrees with prose, `rustfmt` wins.
+**Stack**: **100% Rust** Cargo workspace (`core`, `infra`, `services`, `audio`, `stage`, `io`, `remote-server`, `ui` *[Slint]*, `app`), plus a tiny static browser SPA (`remote-web/`) for the LAN phone remote. **Never fight `rustfmt` or `clippy`** — when formatting disagrees with prose, `rustfmt` wins.
 
 ---
 

@@ -1,8 +1,8 @@
 # DECISIONS.md
 
-Distilled pre-`M0` architectural and design decision ledger carried over from `./presenting-app/docs/history/` (`PLAN-pre-m0-decisions.md`, `DOCS_REVIEW.md`, `PLAN-design-fixes.md`, `AAR-design-fixes.md`) and adapted for **`presenting-app-rs`** (Native Rust + `wgpu` Stage + UI Toolkit TBD).
+Distilled pre-`M0` architectural and design decision ledger carried over from `./presenting-app/docs/history/` (`PLAN-pre-m0-decisions.md`, `DOCS_REVIEW.md`, `PLAN-design-fixes.md`, `AAR-design-fixes.md`) and adapted for **`presenting-app-rs`** (Native Rust + Skia Stage + Slint UI).
 
-- Stack comparison & pending Pre-`M0` UI choice: [STACK_COMPARISON.md](../specs/STACK_COMPARISON.md)
+- Stack comparison & the choices made (Slint for the UI, `ffmpeg` for video): [STACK_COMPARISON.md](../specs/STACK_COMPARISON.md)
 - Authoritative specs: [PLAN.md](../specs/PLAN.md), [DESIGN.md](../specs/DESIGN.md), [DEPENDENCIES.md](../specs/DEPENDENCIES.md), [CONVENTION.md](../specs/CONVENTION.md)
 
 ---

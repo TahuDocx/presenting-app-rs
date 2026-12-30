@@ -2082,3 +2082,26 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: section types and shortcuts work the same way in M33.4.
 - **Positives / What Went Well**: agy's archive already listed `messages.json`, because it had read the plan.
 - **Next Steps**: checked by the user on 2026-12-30 (M14-1 to M14-6).
+
+## 2026-12-30 08:10 (docs: the stack that was chosen)
+
+- **Category**: Docs
+- **Feature / Function**: `AGENTS.md` (`Stack` line, items 1 and 2 of the reading list), section 6 of `STACK_COMPARISON.md`.
+- **Problem / Request**: both files still said that the UI toolkit and the video decoder were to be decided. User: correct them.
+- **Goal**: an agent that reads `AGENTS.md` first gets the stack that is in the code.
+- **Details**:
+  - `AGENTS.md` names Slint (pinned in `Cargo.toml`) and `ffmpeg.exe` for sound and video (D30, D31). Items 1 and 2 no longer speak of
+    the time before `M0`.
+  - Section 6 is closed: Slint is ticked (2026-12-15). For video neither option is ticked, because D31 uses `ffmpeg.exe` through a pipe.
+  - Section 5 names the `ffmpeg` program for video and for the transcode; the comparison of the two crates stays, marked as not used.
+  - The head of `DECISIONS.md` (lines 3 and 5) names Slint, Skia and `ffmpeg` in place of "TBD" and "pending".
+  - The same facts are corrected in `README.md`, `PLAN.md`, `DESIGN.md`, `CONVENTION.md` and `DEPENDENCIES.md`. `README.md` also said
+    that the project had not started, that `wgpu` draws the stage and that `kira` plays sound (D29, D30); it no longer does.
+  - Checked against `Cargo.toml`, `DECISIONS.md`, `PHASES.md` and `crates/infra/src/{video_reader,media_probe,media_still}.rs`. Files
+    touched: `README.md`, `AGENTS.md`, `docs/specs/{STACK_COMPARISON,PLAN,DESIGN,CONVENTION,DEPENDENCIES}.md`,
+    `docs/history/DECISIONS.md`, `docs/tracking/WORKLOG.md`.
+- **Gaps Still Existing**: the milestone texts still describe a `wgpu` stage or video decoded by hardware: `PLAN.md` (250, 329, 414),
+  `PHASES.md` (39, 42, 55, 104), `PRODUCT.md` (41) and `STATUS.md` (20).
+- **Why the Gap**: they are the specs of milestones, so a change there is a change of the plan and needs the user's decision.
+- **Positives / What Went Well**: D30, D31 and the Phase Gate log already recorded both choices, so nothing had to be guessed.
+- **Next Steps**: ask the user whether to update those places too.

@@ -2,14 +2,14 @@
 
 Open-source (`GPL-3.0`), offline-first, cross-platform (**Windows, macOS, Linux**), **native Rust** ProPresenter/FreeShow-class **church presentation studio**.
 
-**Stack**: **100% Rust Cargo Workspace** (`core`, `infra`, `services`, `audio`, `stage`, `io`, `remote-server`, `ui`, `app`), shared `1920×1080` **Skia Stage Renderer**, **`rusqlite`** (bundled SQLite + FTS5), native video decode + optional FFmpeg fallback, UI/design tracked from the implemented React app [`../presenting-app`](../presenting-app), and a minimal static `remote-web/` SPA for LAN phones. **`crates/ui` toolkit & video decode crate are TBD** until the Pre-`M0` Decision Gate in [STACK_COMPARISON.md](docs/specs/STACK_COMPARISON.md).
+**Stack**: **100% Rust Cargo Workspace** (`core`, `infra`, `services`, `audio`, `stage`, `io`, `remote-server`, `ui`, `app`), shared `1920×1080` **Skia Stage Renderer**, **`rusqlite`** (bundled SQLite + FTS5), sound and video decoded by `ffmpeg.exe` (D30, D31 in [DECISIONS.md](docs/history/DECISIONS.md)), UI/design tracked from the implemented React app [`../presenting-app`](../presenting-app), and a minimal static `remote-web/` SPA for LAN phones. **`crates/ui` is built with Slint**, pinned in [Cargo.toml](Cargo.toml); the options that were compared are in [STACK_COMPARISON.md](docs/specs/STACK_COMPARISON.md).
 
 ---
 
 ## Read Before Writing Any Code
 
-1. [STACK_COMPARISON.md](docs/specs/STACK_COMPARISON.md) — UI crate & video backend trade-offs (must lock before `M0`).
-2. [STATUS.md](docs/tracking/STATUS.md) — what's done and which milestone is next (`Pre-M0 Gate → M0`).
+1. [STACK_COMPARISON.md](docs/specs/STACK_COMPARISON.md) — UI crate & video backend trade-offs, and what was chosen (section 6).
+2. [STATUS.md](docs/tracking/STATUS.md) — what's done and which milestone is next (its `Next` heading).
 3. [PLAN.md](docs/specs/PLAN.md) — authoritative build plan (`M0`–`M44`). **Build strictly in milestone order**; read the target milestone's full spec before coding.
 4. [PHASES.md](docs/specs/PHASES.md) — phase-by-phase goals, verification gates, non-focus boundaries, and **Phase Gate Review** log.
 5. [DESIGN.md](docs/specs/DESIGN.md) — visual tokens, ProPresenter-style layout, dark context-menu rules, and the `../presenting-app` reference workflow.
