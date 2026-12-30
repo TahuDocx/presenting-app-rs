@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
+Last run: 2026-12-30 (M14, running message) — whole workspace: **1600 passed, 0 failed** over 221 test programs (`text_fields` corrected and run again on its own); clippy clean.
+
+Previous run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
 
 Previous run: 2026-12-29 (M13, countdown on the Output) — whole workspace: **1526 passed, 0 failed** over 211 test programs; clippy clean.
 
@@ -238,6 +240,14 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M13-2** Set the countdown to `0:10` and start it. At the end `00:00` blinks on the Output, the Stage window and in the `Timers` tab until `Reset`. With an `End message` that text stands still instead. With `Overrun` it counts on in red below zero.
 - [x] **M13-3** Switch `Out` on for `Pre-Service` and `System Clock`, then `Clear All` (`Ctrl/Cmd+K`): both go, and both `Out` buttons are off. `F1` (or `Out`) brings back only the countdown. In the Inspector, tab `Overlays`, the row `Countdown` runs with it, reads `Live`, and its `Clear` takes the countdown away.
 
+### M14 — Running Message `[manual]`
+- [x] **M14-1** Bottom tab `Messages`: `+ New Message`, type a title, `Enter`, type the message, `Enter`, `Show`. The title stops at 40 characters. The box of a long message grows downward line by line; `Show` and `Save` stay at the top. The title stands in the list and nowhere else: not on the Output, the Stage window or the phone. With the Output open the text runs from right to left at the bottom, over a slide and over a playing video, without jerks. Try `Top`, `Static` and the three speeds while it shows: a new speed goes on from the same place. `Hide` fades it out. The Stage window shows the text as `SPEAKER CUE`.
+- [x] **M14-2** Show a message, then `Clear All` (`Ctrl/Cmd+K`): it goes and its button reads `Show` again. `Show` brings it back, the slide stays cleared. `Black` and `Logo` hide it; it runs on afterwards.
+- [x] **M14-3** Save three messages, change one, delete one (right-click, it asks first), restart the app: the list is right. Make a backup, delete a message, restore the backup: it is there again.
+- [x] **M14-4** On a real phone, tab `Control`: after the first `Show` there is a row `MESSAGE` with the text. Its button hides and shows the message, on the Output too.
+- [x] **M14-5** `+ New Message` and choose `Top` before writing anything: no error, the row is called `New message` and its `Show` is off. Write a text: `Save` lights up, saves, and goes dark again. Right-click the row: `Delete…` is there and asks first.
+- [x] **M14-6** Under the message stand three lists in one row: `Position`, `Motion`, `Speed`. Each opens fully inside the window and changes the message, also while it shows. With `Static` the list `Speed` is off. Choose another message: the lists show its values.
+
 ### M15 — Instant Full-Text Search (SQLite FTS5) `[manual]`
 - [x] **M15-1** In `cargo run -p presenting-app`, press `/` or `Ctrl/Cmd+F` outside text inputs to focus the library search bar (never opening browser find), search songs by a phrase inside the **lyric body** (not the title) and with/without diacritics (`kasih` vs `kásih`), verify sub-50ms filtering with title matches ranked ahead of lyric-only matches, switch to `Presentations` and search by text inside a slide, then open `File ▸ Settings… ▸ General` and click `Rebuild Search Index` to confirm the rebuild toast completes cleanly.
 - [x] **M15-2** Enable Wireless Phone Remote (`M18`/`M19`), open the `Song` tab (or `+ Song` modal) on a phone/browser, and type a lyric-only phrase to confirm phone remote song search now returns matches by lyric body via FTS5.
@@ -272,5 +282,5 @@ Updated 2026-12-29. Open problems in what is built are in [KNOWN_ISSUES.md](KNOW
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
 - **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
-- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M14` (Running-message ticker), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M15`, `M18`, `M19` and `M33.4` are built (`M33.4` manual checks pending).
+- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M14`, `M15`, `M18`, `M19` and `M33.4` are built (`M33.4` manual checks pending).
 - **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

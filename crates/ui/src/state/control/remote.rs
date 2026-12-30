@@ -178,6 +178,7 @@ impl ControlState {
           self.reset_timer_by_id(be, Some(timer_id));
         }
       }
+      RemoteCommand::MessageToggle => self.toggle_last_message(be),
       RemoteCommand::SetSongArrangement { slug, arrangement } => {
         self.remote_set_song_arrangement(be, slug, arrangement.as_deref());
       }

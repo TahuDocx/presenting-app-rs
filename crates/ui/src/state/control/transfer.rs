@@ -181,6 +181,7 @@ impl ControlState {
     self.load_playlists(be);
     self.load_templates(be);
     self.load_stage_layouts(be);
+    self.load_messages(be);
 
     if let Some(pl_id) = imported.imported_playlist_id.as_deref() {
       self.open_playlist(be, pl_id);

@@ -153,6 +153,9 @@ impl ControlState {
       }
       DangerAction::RemoveMedia { media_id } => self.remove_media(be, &media_id),
       DangerAction::DeletePlaylist { id } => self.delete_playlist(be, &id),
+      DangerAction::DeleteMessage { id } => {
+        let _ = self.delete_message(be, &id);
+      }
       DangerAction::ResetShortcuts => self.reset_shortcuts(be),
       DangerAction::OverrideLibraryLock => {
         let _ = self.override_library_lock(be);

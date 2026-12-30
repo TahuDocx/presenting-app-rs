@@ -15,7 +15,7 @@ use presenting_ui::state::toasts::ToastTone;
 use serde_json::{Value, json};
 use support::FakeBackend;
 
-const LOAD: [&str; 14] = [
+const LOAD: [&str; 15] = [
   "getSettings",
   "getShortcuts",
   "getSectionTypes",
@@ -27,6 +27,7 @@ const LOAD: [&str; 14] = [
   "listPlaylists",
   "listDisplays",
   "listStageLayouts",
+  "listMessages",
   "getLibraryLockStatus",
   "getRemoteStatus",
   "listFonts",
@@ -136,6 +137,7 @@ fn script_all(
     json!({"playlists": playlists, "corruptCount": 0}),
   );
   be.ok("listDisplays", json!([]));
+  be.ok("listMessages", json!([]));
   be.ok(
     "listStageLayouts",
     json!({"layouts": [serde_json::to_value(default_stage_layout()).unwrap()], "corrupt": []}),

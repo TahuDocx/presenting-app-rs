@@ -31,6 +31,7 @@ impl ports::app::AppPort for NoBackend {}
 impl ports::backup::BackupPort for NoBackend {}
 impl ports::bible::BiblePort for NoBackend {}
 impl ports::layouts::LayoutsPort for NoBackend {}
+impl ports::messages::MessagesPort for NoBackend {}
 impl ports::library::LibraryPort for NoBackend {}
 impl ports::media::MediaPort for NoBackend {}
 impl ports::output::OutputPort for NoBackend {}

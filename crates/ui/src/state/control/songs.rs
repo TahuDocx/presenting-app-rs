@@ -403,6 +403,9 @@ impl ControlState {
         }
       }
     }
+    if change.paths.iter().any(|path| path == "messages.json") {
+      self.load_messages(be);
+    }
     if !change.kinds.contains(&LibraryChangeKind::Songs) {
       return;
     }

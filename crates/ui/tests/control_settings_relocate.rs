@@ -49,6 +49,7 @@ fn queue_ok_replies(be: &FakeBackend, ctl: &ControlState) {
   );
   be.ok("listPlaylists", json!({"playlists": [], "corruptCount": 0}));
   be.ok("listTemplates", json!({"templates": [], "corrupt": []}));
+  be.ok("listMessages", json!([]));
 }
 
 #[test]
@@ -83,6 +84,7 @@ fn control_settings_relocate_ok() {
       "listTemplates",
     ]
   );
+  assert_eq!(be.calls_to("listMessages").len(), 1);
   assert_eq!(
     be.calls_to("relocateLibraryFolder"),
     vec![json!(["D:/Lib"])]

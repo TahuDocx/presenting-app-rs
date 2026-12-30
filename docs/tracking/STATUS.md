@@ -13,6 +13,8 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 
 - `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
 
+- `M14` (running message: `messages.json`, Messages tab, message bar of the output, phone switch) signed off 2026-12-30 (`M14-1`..`M14-6`).
+
 - `M0-1`..`M0-4` all signed off 2026-12-15.
 - Staged UI-first frontend (`M0.2` tokens/fonts/icons/22 primitives/gallery + 1-to-1 Electron Show-Mode Layout v2, Edit Mode Slide & Template, and Stage Mode views with pure-UI mock data) automated gates + real `1440×900` Skia screenshot verified 2026-12-15 ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)). Zero backend logic wired yet.
 - `M0.1` remainder: `crates/stage` `wgpu` compositor (Slint `unstable-wgpu-30` texture import), `OutputState` broadcast hub, dev harness.

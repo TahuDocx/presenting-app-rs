@@ -18,9 +18,10 @@ import { BinBibleTab } from "./bin_bible.slint";
 import { BinAudioTab } from "./bin_audio.slint";
 import { BinTemplatesTab } from "./bin_templates.slint";
 import { BinTimersTab, TimersBridge } from "./bin_timers.slint";
+import { BinMessagesTab, MessagesBridge } from "./bin_messages.slint";
 
 export component BottomBinPanel inherits Rectangle {
-  in-out property <int> active-tab: 0; // 0=Songs, 1=Presentations, 2=Media, 3=Bible, 4=Audio, 5=Templates, 6=Timers
+  in-out property <int> active-tab: 0; // 0=Songs, 1=Presentations, 2=Media, 3=Bible, 4=Audio, 5=Templates, 6=Timers, 7=Messages
   in-out property <bool> collapsed: false;
   in property <length> expanded-height: 248px;
 
@@ -42,6 +43,7 @@ export component BottomBinPanel inherits Rectangle {
   callback bible-context-menu(int, length, length);
   callback template-context-menu(int, length, length);
   callback timer-context-menu(int, length, length);
+  callback message-context-menu(int, length, length);
   callback input-context-menu(length, length);
 
   height: root.collapsed ? 34px : root.expanded-height;
@@ -62,7 +64,7 @@ export component BottomBinPanel inherits Rectangle {
         spacing: 8px;
 
         UiTabs {
-          items: ["Songs", "Presentations", "Media", "Bible", "Audio", "Templates", "Timers"];
+          items: ["Songs", "Presentations", "Media", "Bible", "Audio", "Templates", "Timers", "Messages"];
           active-index <=> root.active-tab;
           variant: "underline";
           tab-padding-x: 4px; // React .ui-tabs-trigger[underline]: padding 0 4px (beats the 2 px studio override)
@@ -175,6 +177,19 @@ export component BottomBinPanel inherits Rectangle {
           }
         }
 
+        // Messages (M14, not in React): built like the Songs actions
+        if root.active-tab == 7: HorizontalLayout {
+          spacing: 8px;
+          Text {
+            text: MessagesBridge.rows.length + (MessagesBridge.rows.length == 1 ? " message" : " messages");
+            font-family: Tokens.font-ui;
+            font-size: Tokens.font-size-12;
+            color: Tokens.text-muted;
+            vertical-alignment: center;
+          }
+          UiButton { y: 5px; height: 24px; pad-x: 10px; label-px: 11px; text: "+ New Message"; variant: "primary"; size: "sm"; disabled: MessagesBridge.read-only; clicked => { MessagesBridge.new-clicked(); } }
+        }
+
         UiIconButton {
           y: 4px;
           size: "sm";
@@ -255,6 +270,13 @@ export component BottomBinPanel inherits Rectangle {
         height: parent.height;
         timers: root.timers;
         timer-context-menu(idx, x, y) => { root.timer-context-menu(idx, x, y); }
+        input-context-menu(x, y) => { root.input-context-menu(x, y); }
+      }
+
+      if root.active-tab == 7: BinMessagesTab {
+        width: parent.width;
+        height: parent.height;
+        message-context-menu(idx, x, y) => { root.message-context-menu(idx, x, y); }
         input-context-menu(x, y) => { root.input-context-menu(x, y); }
       }
     }

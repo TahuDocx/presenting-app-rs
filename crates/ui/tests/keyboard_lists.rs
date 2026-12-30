@@ -12,9 +12,9 @@ use std::time::Duration;
 use i_slint_backend_testing::ElementHandle;
 use presenting_ui::{
   BibleBridge, BibleVerseData, ControlHandle, ControlWindow, DeckCardData, EditBridge,
-  EditLayerData, MediaBridge, MediaCardData, PresBridge, ServiceBridge, ServiceItemData, SideRow,
-  SlideCardData, SongRowData, SongsBridge, TemplateCardData, TemplatesBridge, TimerRowData,
-  TimersBridge,
+  EditLayerData, MediaBridge, MediaCardData, MessageRowData, MessagesBridge, PresBridge,
+  ServiceBridge, ServiceItemData, SideRow, SlideCardData, SongRowData, SongsBridge,
+  TemplateCardData, TemplatesBridge, TimerRowData, TimersBridge,
 };
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, LogicalSize, ModelRc, SharedString, VecModel};
@@ -405,6 +405,25 @@ fn templates_and_timers_choose_with_enter() {
   tab_to(&window, "Row 0");
   taps(&window, &[Key::DownArrow, Key::Return]);
   assert_eq!(calls.take(), [("timer", 1)]);
+}
+
+#[test]
+fn the_messages_choose_with_enter() {
+  let (window, calls) = open(7);
+  let bridge = window.global::<MessagesBridge>();
+  bridge.set_rows(rows(30, |text| MessageRowData {
+    text,
+    ..MessageRowData::default()
+  }));
+  bridge.on_row_clicked(log(&calls, "message"));
+  settle();
+  tab_to(&window, "Row 0");
+  taps(
+    &window,
+    &[Key::DownArrow, Key::Return, Key::End, Key::Return],
+  );
+  assert_eq!(calls.take(), [("message", 1), ("message", 29)]);
+  assert!(is_on(&window, "Row 29"), "the list scrolls with it");
 }
 
 #[test]

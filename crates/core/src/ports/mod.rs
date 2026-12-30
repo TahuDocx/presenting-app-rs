@@ -11,6 +11,7 @@ pub mod bible;
 pub mod layouts;
 pub mod library;
 pub mod media;
+pub mod messages;
 pub mod output;
 pub mod playlists;
 pub mod presentations;
@@ -41,6 +42,7 @@ pub trait Backend:
   + media::MediaPort
   + playlists::PlaylistsPort
   + layouts::LayoutsPort
+  + messages::MessagesPort
   + templates::TemplatesPort
   + backup::BackupPort
   + remote::RemotePort
@@ -58,6 +60,7 @@ impl<T> Backend for T where
     + media::MediaPort
     + playlists::PlaylistsPort
     + layouts::LayoutsPort
+    + messages::MessagesPort
     + templates::TemplatesPort
     + backup::BackupPort
     + remote::RemotePort
@@ -88,6 +91,7 @@ mod tests {
   impl super::media::MediaPort for Fake {}
   impl super::playlists::PlaylistsPort for Fake {}
   impl super::layouts::LayoutsPort for Fake {}
+  impl super::messages::MessagesPort for Fake {}
   impl super::templates::TemplatesPort for Fake {}
   impl super::backup::BackupPort for Fake {}
   impl super::remote::RemotePort for Fake {}

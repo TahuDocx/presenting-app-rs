@@ -105,6 +105,9 @@ pub(super) const FRAME_TIME: Duration = Duration::from_millis(16);
 /// How long a new picture waits for a window that is not drawn, for example a minimized one.
 const PATIENCE: Duration = Duration::from_millis(250);
 
+/// How long the preview waits for the Output to draw. A covered Output is never drawn.
+const GIVE_WAY: Duration = Duration::from_millis(40);
+
 /// Whether a window has drawn the last picture it got. Without waiting, a busy window falls some
 /// pictures behind: nobody sees those, and they hold every buffer.
 #[derive(Default)]
@@ -142,8 +145,38 @@ impl Pace {
   }
 
   fn is_waiting(&self, now_ms: i64) -> bool {
+    self.waits_less_than(PATIENCE, now_ms)
+  }
+
+  /// True when the last picture is not drawn yet and was sent less than `time` ago.
+  fn waits_less_than(&self, time: Duration, now_ms: i64) -> bool {
     let sent_ms = self.sent_ms.get();
-    sent_ms.is_some_and(|sent_ms| now_ms - sent_ms < PATIENCE.as_millis() as i64)
+    sent_ms.is_some_and(|sent_ms| now_ms - sent_ms < time.as_millis() as i64)
+  }
+}
+
+/// Who may draw: while both windows move, the preview takes every second picture. Drawing Control costs
+/// more time than the picture itself, and Windows drew it two or three times for each Output picture.
+#[derive(Default)]
+struct Turns {
+  /// Output pictures since the last one of the preview.
+  output: u32,
+}
+
+impl Turns {
+  /// Notes whether the Output got a picture.
+  fn count(&mut self, is_new: bool) {
+    self.output += u32::from(is_new);
+  }
+
+  /// True while the preview has to leave the time to the Output.
+  fn is_held(&self, output: &Pace, now_ms: i64) -> bool {
+    self.output < 2 && output.waits_less_than(GIVE_WAY, now_ms)
+  }
+
+  /// The preview got its picture.
+  fn start_again(&mut self) {
+    self.output = 0;
   }
 }
 
@@ -157,18 +190,19 @@ struct Screen {
 }
 
 impl Screen {
-  /// The picture to show now at `width` pixels, or `None` to keep the last one.
+  /// The picture to show now at `width` pixels, or `None` to keep the last one. A held change is not lost.
   fn next(
     &mut self,
     host: &mut dyn StageRenderHost,
     now_ms: i64,
     width: u32,
     is_due: bool,
+    is_held: bool,
   ) -> Option<Image> {
     let was_behind = self.pace.is_behind.get();
     let is_behind = width > 0 && (was_behind || is_due || width != self.width);
     self.width = width;
-    if !is_behind || self.pace.is_waiting(now_ms) {
+    if !is_behind || is_held || self.pace.is_waiting(now_ms) {
       self.pace.is_behind.set(is_behind);
       return None;
     }
@@ -184,6 +218,7 @@ pub(super) struct PreviewStage {
   host: Box<dyn StageRenderHost>,
   preview: Screen,
   output: Option<(slint::Weak<DisplayWindow>, Screen)>,
+  turns: Turns,
   /// Clock of the fades: the system clock can jump.
   start: Instant,
   /// Runs only while something moves.
@@ -196,6 +231,7 @@ impl PreviewStage {
       host,
       preview: Screen::default(),
       output: None,
+      turns: Turns::default(),
       start: Instant::now(),
       timer: Timer::default(),
     }
@@ -245,14 +281,19 @@ impl PreviewStage {
     self.host.set_state(output);
     let is_due = self.host.needs_frame(now_ms); // asked once: the first picture answers it
     let host = self.host.as_mut();
+    let mut is_held = false;
     if let Some((window, screen)) = output_window {
       screen.pace.watch(window.window(), again);
-      if let Some(picture) = screen.next(host, now_ms, output_width, is_due) {
+      let picture = screen.next(host, now_ms, output_width, is_due, false);
+      self.turns.count(picture.is_some());
+      if let Some(picture) = picture {
         window.set_frame(picture);
       }
+      is_held = self.turns.is_held(&screen.pace, now_ms);
     }
     self.preview.pace.watch(window.window(), again);
-    if let Some(picture) = self.preview.next(host, now_ms, width, is_due) {
+    if let Some(picture) = self.preview.next(host, now_ms, width, is_due, is_held) {
+      self.turns.start_again();
       bridge.set_frame(picture);
     }
   }
@@ -297,7 +338,7 @@ impl TextWindow {
     let is_due = host.needs_frame(now_ms);
     let width = fitting_width(window.window().size());
     self.screen.pace.watch(window.window(), again);
-    if let Some(picture) = self.screen.next(host, now_ms, width, is_due) {
+    if let Some(picture) = self.screen.next(host, now_ms, width, is_due, false) {
       window.set_frame(picture);
     }
     let is_behind = self.screen.pace.is_behind.get();
@@ -478,7 +519,10 @@ mod tests {
     let mut screen = Screen::default();
     screen.pace.is_watched = true;
     let was_drawn = Rc::clone(&screen.pace.sent_ms);
-    let mut next = |now, width, is_due| screen.next(&mut host, now, width, is_due).is_some();
+    let mut next = |now, width, is_due| {
+      let picture = screen.next(&mut host, now, width, is_due, false);
+      picture.is_some()
+    };
 
     assert!(next(0, 32, false), "the first picture");
     assert!(!next(16, 32, true), "the window has not drawn it yet");
@@ -499,6 +543,56 @@ mod tests {
     assert!(next(516, 32, false));
     assert_eq!(host.0, [0, 48, 80, 330, 516]);
     assert!(!screen.pace.is_behind.get());
+  }
+
+  /// Both windows, asked every 16 ms while something moves; `draws` is false for a covered Output.
+  /// Gives the times of the pictures for the Output and for the preview.
+  fn both(times: &[(i64, bool)], draws: bool) -> (Vec<i64>, Vec<i64>) {
+    let (mut for_output, mut for_preview) = (FakeStage::default(), FakeStage::default());
+    let (mut output, mut preview) = (Screen::default(), Screen::default());
+    output.pace.is_watched = true;
+    preview.pace.is_watched = true;
+    let mut turns = Turns::default();
+    for (now, is_due) in times {
+      let picture = output.next(&mut for_output, *now, 64, *is_due, false);
+      turns.count(picture.is_some());
+      let is_held = turns.is_held(&output.pace, *now);
+      if preview
+        .next(&mut for_preview, *now, 32, *is_due, is_held)
+        .is_some()
+      {
+        turns.start_again();
+        preview.pace.sent_ms.set(None);
+      }
+      if draws {
+        output.pace.sent_ms.set(None); // drawn before the next look
+      }
+    }
+    (for_output.0, for_preview.0)
+  }
+
+  #[test]
+  fn the_preview_takes_every_second_picture_while_the_output_moves() {
+    let moving: Vec<_> = (0..10).map(|look| (look * 16, true)).collect();
+    let (output, preview) = both(&moving, true);
+    assert_eq!(output.len(), 10);
+    assert_eq!(preview, [16, 48, 80, 112, 144]);
+  }
+
+  #[test]
+  fn the_preview_still_gets_the_last_change() {
+    let once = [(0, true), (16, false), (32, false), (48, false)];
+    let (output, preview) = both(&once, true);
+    assert_eq!(output, [0]);
+    assert_eq!(preview, [16], "at the next look, and only once");
+  }
+
+  #[test]
+  fn a_covered_output_does_not_hold_the_preview_up() {
+    let moving: Vec<_> = (0..20).map(|look| (look * 16, true)).collect();
+    let (output, preview) = both(&moving, false);
+    assert_eq!(output, [0, 256]);
+    assert!(preview.len() >= 14, "{preview:?}");
   }
 
   #[test]

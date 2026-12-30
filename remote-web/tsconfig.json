@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "react": ["../../presenting-app/node_modules/@types/react"],
+      "react/*": ["../../presenting-app/node_modules/@types/react/*"],
+      "react-dom/*": ["../../presenting-app/node_modules/@types/react-dom/*"],
+      "@tabler/icons-react/icons/*": ["../../presenting-app/node_modules/@tabler/icons-react/dist/icon.d.mts"]
+    }
+  },
+  "include": ["src/**/*"]
+}

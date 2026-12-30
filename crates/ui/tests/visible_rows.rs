@@ -10,8 +10,8 @@ use std::time::Duration;
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use presenting_ui::{
   BackupBridge, BackupRow, ControlWindow, DeckCardData, EditBridge, EditThumbData, MediaCardData,
-  ServiceItemData, SlideCardData, SlideGroupData, SlidesBridge, SongRowData, TemplateCardData,
-  UiContextMenuItem, UiSubmenuItem,
+  MessageRowData, MessagesBridge, ServiceItemData, SlideCardData, SlideGroupData, SlidesBridge,
+  SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
 };
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
@@ -139,6 +139,18 @@ fn visible_rows_songs() {
   };
   let open = |w: &ControlWindow| w.set_active_bottom_tab(0);
   check("songs", row, open, |w, rows, _| w.set_songs(rows));
+}
+
+#[test]
+fn visible_rows_messages() {
+  let row = |text| MessageRowData {
+    text,
+    ..MessageRowData::default()
+  };
+  let open = |w: &ControlWindow| w.set_active_bottom_tab(7);
+  check("messages", row, open, |w, rows, _| {
+    w.global::<MessagesBridge>().set_rows(rows);
+  });
 }
 
 #[test]

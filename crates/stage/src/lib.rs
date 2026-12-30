@@ -15,5 +15,6 @@ pub mod service_video;
 pub mod stage_display;
 pub mod surface;
 pub mod text;
+mod ticker;
 pub mod video;
 pub mod video_layer;

@@ -139,6 +139,7 @@ export component UiTextInput inherits VerticalLayout {
 
       Rectangle {
         horizontal-stretch: 1;
+        min-width: 0px; // else a long text makes the field wider than its place
         clip: true;
 
         if root.text == "" && root.placeholder != "": Text {
@@ -152,8 +153,19 @@ export component UiTextInput inherits VerticalLayout {
         }
 
         input := MenuTextInput {
-          width: parent.width;
+          // A text wider than the field moves with the cursor; without the cursor its start shows.
+          private property <length> scrolled: 0px;
+          x: self.has-focus ? min(0px, max(parent.width - self.width, self.scrolled)) : 0px;
+          width: max(parent.width, self.preferred-width + self.text-cursor-width);
           height: parent.height;
+          single-line: true;
+          cursor-position-changed(at) => {
+            if (at.x + self.scrolled < 0px) {
+              self.scrolled = -at.x;
+            } else if (at.x + self.scrolled > parent.width - self.text-cursor-width) {
+              self.scrolled = parent.width - self.text-cursor-width - at.x;
+            }
+          }
           text <=> root.text;
           font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
           font-size: root.text-px;
@@ -189,12 +201,19 @@ export component UiTextarea inherits VerticalLayout {
   in-out property <string> text: "";
   in property <string> placeholder: "";
   in property <length> box-height: 76px;
+  // Height that shows the whole text. A box that grows sets box-height from it; its width must not depend on its height.
+  out property <length> text-height: area.preferred-height + 2 * root.pad-y;
+  in property <bool> enter-accepts: false; // Enter calls accepted() and adds no line
   in property <length> text-px: 12px; // React edit-mode inspector textarea uses 13 px
   in property <string> text-family: Tokens.font-ui;
   in property <length> pad-x: 8px;
   in property <length> pad-y: 6px;
   forward-focus: area; // lets a dialog call focus() on the field
   out property <bool> has-focus: area.has-focus;
+  public function select-all() {
+    area.select-all();
+  }
+  callback accepted();
   callback edited(string);
   callback context-menu-requested(length, length);
 
@@ -257,6 +276,13 @@ export component UiTextarea inherits VerticalLayout {
         } else if (at.y + 1.5 * root.text-px + 2 * root.pad-y + scroll.content-y > scroll.height) {
           scroll.content-y = max(scroll.height - scroll.content-height, scroll.height - at.y - 1.5 * root.text-px - 2 * root.pad-y);
         }
+      }
+      key-pressed(event) => {
+        if (root.enter-accepts && event.text == Key.Return) {
+          root.accepted();
+          return accept;
+        }
+        return reject;
       }
       single-line: false;
       wrap: word-wrap;

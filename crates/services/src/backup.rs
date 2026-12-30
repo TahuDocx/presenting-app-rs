@@ -27,12 +27,13 @@ const CANONICAL_SUBDIRS: [&str; 6] = [
   "confidencelayouts",
 ];
 
-/// Library root files packed into a backup (React `CANONICAL_ROOT_FILES`).
-const CANONICAL_ROOT_FILES: [&str; 4] = [
+/// Library root files packed into a backup (React `CANONICAL_ROOT_FILES`, and our `messages.json`).
+const CANONICAL_ROOT_FILES: [&str; 5] = [
   "settings.library.json",
   "sectiontypes.json",
   "shortcuts.json",
   "media.json",
+  "messages.json",
 ];
 
 /// File-name prefix of automatic (rotating) backups.

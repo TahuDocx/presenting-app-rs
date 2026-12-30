@@ -55,6 +55,7 @@ fn wsparse_service_and_timer_commands() {
     json!({"type": "addSong", "slug": "amazing-grace"}),
     json!({"type": "timerStartPause", "timerId": "timer-countdown"}),
     json!({"type": "timerReset", "timerId": "timer-countdown"}),
+    json!({"type": "messageToggle"}),
   ] {
     assert_eq!(command(same.clone()), Some(same));
   }

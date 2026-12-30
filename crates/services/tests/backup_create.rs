@@ -80,6 +80,7 @@ fn seed_library(paths: &DataPaths) {
     r#"{"schemaVersion":1,"bindings":{}}"#,
   )
   .unwrap();
+  fs::write(&paths.messages_file, r#"{"schemaVersion":1,"messages":[]}"#).unwrap();
   fs::write(
     &paths.media_file,
     r#"{"schemaVersion":1,"collections":[],"items":[]}"#,
@@ -148,6 +149,7 @@ fn backup_create_canonical_only() {
     "sectiontypes.json",
     "shortcuts.json",
     "media.json",
+    "messages.json",
   ] {
     assert!(names.iter().any(|n| n == expected), "missing {expected}");
   }

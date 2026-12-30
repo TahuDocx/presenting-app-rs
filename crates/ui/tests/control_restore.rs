@@ -61,6 +61,7 @@ fn script_loaders(be: &FakeBackend, ctl: &ControlState) {
   be.ok("listPlaylists", json!({"playlists": [], "corruptCount": 0}));
   be.ok("listTemplates", json!({"templates": [], "corrupt": []}));
   be.ok("listStageLayouts", json!({"layouts": [], "corrupt": []}));
+  be.ok("listMessages", json!([]));
 }
 
 fn timer_labels(ctl: &ControlState) -> Vec<String> {
@@ -131,7 +132,7 @@ fn control_restore_ok() {
     .filter(|name| name != "broadcastOutput")
     .collect();
   assert_eq!(
-    requests[..10].to_vec(),
+    requests[..11].to_vec(),
     vec![
       "restoreBackup",
       "getSettings",
@@ -143,6 +144,7 @@ fn control_restore_ok() {
       "listPlaylists",
       "listTemplates",
       "listStageLayouts",
+      "listMessages",
     ]
   );
 }

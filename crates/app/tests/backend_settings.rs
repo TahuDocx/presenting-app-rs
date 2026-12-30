@@ -3,6 +3,8 @@
 
 mod support;
 
+use presenting_core::messages::SavedMessage;
+use presenting_core::ports::messages::MessagesPort;
 use presenting_core::ports::output::OutputPort;
 use presenting_core::ports::settings::SettingsPort;
 use presenting_core::shortcuts::ShortcutArrowPreset;
@@ -67,6 +69,10 @@ fn appsettings_section_types_and_shortcuts() {
   let left_right = be.reset_shortcuts(None).unwrap();
   assert_ne!(left_right, up_down);
   assert_eq!(be.save_shortcuts(&up_down).unwrap(), up_down);
+  assert_eq!(be.list_messages().unwrap(), []);
+  let messages = vec![SavedMessage::new("msg-1")];
+  assert_eq!(be.save_messages(&messages).unwrap(), messages);
+  assert_eq!(be.list_messages().unwrap(), messages);
 }
 
 #[test]
@@ -75,6 +81,7 @@ fn appsettings_locked_library_refuses_library_writes() {
   let be = &*fx.backend;
   assert_locked(be.save_library_settings(&json!({ "accent": "#112233" })));
   assert_locked(be.save_section_types(&[]));
+  assert_locked(be.save_messages(&[]));
   assert_locked(be.save_shortcuts(&be.get_shortcuts().unwrap()));
   assert_locked(be.reset_shortcuts(None));
   be.save_machine_settings(&json!({ "safeAreaPct": 7 }))

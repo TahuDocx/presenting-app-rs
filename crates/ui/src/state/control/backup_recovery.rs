@@ -173,6 +173,7 @@ impl ControlState {
     self.load_playlists(be);
     self.load_templates(be);
     self.load_stage_layouts(be);
+    self.load_messages(be);
 
     self.status_message = format!("Restored backup ({} files)", restored.restored_files);
     let detail = format!(

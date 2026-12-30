@@ -50,6 +50,8 @@ pub struct DataPaths {
   pub section_types_file: PathBuf,
   /// `<library>/shortcuts.json`.
   pub shortcuts_file: PathBuf,
+  /// `<library>/messages.json`.
+  pub messages_file: PathBuf,
   /// `<app_data>/session.recovery.json`.
   pub recovery_file: PathBuf,
 }
@@ -130,6 +132,7 @@ pub fn resolve_data_paths(
     library_lock: lib.join("library.lock"),
     section_types_file: lib.join("sectiontypes.json"),
     shortcuts_file: lib.join("shortcuts.json"),
+    messages_file: lib.join("messages.json"),
     recovery_file: app.join("session.recovery.json"),
     library_dir,
     app_data_dir: app_data,

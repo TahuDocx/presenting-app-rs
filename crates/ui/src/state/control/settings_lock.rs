@@ -188,6 +188,7 @@ impl ControlState {
     self.load_media(be);
     self.load_playlists(be);
     self.load_templates(be);
+    self.load_messages(be);
     true
   }
 

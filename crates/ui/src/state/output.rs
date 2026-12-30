@@ -6,8 +6,8 @@ use presenting_core::ports::output::OutputPort;
 use presenting_core::types::{
   AudioStatus, BackgroundPriority, BackgroundSource, BackgroundSpec, InitialOutputMode,
   LayerClearedFlags, OutputDeckArrangement, OutputDeckSection, OutputState, ShowState,
-  SlideContent, StageLayout, Template, TimerState, VideoPlaybackState, create_initial_output_state,
-  extract_slide_background,
+  SlideContent, StageLayout, Template, TickerState, TimerState, VideoPlaybackState,
+  create_initial_output_state, extract_slide_background,
 };
 
 /// Screen override target for [`OutputStore::toggle_screen_override`] and [`OutputStore::set_screen_override`].
@@ -363,6 +363,21 @@ impl OutputStore {
   pub fn set_timers(&mut self, be: &dyn OutputPort, timers: Vec<TimerState>) {
     self.set_output(be, |state| {
       state.timers = timers;
+    });
+  }
+
+  /// Sets or removes the message; a clear of its layer stays.
+  pub fn set_message(&mut self, be: &dyn OutputPort, message: Option<TickerState>) {
+    self.set_output(be, |state| {
+      state.message = message;
+    });
+  }
+
+  /// Shows `message` and takes back a clear of the message layer, in one broadcast.
+  pub fn show_message(&mut self, be: &dyn OutputPort, message: TickerState) {
+    self.set_output(be, |state| {
+      state.message = Some(message);
+      state.cleared.message = false;
     });
   }
 

@@ -98,6 +98,8 @@ export component UiSelect inherits Rectangle {
   in property <bool> compact: true;
   in property <length> text-px: 12px; // option text size (React edit-mode inspector selects use 13 px)
   in property <length> pad-x: 8px; // left padding of the option text
+  in property <bool> disabled: false; // shows its option, but does not open
+  in property <bool> opens-up: false; // for a field near the bottom: a list without room covers its field
   callback changed(int);
 
   private property <length> row-step: 27px; // 26 px row and 1 px gap
@@ -109,8 +111,10 @@ export component UiSelect inherits Rectangle {
   border-width: 1px;
   background: trig-touch.has-hover ? Tokens.bg-hover : Tokens.bg-surface;
   border-color: trig-touch.has-hover ? Tokens.border-strong : Tokens.border-default;
+  opacity: root.disabled ? 0.45 : 1.0;
 
   UiFocus {
+    enabled: !root.disabled;
     steps: true;
     step-x: false;
     activated => { dropdown.show(); }
@@ -144,13 +148,14 @@ export component UiSelect inherits Rectangle {
   }
 
   trig-touch := TouchArea {
+    enabled: !root.disabled;
     mouse-cursor: pointer;
     clicked => { dropdown.show(); }
   }
 
   dropdown := PopupWindow {
     x: 0px;
-    y: root.height + 4px;
+    y: root.opens-up ? -self.height - 4px : root.height + 4px;
     width: max(root.width, 160px);
     height: min(root.rows-height, 328px); // without it Slint places the list as if all rows were on screen
 

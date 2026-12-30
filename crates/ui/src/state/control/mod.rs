@@ -13,6 +13,7 @@ use presenting_core::group_colors::{SectionTypeDef, default_section_types};
 use presenting_core::library_types::BackupArchiveInfo;
 use presenting_core::lock::{LibraryLockStatus, LockState};
 use presenting_core::media::{MediaItem, MediaTranscodeProgress};
+use presenting_core::messages::SavedMessage;
 use presenting_core::recovery::RecoverySessionSnapshot;
 use presenting_core::remote_model::RemoteServerStatus;
 use presenting_core::service::{ServicePlaylist, ServicePlaylistSummary};
@@ -43,6 +44,7 @@ mod edit_draft;
 mod init_shortcuts;
 mod live_deck;
 mod media;
+mod messages;
 mod modals;
 mod playlist_save;
 mod presentations;
@@ -207,6 +209,11 @@ pub enum DangerAction {
   /// `deletePlaylist(id)` (ServicePanel).
   DeletePlaylist {
     /// Playlist id.
+    id: String,
+  },
+  /// Delete a saved message (Messages tab).
+  DeleteMessage {
+    /// Message id.
     id: String,
   },
   /// `resetShortcuts()` (ShortcutsModal, SettingsModal).
@@ -400,6 +407,14 @@ pub struct ControlState {
   pub output_locked: bool,
   /// `sectionTypes`.
   pub section_types: Vec<SectionTypeDef>,
+  /// The saved messages of the Messages tab.
+  pub messages: Vec<SavedMessage>,
+  /// False after `messages.json` could not be read: then it is not saved over.
+  pub(crate) messages_readable: bool,
+  /// Id of the message that the Messages tab edits.
+  pub(crate) selected_message_id: Option<String>,
+  /// Id of the saved message that the output got last.
+  pub(crate) sent_message_id: Option<String>,
   /// `songs`.
   pub songs: Vec<SongSummary>,
   /// `activeSongSlug`.
@@ -569,6 +584,10 @@ impl ControlState {
       selected_slide_index: None,
       output_locked: false,
       section_types: default_section_types(),
+      messages: Vec::new(),
+      messages_readable: true,
+      selected_message_id: None,
+      sent_message_id: None,
       songs: Vec::new(),
       active_song_slug: None,
       active_song: None,
@@ -702,9 +721,9 @@ mod tests {
     use crate::state::history::HistoryCommand;
     use presenting_core::ports::{
       app::AppPort, backup::BackupPort, bible::BiblePort, layouts::LayoutsPort,
-      library::LibraryPort, media::MediaPort, output::OutputPort, playlists::PlaylistsPort,
-      presentations::PresentationsPort, remote::RemotePort, settings::SettingsPort,
-      songs::SongsPort, templates::TemplatesPort,
+      library::LibraryPort, media::MediaPort, messages::MessagesPort, output::OutputPort,
+      playlists::PlaylistsPort, presentations::PresentationsPort, remote::RemotePort,
+      settings::SettingsPort, songs::SongsPort, templates::TemplatesPort,
     };
     struct Quiet;
     impl AppPort for Quiet {}
@@ -713,6 +732,7 @@ mod tests {
     impl LayoutsPort for Quiet {}
     impl LibraryPort for Quiet {}
     impl MediaPort for Quiet {}
+    impl MessagesPort for Quiet {}
     impl OutputPort for Quiet {}
     impl PlaylistsPort for Quiet {}
     impl PresentationsPort for Quiet {}

@@ -413,6 +413,24 @@ mod layouts_impl {
   }
 }
 
+mod messages_impl {
+  use serde_json::json;
+
+  use super::super::FakeBackend;
+  use presenting_core::error::AppResult;
+  use presenting_core::messages::SavedMessage;
+  use presenting_core::ports::messages::MessagesPort;
+
+  impl MessagesPort for FakeBackend {
+    fn list_messages(&self) -> AppResult<Vec<SavedMessage>> {
+      self.answer("listMessages", json!([]))
+    }
+    fn save_messages(&self, messages: &[SavedMessage]) -> AppResult<Vec<SavedMessage>> {
+      self.answer("saveMessages", json!([messages]))
+    }
+  }
+}
+
 mod templates_impl {
   use serde_json::json;
 

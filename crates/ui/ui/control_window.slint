@@ -48,6 +48,7 @@ export { DisplayWindow } from "./display_window.slint";
 export { DragBridge } from "./drag.slint";
 export { TemplatesBridge }
 export { TimersBridge } from "./panels/bin_timers.slint";
+export { MessageRowData, MessagesBridge } from "./panels/bin_messages.slint";
 export { BibleBridge } from "./panels/bin_bible.slint";
 export { InspectorBridge } from "./panels/inspector_panel.slint";
 export { PreviewBridge } from "./panels/preview_panel.slint";
@@ -665,7 +666,7 @@ export component ControlWindow inherits Window {
             }
           }
 
-          // Edge-to-edge collapsible Bottom Bin (7 tabs)
+          // Edge-to-edge collapsible Bottom Bin (8 tabs)
           bottom-bin := BottomBinPanel {
             active-tab <=> root.active-bottom-tab;
             collapsed <=> root.bottom-bin-collapsed;
@@ -682,6 +683,7 @@ export component ControlWindow inherits Window {
             bible-context-menu(idx, x, y) => { root.open-context-menu(x, y, "bible", idx); }
             template-context-menu(idx, x, y) => { root.open-context-menu(x, y, "template", idx); }
             timer-context-menu(idx, x, y) => { root.open-context-menu(x, y, "timer", idx); }
+            message-context-menu(idx, x, y) => { root.open-context-menu(x, y, "message", idx); }
             input-context-menu(x, y) => { root.open-context-menu(x, y, "input", -1); }
           }
         }

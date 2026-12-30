@@ -2047,3 +2047,38 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: Sandbox blocks sibling `../presenting-app` directory and `tasklist`; manual checks require human operator.
 - **Positives / What Went Well**: All 14 new M33.4 tests (unit, service, UI binding, E2E) passed on first green run; `cargo fmt --check` and `cargo clippy -j 1 --workspace --all-targets -- -D warnings` both clean.
 - **Next Steps**: User runs `M33.4-1`..`M33.4-3` (and verifies those 6 sandbox-blocked tests outside sandbox if desired); proceed to `M12` once confirmed.
+
+## 2026-12-29 (M14: the running message)
+
+- **Category**: Feature, Test
+- **Feature / Function**: message bar of the stage renderer, `messages.json`, Messages tab, phone page (M14, D39).
+- **Problem / Request**: User: start M14 after agy's M33.4, with all proposals of the plan.
+- **Goal**: write a message once, show it still or running over slides and videos, and show or hide it from the phone.
+- **Details**:
+  - Before the first change the whole check ran on agy's commit `b5356d5`: 1540 passed, 0 failed. The 6 failures in its log came from its
+    sandbox only.
+  - `stage/src/ticker.rs` lays a text out once and then only moves it; `output_diff` does not count a new speed as a change of the layer.
+  - `services/src/messages.rs` keeps the list. A damaged file is reported and never written over.
+  - `ui/src/state/control/messages.rs`, `ui/src/bind/messages.rs`, `bin_messages.slint`: the tab. One Tab stop, and only the rows on
+    screen are built.
+  - A title for every message (user, after the first hand-over): it names the row in the list and stays in Control. Files without titles
+    still load; such a row shows its text.
+  - The user found that a long message pushed its field out of the pane. The fault was in `UiTextInput`, so every one-line field had it,
+    also `End message` in Timers. The field now keeps its size, moves with the cursor and shows the start of the text when it is left
+    (`ui/tests/text_fields.rs`).
+  - User: limit the title, and let the box of a long message grow downward. A title stops at 40 characters while it is typed; a longer one
+    in the file is cut. The message box wraps and grows with its text, `Enter` saves; `Show` and `Save` stand in the top line, where a
+    long message cannot push them away.
+  - User: no error for a message without a text, `Save` in place of `Delete…`. An empty message is a draft now: it is saved, its `Show` is
+    off, and one that shows goes when its text is emptied. `Save` is on only while something is not saved. Deleting is in the row menu.
+  - User: one row of lists in place of two rows of buttons: `Position`, `Motion`, `Speed`. `UiSelect` got `disabled` for it (read-only
+    library; `Speed` of a static message) and `opens-up`: below, the list of `Speed` had no room and covered its own field.
+  - `remote-web/` holds the source of the phone page. An unchanged build gave React's files byte for byte; then the row MESSAGE came in.
+  - Measured in the development build at 1920 px with `app/examples/ticker_check.rs` and a drawing probe: a picture takes 3 ms to draw. The
+    Output first got only 37 pictures a second over a slide and 23 over a video, because Control was drawn two or three times for each of
+    them. Now the preview takes every second picture while both move (`Turns` in `ui/src/bind/preview.rs`): 55 and 50 a second, 64 with
+    Control minimized. The rule holds for service videos and fades too; those were not measured again.
+- **Gaps Still Existing**: a transfer with `Merge` takes the newer `messages.json` as a whole; it does not join two lists.
+- **Why the Gap**: section types and shortcuts work the same way in M33.4.
+- **Positives / What Went Well**: agy's archive already listed `messages.json`, because it had read the plan.
+- **Next Steps**: checked by the user on 2026-12-30 (M14-1 to M14-6).

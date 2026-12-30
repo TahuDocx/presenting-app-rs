@@ -68,6 +68,7 @@ impl ControlState {
       self.output.set_timers(be, self.timers.clone());
     }
     self.load_stage_layouts(be);
+    self.load_messages(be);
     self.load_library_lock_status(be);
     self.load_remote_status(be);
     self.load_font_catalog(be);

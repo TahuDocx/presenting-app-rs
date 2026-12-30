@@ -1,0 +1,356 @@
+// ui/panels/bin_messages.slint -- Bottom Bin Messages tab: saved messages and the message bar of the output (M14).
+// Layer: ui  Rank: 5 (composes primitives/* and Tokens)
+
+import { Tokens } from "../tokens.slint";
+import { FocusRing, UiBadge, UiButton, UiEmptyState, UiListFocus, UiSelect, UiTextInput, UiTextarea, UiVScroll } from "../primitives/mod.slint";
+
+// One saved message.
+export struct MessageRowData {
+  title: string, // seen only in Control; may be empty
+  text: string,
+  place: string, // "Bottom · Scroll"
+  is-live: bool, // it can be seen on the output
+  is-empty: bool, // no text yet: it cannot be shown
+  is-selected: bool,
+}
+
+// Messages tab <-> Rust.
+export global MessagesBridge {
+  in property <[MessageRowData]> rows: [];
+  in property <int> selected-index: -1;
+  in property <bool> read-only: false;
+  // The selected message.
+  in-out property <string> title-draft: "";
+  in-out property <string> text-draft: "";
+  in property <string> saved-title: ""; // what the two fields were last saved with
+  in property <string> saved-text: "";
+  // Two-way: a list writes the choice here, and Rust writes back what was saved.
+  in-out property <int> place-index: 0; // 0=Bottom, 1=Top
+  in-out property <int> mode-index: 0; // 0=Scroll, 1=Static
+  in-out property <int> speed-index: 1; // 0=Slow, 1=Normal, 2=Fast
+  in property <bool> live: false;
+  // Set by Rust after a new message; the title field takes the focus and clears it.
+  in-out property <bool> title-wanted: false;
+
+  // The title without what is over its limit.
+  pure callback limited-title(string) -> string;
+  limited-title(title) => { title }
+
+  callback new-clicked();
+  callback row-clicked(int);
+  callback row-show-clicked(int);
+  callback text-accepted(); // Enter in one of the two fields
+  callback place-chosen(int);
+  callback mode-chosen(int);
+  callback speed-chosen(int);
+  callback show-clicked();
+  callback save-clicked();
+}
+
+// A name before a field or a list.
+component RowLabel inherits Text {
+  width: 60px;
+  font-family: Tokens.font-ui;
+  font-size: 12px;
+  color: Tokens.text-muted;
+  vertical-alignment: center;
+}
+
+// One of the lists that share a row in equal parts. The row stands near the bottom of the window.
+component ChoiceList inherits UiSelect {
+  opens-up: true;
+  horizontal-stretch: 1;
+  preferred-width: 0px;
+  min-width: 84px;
+}
+
+export component BinMessagesTab inherits Rectangle {
+  callback message-context-menu(int, length, length);
+  callback input-context-menu(length, length);
+
+  background: Tokens.bg-base;
+
+  // As wide as the pane of the Timers tab.
+  private property <length> pane-w: max(360px, root.width / 2.35);
+  private property <length> row-h: 44px;
+  private property <length> step: 50px; // a row and the gap below it
+
+  // Left: the saved messages
+  Rectangle {
+    x: 0px;
+    width: root.width - root.pane-w;
+    height: root.height;
+
+    if MessagesBridge.rows.length == 0: UiEmptyState {
+      width: parent.width;
+      height: parent.height;
+      title: "No messages";
+      description: "Write a message once, then show it at the top or bottom of the output.";
+      action-label: MessagesBridge.read-only ? "" : "New Message";
+      action-clicked => { MessagesBridge.new-clicked(); }
+    }
+
+    list := UiVScroll {
+      classic: true;
+      width: parent.width - 1px;
+      height: parent.height;
+      content-h: 8px * 2 + MessagesBridge.rows.length * root.step - 6px;
+
+      // Under the rows; their buttons keep their own Tab stops.
+      keys := UiListFocus {
+        count: MessagesBridge.rows.length;
+        start: MessagesBridge.selected-index;
+        row-x: 10px;
+        row-y: 8px + self.current * root.step;
+        row-w: list.inner-width - 20px;
+        row-h: root.row-h;
+        view-y: list.scroll-y;
+        view-h: list.height;
+        scroll-to(y) => { list.scroll-to(y); }
+        activated(idx) => { MessagesBridge.row-clicked(idx); }
+      }
+
+      if keys.has-focus && keys.count > 0: FocusRing {
+        z: 1;
+        x: keys.row-x;
+        y: keys.row-y;
+        width: keys.row-w;
+        height: keys.row-h;
+        border-radius: Tokens.radius-md;
+      }
+
+      // Only the rows on screen exist.
+      private property <int> first-row: max(0, floor((list.scroll-y - 8px) / root.step));
+      private property <int> rows-on-screen: ceil(list.height / root.step) + 1;
+
+      for slot in max(0, min(list.rows-on-screen, MessagesBridge.rows.length - list.first-row)): Rectangle {
+        private property <int> idx: list.first-row + slot;
+        private property <MessageRowData> message: MessagesBridge.rows[idx];
+        x: 10px;
+        y: 8px + idx * root.step;
+        width: list.inner-width - 20px;
+        height: root.row-h;
+        border-radius: Tokens.radius-md;
+        border-width: 1px;
+        background: message.is-live ? Tokens.accent-subtle : (message.is-selected ? Tokens.select-bg : (row-t.has-hover ? Tokens.bg-hover : Tokens.bg-surface));
+        border-color: message.is-live ? Tokens.accent-default : (message.is-selected ? Tokens.select-border : Tokens.border-subtle);
+
+        // The button is a child, so it gets its own clicks.
+        row-t := TouchArea {
+          mouse-cursor: pointer;
+          clicked => {
+            keys.current = idx;
+            MessagesBridge.row-clicked(idx);
+          }
+          pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+              root.message-context-menu(idx, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+          }
+
+          HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 10px;
+            spacing: 10px;
+
+            // The title names the row, the text follows it; without a title the text is the name.
+            if message.title != "": Text {
+              horizontal-stretch: 0;
+              max-width: row-t.width * 0.4;
+              text: message.title;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-13;
+              font-weight: 600;
+              color: Tokens.text-primary;
+              vertical-alignment: center;
+              overflow: elide;
+            }
+            Text {
+              horizontal-stretch: 1;
+              preferred-width: 0px;
+              text: message.text;
+              font-family: Tokens.font-ui;
+              font-size: message.title == "" ? Tokens.font-size-13 : Tokens.font-size-12;
+              font-weight: message.title == "" ? 600 : 400;
+              color: message.title == "" ? Tokens.text-primary : Tokens.text-secondary;
+              vertical-alignment: center;
+              overflow: elide;
+            }
+            Text {
+              text: message.place;
+              font-family: Tokens.font-ui;
+              font-size: Tokens.font-size-11;
+              color: Tokens.text-muted;
+              vertical-alignment: center;
+            }
+            UiButton {
+              y: (parent.height - self.height) / 2;
+              width: 52px;
+              height: 24px;
+              pad-x: 8px;
+              label-px: 11px;
+              text: message.is-live ? "Hide" : "Show";
+              variant: "secondary";
+              size: "sm";
+              disabled: message.is-empty;
+              active: message.is-live;
+              active-tone: "accent-subtle";
+              clicked => { MessagesBridge.row-show-clicked(idx); }
+            }
+          }
+        }
+      }
+    }
+
+    Rectangle {
+      x: parent.width - 1px;
+      width: 1px;
+      background: Tokens.border-subtle;
+    }
+  }
+
+  // Right: the selected message
+  if MessagesBridge.selected-index >= 0: Rectangle {
+    x: root.width - root.pane-w;
+    width: root.pane-w;
+    height: root.height;
+
+    // After the click that asked for it has given the keyboard to the window.
+    Timer {
+      interval: 1ms;
+      running: MessagesBridge.title-wanted;
+      triggered => {
+        MessagesBridge.title-wanted = false;
+        title-field.focus();
+        title-field.select-all();
+      }
+    }
+
+    UiVScroll {
+      classic: true;
+      drags: false; // the mouse selects text
+      width: parent.width;
+      height: parent.height;
+      content-h: pane-col.preferred-height;
+
+      pane-col := VerticalLayout {
+        x: 0px;
+        width: parent.width - 15px; // always without the bar: the height of the message depends on it
+        height: self.preferred-height;
+        // Up to three lines of message fit the default height of the bin without scrolling.
+        padding: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 7px;
+        alignment: start;
+
+        // The buttons stand here, where a long message cannot push them away.
+        HorizontalLayout {
+          height: 26px;
+          spacing: 8px;
+          Text {
+            horizontal-stretch: 1;
+            text: "EDIT MESSAGE";
+            font-family: Tokens.font-ui;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: Tokens.text-secondary;
+            vertical-alignment: center;
+          }
+          UiBadge {
+            horizontal-stretch: 0;
+            y: (parent.height - self.height) / 2;
+            height: 19px;
+            pad-x: 7px;
+            text: MessagesBridge.live ? "Live" : "Off";
+            tone: MessagesBridge.live ? "accent" : "neutral";
+          }
+          UiButton {
+            width: 96px;
+            text: MessagesBridge.live ? "Hide" : "Show";
+            variant: "primary";
+            size: "sm";
+            disabled: MessagesBridge.text-draft == "" && !MessagesBridge.live;
+            clicked => { MessagesBridge.show-clicked(); }
+          }
+          UiButton {
+            width: 76px;
+            text: "Save";
+            variant: "secondary";
+            size: "sm";
+            // Off when all is saved. To delete a message, right-click its row.
+            disabled: MessagesBridge.read-only
+              || (MessagesBridge.title-draft == MessagesBridge.saved-title && MessagesBridge.text-draft == MessagesBridge.saved-text);
+            clicked => { MessagesBridge.save-clicked(); }
+          }
+        }
+
+        HorizontalLayout {
+          spacing: 6px;
+          RowLabel { text: "Title"; }
+          title-field := UiTextInput {
+            field-height: 32px;
+            text-px: 13px;
+            placeholder: "Only seen in Control, at most 40 characters";
+            text <=> MessagesBridge.title-draft;
+            edited(title) => { MessagesBridge.title-draft = MessagesBridge.limited-title(title); }
+            accepted => {
+              MessagesBridge.text-accepted();
+              text-field.focus();
+              text-field.select-all();
+            }
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+        }
+
+        HorizontalLayout {
+          spacing: 6px;
+          VerticalLayout {
+            alignment: start;
+            RowLabel { height: 32px; text: "Message"; }
+          }
+          text-field := UiTextarea {
+            box-height: max(32px, self.text-height); // grows with its text
+            pad-y: 8px;
+            text-px: 13px;
+            enter-accepts: true;
+            placeholder: "Shown on the output";
+            text <=> MessagesBridge.text-draft;
+            accepted => { MessagesBridge.text-accepted(); }
+            context-menu-requested(x, y) => { root.input-context-menu(x, y); }
+          }
+        }
+
+        // As wide as the fields above.
+        HorizontalLayout {
+          height: 26px;
+          spacing: 6px;
+          RowLabel { text: "Position"; }
+          ChoiceList {
+            options: ["Bottom", "Top"];
+            selected-index <=> MessagesBridge.place-index;
+            disabled: MessagesBridge.read-only;
+            changed(index) => { MessagesBridge.place-chosen(index); }
+          }
+          Rectangle { width: 6px; }
+          RowLabel { width: self.preferred-width; text: "Motion"; }
+          ChoiceList {
+            options: ["Scroll", "Static"];
+            selected-index <=> MessagesBridge.mode-index;
+            disabled: MessagesBridge.read-only;
+            changed(index) => { MessagesBridge.mode-chosen(index); }
+          }
+          Rectangle { width: 6px; }
+          RowLabel { width: self.preferred-width; text: "Speed"; }
+          ChoiceList {
+            options: ["Slow", "Normal", "Fast"];
+            selected-index <=> MessagesBridge.speed-index;
+            disabled: MessagesBridge.read-only || MessagesBridge.mode-index == 1; // a static message has no speed
+            changed(index) => { MessagesBridge.speed-chosen(index); }
+          }
+        }
+      }
+    }
+  }
+}

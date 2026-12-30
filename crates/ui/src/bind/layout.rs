@@ -17,7 +17,7 @@ use crate::state::control::ControlState;
 use crate::{ControlWindow, MediaBridge};
 
 /// Bottom tabs in display order.
-const TABS: [(BottomBinTabId, &str); 7] = [
+const TABS: [(BottomBinTabId, &str); 8] = [
   (BottomBinTabId::Songs, "songs"),
   (BottomBinTabId::Presentations, "presentations"),
   (BottomBinTabId::Media, "media"),
@@ -25,6 +25,7 @@ const TABS: [(BottomBinTabId, &str); 7] = [
   (BottomBinTabId::Audio, "audio"),
   (BottomBinTabId::Templates, "templates"),
   (BottomBinTabId::Timers, "timers"),
+  (BottomBinTabId::Messages, "messages"),
 ];
 
 /// Connect the window's `layout-changed` callback.

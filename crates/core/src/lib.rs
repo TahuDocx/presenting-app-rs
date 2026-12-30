@@ -18,6 +18,7 @@ pub mod library_types;
 pub mod lock;
 pub mod lyrics;
 pub mod media;
+pub mod messages;
 pub mod migrate;
 pub mod output_diff;
 pub mod portable_paths;

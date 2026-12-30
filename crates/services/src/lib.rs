@@ -6,6 +6,7 @@ pub mod backup;
 pub mod bible;
 pub mod confidence_layouts;
 pub mod media;
+pub mod messages;
 pub mod playlists;
 pub mod presentations;
 pub mod recovery;

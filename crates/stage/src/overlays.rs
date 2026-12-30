@@ -34,20 +34,20 @@ const BLINK_LOW: f32 = 0.25;
 const ONE_LINE: f32 = 1_000_000.0;
 
 /// CSS of one kind of overlay box.
-struct BoxStyle {
+pub(crate) struct BoxStyle {
   family: &'static str,
   size: f32,
   weight: f32,
   /// Height of a line in pixels: Chromium's `line-height: normal` for this font and size.
   line: f32,
-  padding: (f32, f32),
+  pub(crate) padding: (f32, f32),
   radius: f32,
-  fill: Color,
+  pub(crate) fill: Color,
   color: Color,
   align: TextAlign,
 }
 
-const MESSAGE: BoxStyle = BoxStyle {
+pub(crate) const MESSAGE: BoxStyle = BoxStyle {
   family: DEFAULT_FAMILY,
   size: 40.0,
   weight: 600.0,
@@ -152,27 +152,36 @@ pub(crate) fn display(timer: &TimerState, clock: &WallClock) -> FormattedTimerDi
   format_timer_clock(timer, epoch_ms, utc_offset_minutes, style)
 }
 
-/// `text` in `style`: as wide as its longest line, wrapped at `max_width`.
-fn lay_out(tools: &mut Tools, style: &BoxStyle, text: &str, max_width: f32) -> (f32, Paragraph) {
-  let look = TextLook {
+/// Font and colour of `style`.
+fn look_of(style: &BoxStyle) -> TextLook {
+  TextLook {
     family: style.family.to_string(),
     weight: style.weight,
     color: style.color,
     align: style.align,
     line_height: style.line / style.size,
     ..TextLook::new(&TextStyle::default(), f64::from(style.size))
-  };
-  let one_line = TextLook {
+  }
+}
+
+/// `text` in `style` on one line, and its width.
+pub(crate) fn one_line(tools: &mut Tools, style: &BoxStyle, text: &str) -> (f32, Paragraph) {
+  let look = TextLook {
     align: TextAlign::Left,
-    ..look.clone()
+    ..look_of(style)
   };
-  let paragraph = tools
-    .fonts
-    .paragraph(&one_line, None, text, false, ONE_LINE);
+  let paragraph = tools.fonts.paragraph(&look, None, text, false, ONE_LINE);
   let width = paragraph.line_boxes().first().map_or(0.0, |row| row[2]);
+  (width, paragraph)
+}
+
+/// `text` in `style`: as wide as its longest line, wrapped at `max_width`.
+fn lay_out(tools: &mut Tools, style: &BoxStyle, text: &str, max_width: f32) -> (f32, Paragraph) {
+  let (width, paragraph) = one_line(tools, style, text);
   if width <= max_width && style.align == TextAlign::Left {
     return (width, paragraph);
   }
+  let look = look_of(style);
   let paragraph = tools.fonts.paragraph(&look, None, text, false, max_width);
   (max_width, paragraph)
 }

@@ -96,6 +96,7 @@ pub fn parse_remote_command(raw: &Value) -> Option<RemoteCommand> {
     "timerReset" => Some(RemoteCommand::TimerReset {
       timer_id: read_id(raw.get("timerId"))?,
     }),
+    "messageToggle" => Some(RemoteCommand::MessageToggle),
     "setSongArrangement" => {
       let slug = read_id(raw.get("slug"))?;
       let arrangement = match raw.get("arrangement")? {

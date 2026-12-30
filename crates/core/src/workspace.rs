@@ -47,6 +47,8 @@ pub enum BottomBinTabId {
   Templates,
   /// Timers tab.
   Timers,
+  /// Messages tab (M14; React shows an empty bin for it).
+  Messages,
 }
 
 /// Inspector tab (`InspectorTabId`).

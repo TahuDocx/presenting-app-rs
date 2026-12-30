@@ -40,6 +40,7 @@ mod media;
 mod media_pictures;
 mod media_preview;
 mod menu_keys;
+mod messages;
 mod notices;
 mod overlays;
 mod presentation_dialogs;
@@ -693,6 +694,7 @@ const ROW_MENUS: &[RowMenu] = &[
   // One `<panel>::MENU,` line per panel.
   stage_menu::MENU,
   timers::MENU,
+  messages::MENU,
   edit_menu::SLIDE_LAYER,
   edit_menu::TEMPLATE_LAYER,
   edit_menu::SLIDE_THUMB,
@@ -766,6 +768,7 @@ fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   transfer_dialog::wire(window, studio);
   bible::wire(window, studio);
   timers::wire(window, studio);
+  messages::wire(window, studio);
   templates::wire(window, studio);
   media_pictures::wire(window, studio);
   media_preview::wire(window, studio);
@@ -805,6 +808,7 @@ fn refresh(window: &ControlWindow, state: &ControlState) {
   transfer_dialog::refresh(window, state);
   bible::refresh(window, state);
   timers::refresh(window, state);
+  messages::refresh(window, state);
   templates::refresh(window, state);
   media_preview::refresh(window, state);
   edit_canvas::refresh(window, state);

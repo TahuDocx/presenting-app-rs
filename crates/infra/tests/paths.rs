@@ -72,6 +72,7 @@ fn defaults_library_dir_to_app_data_dir_when_library_folder_is_null_or_empty() {
     base_dir.join("sectiontypes.json")
   );
   assert_eq!(paths_none.shortcuts_file, base_dir.join("shortcuts.json"));
+  assert_eq!(paths_none.messages_file, base_dir.join("messages.json"));
 }
 
 #[test]

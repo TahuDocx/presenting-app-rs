@@ -31,6 +31,7 @@ use crate::overlays::{
 };
 use crate::surface::draw_on;
 use crate::text::{FontBook, TextLook, with_opacity};
+use crate::ticker::{self, Ticker};
 use crate::video::VideoStore;
 use crate::video_layer::{VideoLayer, VideoView};
 
@@ -197,6 +198,8 @@ pub struct StageRenderer {
   clock: WallClock,
   /// The timers of the shown state as they read now.
   timers: Vec<FormattedTimerDisplay>,
+  /// The running text of the message bar.
+  ticker: Ticker,
   is_stale: bool,
 }
 
@@ -223,6 +226,7 @@ impl StageRenderer {
       content_layers: Vec::new(),
       clock: WallClock::default(),
       timers: Vec::new(),
+      ticker: Ticker::default(),
       is_stale: false,
     }
   }
@@ -275,6 +279,30 @@ impl StageRenderer {
     let image = surface.image_snapshot();
     self.content_layers.push((key, width, image.clone()));
     Some(image)
+  }
+
+  /// True while a message runs on screen.
+  fn is_running(&self) -> bool {
+    self.shown.as_ref().is_some_and(|shown| {
+      let message = shown.state.message.as_ref();
+      message.is_some_and(ticker::runs) && plan_layers(&shown.state, false).message
+    })
+  }
+
+  /// Moves the running messages of `shown` to `now_ms`, also the one that fades out or is covered.
+  fn move_ticker(&mut self, shown: &Shown, now_ms: i64) {
+    let current = Some((shown.keys.message, &*shown.state));
+    let outgoing = shown.message.view().outgoing;
+    let outgoing = outgoing.and_then(|(state, _)| Some((shown.message.outgoing_key()?, &**state)));
+    let keys = [current, outgoing].map(|entry| entry.map(|(key, _)| key));
+    self.ticker.keep(&keys);
+    for (key, state) in [current, outgoing].into_iter().flatten() {
+      if let Some(message) = state.message.as_ref().filter(|message| message.visible) {
+        let room = safe_area(state).2;
+        let tools = &mut self.tools;
+        self.ticker.advance(tools, key, message, room, now_ms);
+      }
+    }
   }
 
   /// True while a timer on screen blinks.
@@ -372,6 +400,7 @@ impl StageRenderHost for StageRenderer {
       || self.shown.as_ref().is_some_and(Shown::is_animating)
       || self.service_video.is_animating()
       || self.is_blinking()
+      || self.is_running()
   }
 
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
@@ -397,6 +426,8 @@ impl StageRenderHost for StageRenderer {
     }
     shown.advance(now_ms, &self.tools, &mut self.service_video);
 
+    self.move_ticker(&shown, now_ms);
+
     // Draw the layers first: `draw_on` borrows the frame.
     let view = shown.content.view();
     let outgoing = view.outgoing.and_then(|(state, opacity)| {
@@ -416,6 +447,7 @@ impl StageRenderHost for StageRenderer {
 
     let tools = &mut self.tools;
     let service_video = &self.service_video;
+    let ticker = &self.ticker;
     let clock = self.clock;
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let drawn = draw_on(&mut frame, |canvas| {
@@ -437,9 +469,16 @@ impl StageRenderHost for StageRenderer {
           draw_service_video(tools, canvas, video, service_video.is_on());
         });
       }
-      for (state, opacity) in pictures(&shown.message, &shown.state) {
+      let keys = [shown.message.outgoing_key(), Some(shown.keys.message)];
+      let view = shown.message.view();
+      let outgoing = view.outgoing.map(|(state, opacity)| (&**state, opacity));
+      let active = view.active.map(|opacity| (&*shown.state, opacity));
+      for (key, part) in keys.into_iter().zip([outgoing, active]) {
+        let (Some(key), Some((state, opacity))) = (key, part) else {
+          continue;
+        };
         with_opacity(canvas, opacity, || {
-          draw_message(tools, canvas, state, now_ms);
+          draw_message(tools, canvas, state, Some((ticker, key)));
         });
       }
       for (state, opacity) in pictures(&shown.logo, &shown.state) {
@@ -485,7 +524,7 @@ impl StageRenderHost for StageRenderer {
         draw_content(tools, canvas, state, &clock);
       }
       if plan.message {
-        draw_message(tools, canvas, state, 0);
+        draw_message(tools, canvas, state, None);
       }
       if plan.logo {
         draw_logo(tools, canvas, state);
@@ -618,12 +657,26 @@ fn draw_content(tools: &mut Tools, canvas: &Canvas, state: &OutputState, clock: 
   canvas.restore();
 }
 
-fn draw_message(tools: &mut Tools, canvas: &Canvas, state: &OutputState, now_ms: i64) {
+/// The message bar. `ticker` holds the running texts and the key of this one; without it, as in a
+/// thumbnail, and for a static message the text stands still.
+fn draw_message(
+  tools: &mut Tools,
+  canvas: &Canvas,
+  state: &OutputState,
+  ticker: Option<(&Ticker, u64)>,
+) {
   let (left, top, width, height) = safe_area(state);
-  let message = place_message(tools, state, width, height);
   canvas.save();
   canvas.translate((left, top));
-  draw_overlays(tools, canvas, message.as_slice(), now_ms);
+  let runs = ticker
+    .zip(state.message.as_ref())
+    .is_some_and(|((ticker, key), message)| {
+      ticker.draw(tools, canvas, key, message.position, (width, height))
+    });
+  if !runs {
+    let message = place_message(tools, state, width, height);
+    draw_overlays(tools, canvas, message.as_slice(), 0);
+  }
   canvas.restore();
 }
 

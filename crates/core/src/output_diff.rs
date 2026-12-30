@@ -4,7 +4,8 @@
 //! the effective background is `background` falling back to `empty_background` only when `background` is None (D23).
 
 use crate::types::{
-  BackgroundPriority, BackgroundSpec, LayoutElement, OutputState, TimerOverlayPosition, TimerState,
+  BackgroundPriority, BackgroundSpec, LayoutElement, OutputState, TickerState,
+  TimerOverlayPosition, TimerState,
 };
 
 /// Per-layer change flags between two `OutputState` snapshots (`OutputDiffResult` in TS).
@@ -94,7 +95,7 @@ pub fn diff_output_state(prev: Option<&OutputState>, next: &OutputState) -> Outp
   let slide_background_changed = get_slide_background_srcs(prev) != get_slide_background_srcs(next);
 
   let message_changed =
-    prev.cleared.message != next.cleared.message || prev.message != next.message;
+    prev.cleared.message != next.cleared.message || !messages_equal(&prev.message, &next.message);
 
   let overlays_changed = prev.cleared.overlay != next.cleared.overlay
     || !shown_timers_equal(&prev.timers, &next.timers)
@@ -170,6 +171,17 @@ fn layout_elements_equal(a: &[&LayoutElement], b: &[&LayoutElement]) -> bool {
         && x.text == y.text
         && x.style == y.style
     })
+}
+
+/// True when both messages look the same; a running one only gets faster or slower with a new speed.
+fn messages_equal(a: &Option<TickerState>, b: &Option<TickerState>) -> bool {
+  match (a, b) {
+    (Some(a), Some(b)) => {
+      a.text == b.text && a.position == b.position && a.mode == b.mode && a.visible == b.visible
+    }
+    (None, None) => true,
+    _ => false,
+  }
 }
 
 /// True when the same timers show on the output in the same corners (D38).
@@ -487,6 +499,34 @@ mod tests {
         ..OutputDiffResult::default()
       }
     );
+  }
+
+  #[test]
+  fn message_layer_does_not_change_for_a_new_speed_m14() {
+    let message = TickerState {
+      text: "Welcome".to_string(),
+      position: TickerPosition::Bottom,
+      mode: TickerMode::Scroll,
+      speed_px_per_sec: Some(100.0),
+      visible: true,
+    };
+    let with = |message: Option<TickerState>| OutputState {
+      message,
+      ..initial()
+    };
+    let prev = with(Some(message.clone()));
+    let changed = |change: fn(&mut TickerState)| {
+      let mut next = message.clone();
+      change(&mut next);
+      diff_output_state(Some(&prev), &with(Some(next))).message_changed
+    };
+    assert!(!changed(|m| m.speed_px_per_sec = Some(300.0)));
+    assert!(!changed(|m| m.speed_px_per_sec = None));
+    assert!(changed(|m| m.text = "Coffee".to_string()));
+    assert!(changed(|m| m.position = TickerPosition::Top));
+    assert!(changed(|m| m.mode = TickerMode::Static));
+    assert!(changed(|m| m.visible = false));
+    assert!(diff_output_state(Some(&prev), &with(None)).message_changed);
   }
 
   #[test]

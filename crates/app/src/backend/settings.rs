@@ -1,9 +1,11 @@
-//! app::backend::settings -- Settings, section types, shortcuts and the output state mirror.
-//! Layer: app  Rank: 4 (services::{settings, section_types, shortcuts})
+//! app::backend::settings -- Settings, section types, shortcuts, saved messages and the output state mirror.
+//! Layer: app  Rank: 4 (services::{settings, section_types, shortcuts, messages})
 //! Invariant: saved library defaults that change the output are pushed with `rev + 1`.
 
 use presenting_core::error::AppResult;
 use presenting_core::group_colors::SectionTypeDef;
+use presenting_core::messages::SavedMessage;
+use presenting_core::ports::messages::MessagesPort;
 use presenting_core::ports::output::OutputPort;
 use presenting_core::ports::settings::SettingsPort;
 use presenting_core::settings::{LibrarySettings, MachineSettings};
@@ -11,7 +13,7 @@ use presenting_core::shortcuts::{ShortcutArrowPreset, ShortcutsConfig};
 use presenting_core::types::{OutputState, resolve_empty_background};
 use presenting_core::workspace::Settings;
 use presenting_services::settings::update_library_settings;
-use presenting_services::{section_types, shortcuts};
+use presenting_services::{messages, section_types, shortcuts};
 
 use super::{AppBackend, output_priority};
 
@@ -68,6 +70,16 @@ impl SettingsPort for AppBackend {
 
   fn reset_shortcuts(&self, preset: Option<ShortcutArrowPreset>) -> AppResult<ShortcutsConfig> {
     shortcuts::reset_shortcuts(&self.writable_paths()?, preset.unwrap_or_default())
+  }
+}
+
+impl MessagesPort for AppBackend {
+  fn list_messages(&self) -> AppResult<Vec<SavedMessage>> {
+    messages::load_messages(&self.paths())
+  }
+
+  fn save_messages(&self, list: &[SavedMessage]) -> AppResult<Vec<SavedMessage>> {
+    messages::save_messages(&self.writable_paths()?, list)
   }
 }
 

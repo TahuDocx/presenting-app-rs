@@ -284,6 +284,8 @@ pub enum RemoteCommand {
     /// Timer id.
     timer_id: String,
   },
+  /// Show the last message again, or hide it (M14; React has no such command).
+  MessageToggle,
   /// Set or clear a song arrangement.
   SetSongArrangement {
     /// Song slug.
