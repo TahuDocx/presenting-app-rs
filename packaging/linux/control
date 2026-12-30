@@ -1,0 +1,13 @@
+Package: presenting-app-rs
+Version: @VERSION@
+Architecture: amd64
+Maintainer: TahuDocx <TahuDocx@users.noreply.github.com>
+Installed-Size: @SIZE_KB@
+Section: video
+Priority: optional
+Depends: libc6 (>= 2.35), libstdc++6, libasound2 | libasound2t64, libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2
+Recommends: mesa-vulkan-drivers, xdg-desktop-portal, xdg-utils
+Homepage: https://github.com/TahuDocx/presenting-app-rs
+Description: Offline church presentation studio
+ Songs, slides, Bible verses, video and sound for a projector, a stage display
+ and a livestream, with a phone remote on the local network.

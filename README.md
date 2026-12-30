@@ -28,7 +28,23 @@ An open-source (`GPL-3.0`), **100% offline-first**, cross-platform (**Windows, m
 
 ---
 
-## Commands (Once `M0` Scaffolds)
+## Install
+
+The packages hold everything the app needs, FFmpeg and the Bibles too; nothing is downloaded afterwards.
+
+| System | File | First start |
+|---|---|---|
+| Windows 10 / 11 (64 bit) | `presenting-app-rs-<version>-windows-x64-setup.exe` | "Windows protected your PC": `More info`, `Run anyway` |
+| macOS 12 or later (Intel and Apple) | `presenting-app-rs-<version>-macos-universal.dmg` | `System Settings ▸ Privacy & Security ▸ Open Anyway` |
+| Debian, Ubuntu (64 bit) | `presenting-app-rs_<version>_amd64.deb` | `sudo apt install ./<file>` |
+| other Linux (64 bit) | `presenting-app-rs-<version>-linux-x86_64.AppImage` | make the file executable, then open it |
+
+The packages are not signed yet (`M43`), which is why Windows and macOS ask at the first start. The library stays when
+the app is removed.
+
+---
+
+## Commands
 
 ```sh
 cargo run -p presenting-app                              # Launch native Control studio in dev
@@ -36,6 +52,7 @@ cargo build --release --workspace                        # Release build across 
 cargo fmt --check                                        # Verify formatting
 cargo clippy --workspace --all-targets -- -D warnings    # Lint with zero warnings allowed
 cargo test --workspace                                   # Run all unit, integration, and headless stage tests
+python packaging/package.py                              # Package for this system, in target/packages/
 ```
 
 ---

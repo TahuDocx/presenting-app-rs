@@ -37,7 +37,11 @@ fn font_files() -> Vec<PathBuf> {
 #[test]
 fn every_weight_of_a_family_shares_one_family_name() {
   let files = font_files();
-  assert!(files.len() >= 20, "expected the bundled font set, found {}", files.len());
+  assert!(
+    files.len() >= 20,
+    "expected the bundled font set, found {}",
+    files.len()
+  );
   let mut wrong = Vec::new();
   for file in &files {
     let data = std::fs::read(file).unwrap();
@@ -53,8 +57,15 @@ fn every_weight_of_a_family_shares_one_family_name() {
     let expected = matched_family(&Face::parse(&regular_data, 0).unwrap());
     let got = matched_family(&face);
     if got != expected {
-      wrong.push(format!("{}: {got:?} (want {expected:?})", file.file_name().unwrap().to_string_lossy()));
+      wrong.push(format!(
+        "{}: {got:?} (want {expected:?})",
+        file.file_name().unwrap().to_string_lossy()
+      ));
     }
   }
-  assert!(wrong.is_empty(), "fonts with a split family name:\n{}", wrong.join("\n"));
+  assert!(
+    wrong.is_empty(),
+    "fonts with a split family name:\n{}",
+    wrong.join("\n")
+  );
 }

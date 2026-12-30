@@ -177,14 +177,30 @@ fn apply_event(studio: &Studio, event: BackendEvent) {
   });
 }
 
-/// `resources/<name>` next to the program, else the one of the source tree.
+/// The installed `resources/<name>`, else the one of the source tree.
 fn resource_dir(name: &str) -> PathBuf {
-  let beside = std::env::current_exe()
-    .ok()
-    .and_then(|exe| Some(exe.parent()?.join("resources").join(name)))
-    .filter(|dir| dir.is_dir());
-  let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources");
-  beside.unwrap_or_else(|| PathBuf::from(source).join(name))
+  let exe = std::env::current_exe().unwrap_or_default();
+  installed_resource_dir(&exe, name).unwrap_or_else(|| source_resources().join(name))
+}
+
+/// `resources/<name>` next to the program, or in the `Resources` folder of a macOS bundle.
+fn installed_resource_dir(exe: &Path, name: &str) -> Option<PathBuf> {
+  let folder = exe.parent()?;
+  let beside = Some(folder.join("resources"));
+  let bundled = folder
+    .parent()
+    .map(|contents| contents.join("Resources/resources"));
+  let mut places = [beside, bundled].into_iter().flatten();
+  places.find_map(|place| Some(place.join(name)).filter(|dir| dir.is_dir()))
+}
+
+/// The source tree's `resources`. A release build does not know where it was built.
+fn source_resources() -> PathBuf {
+  #[cfg(debug_assertions)]
+  let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources");
+  #[cfg(not(debug_assertions))]
+  let root = "resources";
+  PathBuf::from(root)
 }
 
 #[cfg(test)]
@@ -203,6 +219,25 @@ mod tests {
     assert_eq!(deck(&["app.exe", "-e2e"]), demo);
     assert_eq!(deck(&["app.exe"]), None);
     assert_eq!(deck(&["app.exe", "--e2e-extra", "e2e", "--E2E"]), None);
+  }
+
+  #[test]
+  fn wiring_finds_installed_resources() {
+    let dir = tempfile::tempdir().unwrap();
+    let make = |path: &str| {
+      let made = dir.path().join(path);
+      std::fs::create_dir_all(&made).unwrap();
+      made
+    };
+    let beside = make("app/resources/bibles");
+    let exe = dir.path().join("app/presenting-app");
+    assert_eq!(installed_resource_dir(&exe, "bibles"), Some(beside));
+    assert_eq!(installed_resource_dir(&exe, "remote"), None);
+
+    let bundled = make("X.app/Contents/Resources/resources/remote");
+    let exe = make("X.app/Contents/MacOS").join("presenting-app");
+    assert_eq!(installed_resource_dir(&exe, "remote"), Some(bundled));
+    assert_eq!(installed_resource_dir(Path::new(""), "remote"), None);
   }
 
   #[test]

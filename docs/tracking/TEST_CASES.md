@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-30 (M12, second audience output) — whole workspace: **1638 passed, 0 failed** over 223 test programs; clippy clean.
+Last run: 2026-12-30 (M42, packages) — whole workspace: **1640 passed, 0 failed** over 223 test programs; clippy clean.
+
+Previous run: 2026-12-30 (M12, second audience output) — whole workspace: **1638 passed, 0 failed** over 223 test programs; clippy clean.
 
 Previous run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
 
@@ -277,9 +279,18 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **SR-1** In `cargo run -p presenting-app`: open a Service Plan and select a song, close via the window `×` and `Close App`, relaunch: the same Service Plan is open, no item is selected, the center Slides panel reads `No item selected` (no Amazing Grace), nothing is live. Turn off `Settings ▸ General ▸ Reopen last Service Plan on startup`, relaunch: no Service Plan open, Slides panel empty. Force-kill the app (Task Manager) mid-service, relaunch: the crash recovery banner shows and its Service Plan is the one open. Run `cargo run -p presenting-app -- --e2e`: Slides panel shows Amazing Grace on startup, nothing live.
 
 ### M33.4 — Portable Machine Transfer, Relative Media Paths & Service Bundles `[manual]`
-- [ ] **M33.4-1** Prep a Service Plan on Profile/Computer A with a song (slide background), presentation (background element), and outside-folder media item; run `File ▸ Transfer Library… ▸ Export Transfer…` (try with & without custom Bibles), then on a clean Profile/Computer B run `File ▸ Import Service Bundle…` (or `Transfer Library… ▸ Import Archive ▸ Browse .zip…`) — confirm dry-run preview counts/conflicts, import completes with zero missing media, stage/preview renders every image/video, and Computer B's display/monitor settings stay untouched.
-- [ ] **M33.4-2** With a Service Plan open, run `File ▸ Export Service Bundle…`, confirm disabled when no plan is open; import the bundle onto a Profile/Computer C with existing songs via `File ▸ Import Service Bundle…` — confirm only referenced items arrive, existing songs stay untouched, `Replace Library` is hidden for bundles, and the imported Service Plan opens automatically.
-- [ ] **M33.4-3** Inspect newly saved `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, and `playlists/*.json` for in-folder media: confirm entries use portable `"media/<rel>"` (forward slashes), not OS absolute paths.
+- [x] **M33.4-1** Prep a Service Plan on Profile/Computer A with a song (slide background), presentation (background element), and outside-folder media item; run `File ▸ Transfer Library… ▸ Export Transfer…` (try with & without custom Bibles), then on a clean Profile/Computer B run `File ▸ Import Service Bundle…` (or `Transfer Library… ▸ Import Archive ▸ Browse .zip…`) — confirm dry-run preview counts/conflicts, import completes with zero missing media, stage/preview renders every image/video, and Computer B's display/monitor settings stay untouched.
+- [x] **M33.4-2** With a Service Plan open, run `File ▸ Export Service Bundle…`, confirm disabled when no plan is open; import the bundle onto a Profile/Computer C with existing songs via `File ▸ Import Service Bundle…` — confirm only referenced items arrive, existing songs stay untouched, `Replace Library` is hidden for bundles, and the imported Service Plan opens automatically.
+- [x] **M33.4-3** Inspect newly saved `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, and `playlists/*.json` for in-folder media: confirm entries use portable `"media/<rel>"` (forward slashes), not OS absolute paths.
+
+### M42 — Packages `[manual]`
+Windows file: `target/packages/presenting-app-rs-0.1.0-windows-x64-setup.exe`. It uses your real library, the same one as `cargo run`; close that one first.
+- [x] **M42-1** Run the setup file to the end. The start menu has `Presenting App RS`; it opens without a console window, with the icon in the taskbar, and with your library. Play a video with sound and look up a Bible verse. Switch the phone remote on: Windows asks for the network once, and the phone opens the page.
+- [x] **M42-2** Leave the app open and run the setup file again: it asks you to close the app, and goes on after `Retry`. Settings, library and desktop shortcut are still there.
+- [x] **M42-3** `Settings ▸ Apps` of Windows: remove `Presenting App RS`. The library is still there, and React's `presenting-app` still starts.
+- [x] **M42-4** On a Windows PC without Rust and FFmpeg: install, choose another library folder on the page `Library folder` (it comes only when the app has no settings yet), then run a short service with a song, a video, the Output on a projector and the phone.
+- [ ] **M42-5** On a Mac: open the `.dmg`, drag the app to `Applications`, start it (`Privacy & Security ▸ Open Anyway`), then the same short service. `Cmd` works in the place of `Ctrl`.
+- [ ] **M42-6** On Linux: the same with the `.deb` or the `.AppImage`.
 
 ---
 
@@ -289,6 +300,6 @@ Updated 2026-12-30. Open problems in what is built are in [KNOWN_ISSUES.md](KNOW
 
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
-- **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
-- **Phase 3 (MVP)**: `M42` (Windows + macOS + Linux packaging & verification). `M12` to `M15`, `M18`, `M19` and `M33.4` are built (`M12` and `M33.4` manual checks pending).
+- **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; `M10-4` and `M10-5` are still to be checked).
+- **Phase 3 (MVP)**: the macOS and Linux half of `M42` (written, never compiled there). `M12` to `M15`, `M18`, `M19`, `M33.4` and the Windows package of `M42` are built (`M12` manual checks pending).
 - **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

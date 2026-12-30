@@ -9,11 +9,12 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 - Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Manual checks for M12 (`M12-1`..`M12-6`) and M33.4 (`M33.4-1`..`M33.4-3`) → M42 (packaging)
+## Next: M42 on macOS and Linux (first push to GitHub); manual checks for M12 and M10-4, M10-5
 
+- `M42` (packages, D41): the Windows installer signed off 2026-12-30 (`M42-1`..`M42-4`); macOS and Linux are written and wait for GitHub's machines (`M42-5`, `M42-6`).
 - `M12` (second audience output with a look of its own, D40) automated gates green 2026-12-30; manual checks pending.
 
-- `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
+- `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) signed off 2026-12-30 (`M33.4-1`..`M33.4-3`).
 
 - `M14` (running message: `messages.json`, Messages tab, message bar of the output, phone switch) signed off 2026-12-30 (`M14-1`..`M14-6`).
 

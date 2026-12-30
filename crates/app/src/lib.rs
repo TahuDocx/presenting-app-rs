@@ -40,6 +40,15 @@ pub fn e2e_enabled(env_value: Option<&str>) -> bool {
   env_value == Some("1")
 }
 
+/// What the message box says when the app cannot start: the message, then the detail if there is one.
+#[must_use]
+pub fn start_failure_text(error: &AppError) -> String {
+  match &error.detail {
+    Some(detail) => format!("{}\n\n{detail}", error.message),
+    None => error.message.clone(),
+  }
+}
+
 /// Write `<app_data_dir>/e2e-status.json` with the camelCase keys `sessionToken`, `appDataDir`, `focusRequests`.
 ///
 /// # Errors
@@ -228,6 +237,19 @@ pub fn focus_callback(slot: FocusSlot) -> impl Fn(u64) + Send + 'static {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_failed_start_says_why() {
+    let error = AppError::new(AppErrorCode::IoError, "Failed to create folder: X:/library");
+    assert_eq!(
+      start_failure_text(&error),
+      "Failed to create folder: X:/library"
+    );
+    assert_eq!(
+      start_failure_text(&error.with_detail("Access is denied.")),
+      "Failed to create folder: X:/library\n\nAccess is denied."
+    );
+  }
 
   #[test]
   fn a_snapped_window_grows_to_the_smallest_width() {

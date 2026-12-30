@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Presenting App RS
+Comment=Offline church presentation studio
+Exec=presenting-app-rs
+Icon=presenting-app-rs
+Categories=AudioVideo;Office;Presentation;
+Terminal=false

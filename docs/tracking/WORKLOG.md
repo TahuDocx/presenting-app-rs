@@ -2046,7 +2046,7 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
   - Manual checks `M33.4-1`..`M33.4-3` remain unchecked for operator verification.
 - **Why the Gap**: Sandbox blocks sibling `../presenting-app` directory and `tasklist`; manual checks require human operator.
 - **Positives / What Went Well**: All 14 new M33.4 tests (unit, service, UI binding, E2E) passed on first green run; `cargo fmt --check` and `cargo clippy -j 1 --workspace --all-targets -- -D warnings` both clean.
-- **Next Steps**: User runs `M33.4-1`..`M33.4-3` (and verifies those 6 sandbox-blocked tests outside sandbox if desired); proceed to `M12` once confirmed.
+- **Next Steps**: signed off by the user on 2026-12-30 (`M33.4-1`..`M33.4-3`).
 
 ## 2026-12-29 (M14: the running message)
 
@@ -2137,3 +2137,30 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: OBS belongs to the user's own setup (case M12-3). More pictures need the drawing on threads of its own.
 - **Positives / What Went Well**: the measurement before the first line of code showed three slow places that also slowed one output.
 - **Next Steps**: committed on 2026-12-30 at the user's request; M12-1 to M12-6 are still to be checked.
+
+## 2026-12-30 16:20 (M42: packages)
+
+- **Category**: Feature / Build
+- **Feature / Function**: Windows installer, macOS and Linux packages, GitHub workflow (M42, D41, wire card 327).
+- **Problem / Request**: User: "commit m12 but left it uncheck in test_cases, and do M42".
+- **Goal**: somebody without Rust installs the app and runs a service with it.
+- **Details**:
+  - `packaging/package.py` makes the release build and the package of the system it runs on. Release program 69 MB, installer 74.5 MB with
+    FFmpeg 8.1.2, Bibles, phone page, Visual C++ files and all licences (666 crates). No path of this PC is inside the program.
+  - `crates/app/build.rs` gives the program its icon, name and version with a `.res` file written by hand: no new crate. New icon in
+    `resources/icons/app`, drawn by `packaging/draw_icon.py`; all windows have it.
+  - Installed, the app has no console window. If it cannot start, it says why in a message box. Resources are also found in a macOS bundle.
+  - Tried here in scratch folders with only the Windows folders on PATH: silent install, start, video with sound through its own FFmpeg, a
+    Bible verse, update (it stops while the app runs), update into another folder, uninstall. Files of the user in the folder and the
+    library stay. The pages were clicked through with a library folder named with `ü`, `Ж` and `歌`.
+  - Linux: `.deb` and `.AppImage` were built in WSL around a stand-in program, which found FFmpeg and its files.
+  - 2 new tests; whole check: 1640 passed, 0 failed over 223 test programs, clippy clean. The media tests also pass with the FFmpeg
+    of the package.
+  - Slide fades with both outputs open, main output, two runs each in turn: 12 to 13 pictures in the installed program, 8 to 12 in the
+    dev build.
+- **Gaps Still Existing**: the app was never compiled for macOS or Linux; GitHub does that after the first push. The packages are not signed,
+  so Windows and macOS warn at the first start (M43). No MSI and no package for Windows on ARM (the x64 one should run there; not tried).
+- **Why the Gap**: there is no Mac here, and the Linux libraries in WSL need the user's password. Signing needs paid accounts.
+- **Positives / What Went Well**: a tiny stand-in program showed the installer's pages and faults while the release build still ran.
+- **Next Steps**: Windows signed off by the user on 2026-12-30 (M42-1 to M42-4). M42-5 (Mac) and M42-6 (Linux) are open: after a push,
+  repair what macOS and Linux show.
