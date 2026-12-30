@@ -384,11 +384,12 @@ impl Studio {
     }
   }
 
-  /// Show the live stage in `output` too from now on, or no longer. Call it after `set_stage`.
+  /// Show the audience output `id` (`MAIN_SCREEN_ID` or `SECOND_SCREEN_ID`) in `output` from now on, or no
+  /// longer. Call it after `set_stage`.
   ///
   /// # Side Effects
   /// Draws the window's first picture.
-  pub fn set_output_window(&self, output: Option<&DisplayWindow>) {
+  pub fn set_output_window(&self, id: &'static str, output: Option<&DisplayWindow>) {
     if let Some(output) = output {
       let me = self.me.clone();
       output.on_resized(move || {
@@ -398,7 +399,7 @@ impl Studio {
       });
     }
     if let Some(stage) = self.stage.borrow_mut().as_mut() {
-      stage.set_output(output);
+      stage.set_output(id, output);
     }
     self.draw_stage();
   }
@@ -548,7 +549,8 @@ impl Studio {
       let output = &state.output.output_state;
       let held = self.video_host.try_borrow().ok();
       let held = held.and_then(|host| host.as_ref()?.hold(output));
-      stage.show(&window, held.as_ref().unwrap_or(output), &again);
+      let output = held.as_ref().unwrap_or(output);
+      stage.show(&window, output, state.preview_screen(), &again);
     }
   }
 

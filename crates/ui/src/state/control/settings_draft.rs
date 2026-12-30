@@ -4,16 +4,18 @@
 //! Invariant: nothing is saved before Apply or OK; only settings that differ are sent.
 
 use presenting_core::ports::Backend;
+use presenting_core::screens::normalize_screen_name;
 use presenting_core::settings::{LibrarySettings, MachineSettings};
 use serde_json::{Map, Value, json};
 
 use super::ControlState;
 
 /// Machine settings the dialog can change (the others have their own actions).
-const MACHINE_KEYS: [&str; 6] = [
+const MACHINE_KEYS: [&str; 7] = [
   "outputMonitor",
   "stageMonitor",
   "confidenceMonitor",
+  "screens",
   "safeAreaPct",
   "remote",
   "pinLength",
@@ -100,10 +102,15 @@ impl ControlState {
     } else {
       patch(&json!(draft.stored.1), &json!(draft.library), &LIBRARY_KEYS)
     };
-    (
-      patch(&json!(draft.stored.0), &json!(draft.machine), &MACHINE_KEYS),
-      library,
-    )
+    let mut machine = draft.machine.clone();
+    for screen in &mut machine.screens {
+      screen.name = normalize_screen_name(&screen.name);
+      if screen.name.is_empty() {
+        screen.name = screen.id.replacen("output-", "Output ", 1);
+      }
+    }
+    let machine = patch(&json!(draft.stored.0), &json!(machine), &MACHINE_KEYS);
+    (machine, library)
   }
 
   /// There is something to save.

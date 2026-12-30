@@ -4,14 +4,14 @@
 
 import { Tokens } from "../tokens.slint";
 import {
-  UiBadge, UiButton, UiFocus, UiNumberInput, UiSelect, UiToggle, UiVScroll,
+  UiBadge, UiButton, UiFocus, UiNumberInput, UiSelect, UiTextInput, UiToggle, UiVScroll,
 } from "../primitives/mod.slint";
 import { KeyChip, ShortcutEditor, ShortcutsBridge } from "./shortcuts_dialog.slint";
 import { RemoteBridge, RemoteSettings } from "./remote_settings.slint";
 
 export struct SettingsRow {
   key: string,
-  kind: string, // select, number, toggle, button, path, lock, mono, note, detect, chips or warning
+  kind: string, // select, number, toggle, text, button, path, lock, mono, note, detect, chips or warning
   label: string,
   hint: string, // small text under the label
   options: [string], // select; chips and warning: one entry each
@@ -21,6 +21,7 @@ export struct SettingsRow {
   max: int,
   step: int,
   text: string, // muted text in front of the button
+  typed: string, // text
   button: string, // "" without a button
   second: string, // button of a path row that goes back to the default
   icon: string, // folder, refresh or ""
@@ -42,6 +43,7 @@ export global SettingsBridge {
 
   callback tab-selected(int);
   callback edited(string, int); // key, option, number or 0/1
+  callback renamed(string, string); // key and the typed text
   callback button-clicked(string);
   callback second-clicked(string);
   callback chip-removed(string, int);
@@ -88,7 +90,7 @@ component RowView inherits HorizontalLayout {
     overflow: elide;
   }
   if root.setting.kind == "select" || root.setting.kind == "number" || root.setting.kind == "toggle"
-    || root.setting.kind == "button" || root.setting.kind == "lock": VerticalLayout {
+    || root.setting.kind == "text" || root.setting.kind == "button" || root.setting.kind == "lock": VerticalLayout {
     horizontal-stretch: 1;
     alignment: center;
     spacing: 2px;
@@ -203,6 +205,23 @@ component RowView inherits HorizontalLayout {
     step: root.setting.step;
     value: root.setting.value;
     changed(value) => { SettingsBridge.edited(root.setting.key, value); }
+  }
+
+  if root.setting.kind == "text": UiTextInput {
+    private property <int> revision: SettingsBridge.revision;
+    changed revision => {
+      if (self.text != root.setting.typed) {
+        self.text = root.setting.typed;
+      }
+    }
+
+    horizontal-stretch: 0;
+    width: 240px;
+    field-height: 30px;
+    text-px: 13px;
+    accessible-name: root.setting.label;
+    text: root.setting.typed;
+    edited(text) => { SettingsBridge.renamed(root.setting.key, text); }
   }
 
   if root.setting.kind == "toggle": UiToggle {

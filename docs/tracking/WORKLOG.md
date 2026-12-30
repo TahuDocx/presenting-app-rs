@@ -2105,3 +2105,35 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: they are the specs of milestones, so a change there is a change of the plan and needs the user's decision.
 - **Positives / What Went Well**: D30, D31 and the Phase Gate log already recorded both choices, so nothing had to be guessed.
 - **Next Steps**: ask the user whether to update those places too.
+
+## 2026-12-30 11:20 (M12: the second audience output)
+
+- **Category**: Feature
+- **Feature / Function**: second audience output with a look of its own (M12, D40): settings, renderer, window, drawing order, Settings
+  card, `Window` menu, Live Preview.
+- **Problem / Request**: User: start M12, plan first; then "go with all your suggestions, livestream uses OBS on this PC", and after the
+  measurement "main output plus one more".
+- **Goal**: projector and livestream show the same live slide at the same moment, for example a large text and a lower third on green.
+- **Details**:
+  - Measured first with throwaway code. All windows share one thread, which draws about 100 pictures a second. Before M12 the main output
+    got 37 a second over a live service video with a running message. Two outputs reached the goal (50 and 25), three did not.
+  - Windows draws a window that is fully covered, so OBS can capture it under Control. The old comment in `preview.rs` said the opposite.
+  - `core::screens`: the look of a screen from its settings, and the output state with that look. `ScreenSettings` in `core::settings`,
+    saved under `screens` in `settings.machine.json`; a background from Media is stored relative to the library.
+  - `stage::renderer`: one renderer, a state with its fades per output. A video is opened once. The picture of the main output is byte for
+    byte that of a renderer of its own. A color (`color:#00FF00`) counts as a picture. A video is made smaller without mipmaps: 2.4 ms
+    in place of 8.5 for the preview. The 8 MB of a frame are used again.
+  - `ui::bind::preview`: `Turns` is gone. One picture at a time; next is the window that waited longest, measured by its wish (main 14 ms,
+    second 33 ms, preview 120 ms). A minimized window gets no pictures.
+  - `app::display_windows`: the second window is 1920x1080 real pixels and has no minimize button. It fills only the display chosen for it;
+    the main output, Stage and Confidence keep off that one.
+  - A template or a background that is gone counts as the one of the main output, with one warning. Phones do not get the looks.
+  - Finished app, seen from outside with FFmpeg's window capture, second / main output: video with message 32 / 45 pictures a second, video
+    alone 30 / 30 of 30, Control minimized 31 / 48, message over a slide 31 / 49. A slide fade has 12 to 14 pictures on the main output, and
+    about 8 with the second output open.
+  - 38 new tests; whole check: 1638 passed, 0 failed over 223 test programs, clippy clean. Nine planted errors were all caught.
+- **Gaps Still Existing**: OBS itself was not tried. With both outputs, a live video and a message, the Live Preview shows about 12 pictures
+  a second. Only one extra output; the file holds a list. No language per screen (M26), no NDI (M34).
+- **Why the Gap**: OBS belongs to the user's own setup (case M12-3). More pictures need the drawing on threads of its own.
+- **Positives / What Went Well**: the measurement before the first line of code showed three slow places that also slowed one output.
+- **Next Steps**: committed on 2026-12-30 at the user's request; M12-1 to M12-6 are still to be checked.

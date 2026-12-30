@@ -1,12 +1,17 @@
 //! services::settings -- Validate, deep-merge, and persist partial machine and library settings patches.
-//! Layer: services  Rank: 2  (imports presenting_core::settings, shortcuts, timer_names, presenting_infra::config, paths)
+//! Layer: services  Rank: 2  (imports presenting_core::settings, screens, shortcuts, timer_names, presenting_infra::config, paths)
 //! Invariant: Invalid patches fail with `InvalidInput` before any disk write; `schemaVersion` is pinned to the current version.
 
 use std::path::Path;
 
 use presenting_core::js_text::js_trim;
 use presenting_core::portable_paths::{hydrate_media_ref_to_url, to_portable_media_ref};
-use presenting_core::settings::{EmptyBackground, LibrarySettings, MachineSettings};
+use presenting_core::screens::{
+  SCREEN_NAME_MAX_LENGTH, background_of, is_extra_screen_id, normalize_screen_name,
+};
+use presenting_core::settings::{
+  EmptyBackground, LibrarySettings, MachineSettings, ScreenBackground, ScreenSettings,
+};
 use presenting_core::shortcuts::normalize_clicker_keys;
 use presenting_core::timer_names::{TIMER_NAME_MAX_LENGTH, normalize_timer_name};
 use presenting_core::{AppError, AppErrorCode, AppResult};
@@ -97,6 +102,68 @@ pub fn hydrate_library_settings(
   settings
 }
 
+/// Resolve the portable `media/<rel>` backgrounds of the outputs in `settings` to runtime `media://` URLs.
+#[must_use]
+pub fn hydrate_machine_settings(
+  paths: &DataPaths,
+  mut settings: MachineSettings,
+) -> MachineSettings {
+  let lib_dir = paths.library_dir.to_string_lossy();
+  map_screen_sources(&mut settings, |src| hydrate_media_ref_to_url(src, &lib_dir));
+  settings
+}
+
+/// Replace the address of every picture and video behind an output by what `change` makes of it.
+fn map_screen_sources(settings: &mut MachineSettings, change: impl Fn(&str) -> String) {
+  for screen in &mut settings.screens {
+    if let Some(ScreenBackground::Media { media }) = &mut screen.background
+      && let Some(src) = media.get("src").and_then(Value::as_str).map(&change)
+    {
+      media["src"] = Value::String(src);
+    }
+  }
+}
+
+/// Check the extra outputs of a patch: ids, names, template, background and safe area.
+fn assert_screens(value: &Value) -> AppResult<()> {
+  let screens: Vec<ScreenSettings> = serde_json::from_value(value.clone())
+    .map_err(|err| invalid_input("Invalid settings patch.").with_detail(err.to_string()))?;
+  for (index, screen) in screens.iter().enumerate() {
+    let is_known = screens[..index].iter().any(|before| before.id == screen.id);
+    if is_known || !is_extra_screen_id(&screen.id) {
+      return Err(invalid_input(
+        "The outputs need ids of their own, from output-2 on.",
+      ));
+    }
+    if screen.name.is_empty() || normalize_screen_name(&screen.name) != screen.name {
+      return Err(invalid_input(format!(
+        "The name of an output must be 1 to {SCREEN_NAME_MAX_LENGTH} characters."
+      )));
+    }
+    if let Some(safe_area_pct) = screen.safe_area_pct {
+      assert_safe_area(&Value::from(safe_area_pct))?;
+    }
+    let template = screen.template_id.as_deref();
+    if template.is_some_and(|id| js_trim(id).is_empty()) {
+      return Err(invalid_input(
+        "The template of an output must be a non-empty id.",
+      ));
+    }
+    let is_media = matches!(screen.background, Some(ScreenBackground::Media { .. }));
+    let spec = background_of(screen).flatten();
+    if is_media && spec.is_none_or(|spec| spec.src.is_empty()) {
+      return Err(invalid_input(
+        "The background of an output must be a picture or video.",
+      ));
+    }
+  }
+  Ok(())
+}
+
+fn assert_safe_area(value: &Value) -> AppResult<()> {
+  assert_finite_range(value, 0.0, 15.0, "Safe area must be between 0% and 15%.")
+}
+
 /// Convert in-folder media references in `settings` to portable `media/<rel>` before writing to disk.
 fn dehydrate_library_settings(paths: &DataPaths, mut settings: LibrarySettings) -> LibrarySettings {
   let lib_dir = paths.library_dir.to_string_lossy();
@@ -143,12 +210,10 @@ pub fn update_machine_settings(
     assert_integer_range(pin_length, 4.0, 8.0, "PIN length must be between 4 and 8.")?;
   }
   if let Some(safe_area_pct) = patch_obj.get("safeAreaPct") {
-    assert_finite_range(
-      safe_area_pct,
-      0.0,
-      15.0,
-      "Safe area must be between 0% and 15%.",
-    )?;
+    assert_safe_area(safe_area_pct)?;
+  }
+  if let Some(screens) = patch_obj.get("screens") {
+    assert_screens(screens)?;
   }
 
   let mut next_val = serde_json::to_value(current)
@@ -169,14 +234,20 @@ pub fn update_machine_settings(
     Value::from(current.schema_version),
   );
 
-  let next_machine: MachineSettings = serde_json::from_value(next_val)
+  let mut next_machine: MachineSettings = serde_json::from_value(next_val)
     .map_err(|err| invalid_input("Invalid settings patch.").with_detail(err.to_string()))?;
 
+  // The backgrounds in Media move with the library, so the file holds their places inside it.
+  let old_paths = resolve_data_paths(app_data_dir, current.library_folder.as_deref())?;
+  let old_dir = old_paths.library_dir.to_string_lossy();
+  map_screen_sources(&mut next_machine, |src| {
+    to_portable_media_ref(src, &old_dir)
+  });
   let next_paths = resolve_data_paths(app_data_dir, next_machine.library_folder.as_deref())?;
   save_machine_settings(app_data_dir, &next_machine)?;
 
   Ok(MachinePatchResult {
-    machine: next_machine,
+    machine: hydrate_machine_settings(&next_paths, next_machine),
     paths: next_paths,
   })
 }

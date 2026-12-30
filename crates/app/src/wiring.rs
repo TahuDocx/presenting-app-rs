@@ -191,6 +191,8 @@ fn resource_dir(name: &str) -> PathBuf {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
   use super::*;
+  use presenting_core::screens::SECOND_SCREEN_ID;
+  use presenting_core::settings::{ScreenBackground, ScreenSettings};
   use presenting_core::workspace::WindowKind;
 
   #[test]
@@ -263,6 +265,83 @@ mod tests {
     assert!(!studio.state().outputs_open.output);
     drop(output);
     toggle(); // open while the app ends
+
+    // Two outputs (M12): the same slide with different templates. The second one opens beside the main one as
+    // soon as the settings switch it on.
+    studio.dispatch(|state, be| {
+      state.output.set_output(be, |next| {
+        next.show_state = presenting_core::types::ShowState::Program;
+        next.idle_output = Some(None);
+        next.content.lines = vec!["Amazing grace".to_string()];
+      });
+      let screen = ScreenSettings {
+        template_id: Some("lower-third".to_string()),
+        background: Some(ScreenBackground::Green),
+        ..ScreenSettings::new(SECOND_SCREEN_ID, "Livestream")
+      };
+      let patch = serde_json::json!({ "screens": [screen] });
+      assert!(state.apply_settings_update(be, &patch, &serde_json::json!({})));
+    });
+    let second = window_of(WindowKind::Second).unwrap();
+    assert!(studio.state().outputs_open.second);
+    assert_eq!(second.get_window_title(), "Audience Output 2");
+    // Rows of a window with white text, as shares of its height, and the color of its corner.
+    let look = |window: &presenting_ui::DisplayWindow| {
+      let pixels = window.get_frame().to_rgba8_premultiplied().unwrap();
+      let width = pixels.width() as usize * 4;
+      let rows = pixels.as_bytes().chunks(width);
+      let count = rows.len() as f32;
+      let is_white = |row: &[u8]| row.chunks(4).any(|pixel| pixel[..3] == [255; 3]);
+      let rows = rows.enumerate().filter(|(_, row)| is_white(row));
+      let places: Vec<f32> = rows.map(|(at, _)| at as f32 / count).collect();
+      let corner = pixels.as_bytes()[..3].to_vec();
+      (places.first().copied(), places.last().copied(), corner)
+    };
+    let wait = || {
+      std::thread::sleep(Duration::from_millis(450)); // the fade of the slide
+      studio.dispatch(|_, _| {});
+      studio.dispatch(|_, _| {});
+    };
+    wait();
+    let main = window_of(WindowKind::Output).unwrap();
+    let (top, bottom, corner) = look(&main);
+    assert!(
+      top.unwrap() > 0.4 && bottom.unwrap() < 0.6,
+      "{top:?} {bottom:?}"
+    );
+    assert_eq!(corner, [0, 0, 0]);
+    let (top, bottom, corner) = look(&second);
+    assert!(
+      top.unwrap() > 0.72 && bottom.unwrap() < 0.95,
+      "{top:?} {bottom:?}"
+    );
+    assert_eq!(corner, [0, 255, 0]);
+
+    // The next slide goes to both.
+    let before = [&main, &second].map(|window| window.get_frame().to_rgba8_premultiplied());
+    studio.dispatch(|state, be| {
+      state.output.set_output(be, |next| {
+        next.content.lines = vec!["How sweet".to_string()]
+      });
+    });
+    wait();
+    for (window, before) in [&main, &second].into_iter().zip(before) {
+      let now = window.get_frame().to_rgba8_premultiplied().unwrap();
+      assert!(now.as_bytes() != before.unwrap().as_bytes());
+    }
+    // Closed by the system, while the main output stays open; then switched off for the rest.
+    second
+      .window()
+      .dispatch_event(slint::platform::WindowEvent::CloseRequested);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+    handle.window().invoke_backend_event();
+    assert!(!studio.state().outputs_open.second && studio.state().outputs_open.output);
+    drop((main, second));
+    studio.dispatch(|state, be| {
+      let patch = serde_json::json!({ "screens": [] });
+      state.apply_settings_update(be, &patch, &serde_json::json!({}));
+    });
+    assert_eq!(studio.state().output.output_state.screen_overrides, None);
 
     // The Stage window beside it: its own picture, which follows the state and the clock.
     let toggle_stage =

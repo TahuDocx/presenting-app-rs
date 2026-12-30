@@ -2,6 +2,8 @@
 //! Layer: app  Rank: 4 (services::{settings, section_types, shortcuts, messages})
 //! Invariant: saved library defaults that change the output are pushed with `rev + 1`.
 
+use std::borrow::Cow;
+
 use presenting_core::error::AppResult;
 use presenting_core::group_colors::SectionTypeDef;
 use presenting_core::messages::SavedMessage;
@@ -11,7 +13,7 @@ use presenting_core::ports::settings::SettingsPort;
 use presenting_core::settings::{LibrarySettings, MachineSettings};
 use presenting_core::shortcuts::{ShortcutArrowPreset, ShortcutsConfig};
 use presenting_core::types::{OutputState, resolve_empty_background};
-use presenting_core::workspace::Settings;
+use presenting_core::workspace::{Settings, WindowKind};
 use presenting_services::settings::update_library_settings;
 use presenting_services::{messages, section_types, shortcuts};
 
@@ -27,8 +29,12 @@ impl SettingsPort for AppBackend {
   }
 
   fn save_machine_settings(&self, patch: &serde_json::Value) -> AppResult<MachineSettings> {
+    let before = self.monitor_of(WindowKind::Second);
     let machine = self.patch_machine(patch)?;
     self.sync_remote(&machine);
+    if self.monitor_of(WindowKind::Second) != before {
+      self.place_windows();
+    }
     Ok(machine)
   }
 
@@ -83,14 +89,44 @@ impl MessagesPort for AppBackend {
   }
 }
 
+/// `state` without the looks of the outputs: phones show only the slide, and a look holds a whole template.
+fn for_phones(state: &OutputState) -> Cow<'_, OutputState> {
+  if state.screen_overrides.is_none() {
+    return Cow::Borrowed(state);
+  }
+  Cow::Owned(OutputState {
+    screen_overrides: None,
+    ..state.clone()
+  })
+}
+
 impl OutputPort for AppBackend {
   fn broadcast_output(&self, state: &OutputState) -> AppResult<OutputState> {
     self.core.state().output = state.clone();
-    self.remote().broadcast_state(state);
+    self.remote().broadcast_state(&for_phones(state));
     Ok(state.clone())
   }
 
   fn get_output_state(&self) -> AppResult<OutputState> {
     Ok(self.core.state().output.clone())
+  }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+  use presenting_core::types::{BackgroundPriority, create_initial_output_state};
+
+  use super::*;
+
+  #[test]
+  fn phones_get_no_looks_of_the_outputs() {
+    let plain = create_initial_output_state(BackgroundPriority::Slide, None, None, None, 0.0);
+    let state = OutputState {
+      screen_overrides: Some([].into()),
+      ..plain.clone()
+    };
+    assert_eq!(*for_phones(&state), plain);
+    assert!(matches!(for_phones(&plain), Cow::Borrowed(_)));
   }
 }

@@ -11,7 +11,7 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-30 (M14, running message) — whole workspace: **1600 passed, 0 failed** over 221 test programs (`text_fields` corrected and run again on its own); clippy clean.
+Last run: 2026-12-30 (M12, second audience output) — whole workspace: **1638 passed, 0 failed** over 223 test programs; clippy clean.
 
 Previous run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
 
@@ -235,6 +235,14 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M19-2** On a real phone/tablet over Wi-Fi (`cargo run -p presenting-app`, Remote on), select a multi-section song, tap `Arrange` in `SECTIONS`, repeat a section (`+ Chorus`), reorder via up/down arrows (and drag on desktop/tablet), remove a section, confirm both Remote `SECTIONS` pills and Control `Slides` / `Inspector ▸ Arrangement` update live (and Control `Ctrl/Cmd+Z` undoes it), tap `Reset Order`, and verify `Arrange` hides when switching to a Bible passage.
 - [x] **M19-3** On a real phone/tablet over Wi-Fi (`cargo run -p presenting-app`, Remote on), load a song, a Bible passage, and a presentation in turn: the remote tab/panel reads `Lyrics` / `Verses` / `Slides`; the grouped list matches Control `Slides` List view (colored section bars, repeated sections in playback order); tapping any row goes live in Control Preview and Audience Output (`F2`) and the amber `LIVE` row follows `Prev` / `Next` and scrolls into view inside the list without moving the Current / Next monitor; editing the song arrangement updates the list live; on a phone the tab bar fits 5 tabs on one line, and on a tablet / desktop the list sits below `SECTIONS`.
 
+### M12 — Second Audience Output `[manual]`
+- [ ] **M12-1** `Settings ▸ Display / Output`, card `SECOND AUDIENCE OUTPUT`: `Add Output`, choose the template `Lower-Third Bar`, `OK`. Press `F2`: two output windows open. Go through a song: both change together, each with its own look. A presentation slide that you laid out yourself in Edit mode keeps its layout on both.
+- [ ] **M12-2** Give the second output the background `Green`, then a picture or video from Media, and another title-safe inset: the main output stays as it was. `Clear` and `Clear All` leave the green, `Black` covers both.
+- [ ] **M12-3** In OBS add a `Window Capture` of `Audience Output 2` (capture method `Windows 10 (1903 and up)`). Maximize Control over it, play a service video and show a running message: the picture in OBS goes on smoothly, also with Control minimized. With the green background, a `Color Key` or `Chroma Key` filter in OBS leaves the lyrics over your camera.
+- [ ] **M12-4** `Output`, `F2` and `Window ▸ Toggle All Outputs` open and close both; `Window ▸ Toggle Main Output` and `Window ▸ Toggle Livestream` only one. Close the app: the question names both. Start again: name and look are still there. Switch `Open together with the main output` off: `F2` opens only the main one.
+- [ ] **M12-5** With a second display: choose it under `Window ▸ Livestream Display`. The second output fills it, and the main one (`Automatic`) becomes a window or takes another display. Unplug the display and plug it in again: the outputs find their places, and the keyboard stays with Control.
+- [ ] **M12-6** The small `1 | 2` at the top of the Live Preview shows the main output or the second one, also while a video plays. Without a second output it is not there.
+
 ### M13 — Global Countdown Overlay `[manual]`
 - [x] **M13-1** Start the app with the Logo as the first picture and open the Output (`F2`) and the Stage window (`F3`). Press `F1` and `Ctrl/Cmd+F5`: the countdown runs above the Logo. Present a slide and a video: it stays on top. `Black` hides it, and it is back after `Black`. `-1m` / `+1m`, Pause and Start change the time without a fade; `F1` fades it out and in. Output, Stage window and the `Timers` tab always read the same.
 - [x] **M13-2** Set the countdown to `0:10` and start it. At the end `00:00` blinks on the Output, the Stage window and in the `Timers` tab until `Reset`. With an `End message` that text stands still instead. With `Overrun` it counts on in red below zero.
@@ -277,10 +285,10 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 
 ## ⬜ Not Built Yet
 
-Updated 2026-12-29. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Updated 2026-12-30. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
 - **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
-- **Phase 3 (MVP)**: `M12` (Multi-screen output), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M14`, `M15`, `M18`, `M19` and `M33.4` are built (`M33.4` manual checks pending).
+- **Phase 3 (MVP)**: `M42` (Windows + macOS + Linux packaging & verification). `M12` to `M15`, `M18`, `M19` and `M33.4` are built (`M12` and `M33.4` manual checks pending).
 - **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

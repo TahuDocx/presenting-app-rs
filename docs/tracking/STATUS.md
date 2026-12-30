@@ -9,7 +9,9 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 - Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Manual checks for M33.4 (`M33.4-1`..`M33.4-3`) → M12 (Multi-screen output)
+## Next: Manual checks for M12 (`M12-1`..`M12-6`) and M33.4 (`M33.4-1`..`M33.4-3`) → M42 (packaging)
+
+- `M12` (second audience output with a look of its own, D40) automated gates green 2026-12-30; manual checks pending.
 
 - `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
 

@@ -7,7 +7,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use i_slint_backend_testing::ElementHandle;
-use presenting_core::settings::{LibrarySettings, Theme};
+use presenting_core::screens::SECOND_SCREEN_ID;
+use presenting_core::settings::{LibrarySettings, ScreenSettings, Theme};
 use presenting_core::types::ShowState;
 use presenting_core::workspace::StudioMode;
 use presenting_ui::bind::Studio;
@@ -105,6 +106,62 @@ fn titlebar_modes_and_view_menu() {
   window.invoke_menubar_command("view-edit-mode".into());
   assert_eq!(studio.state().mode, StudioMode::Edit);
   assert_eq!(window.get_active_mode(), 1);
+}
+
+#[test]
+fn titlebar_window_menu_has_a_row_for_each_output() {
+  let (backend, window, studio) = open();
+  let rows = || -> Vec<String> { menu(&window, 4).into_iter().take(6).collect() };
+  assert_eq!(
+    rows()[..3],
+    [
+      "win-toggle-output|Toggle Output|F2",
+      "win-output-display|Output Display|",
+      "-"
+    ]
+  );
+
+  let screen = ScreenSettings::new(SECOND_SCREEN_ID, "Livestream");
+  studio.dispatch(move |state, _| state.settings.machine.screens = vec![screen]);
+  assert_eq!(
+    rows(),
+    [
+      "win-toggle-outputs|Toggle All Outputs|F2",
+      "win-toggle-output|Toggle Main Output|",
+      "win-output-display|Main Output Display|",
+      "win-toggle-second|Toggle Livestream|",
+      "win-second-display|Livestream Display|",
+      "-"
+    ]
+  );
+  for reply in [
+    json!({"second": true}),
+    json!({"output": true}),
+    json!({"second": false}),
+    json!({"output": false}),
+  ] {
+    backend.ok("toggleWindow", reply);
+  }
+  let toggled = |id: &str| {
+    let before = backend.calls_to("toggleWindow").len();
+    window.invoke_menubar_command(id.into());
+    backend.calls_to("toggleWindow")[before..].to_vec()
+  };
+  assert_eq!(toggled("win-toggle-second"), [json!(["second"])]);
+  assert!(
+    window.get_output_open(),
+    "the button stands for all outputs"
+  );
+  assert_eq!(toggled("win-toggle-output"), [json!(["output"])]);
+  assert_eq!(
+    toggled("win-toggle-outputs"),
+    [json!(["second"]), json!(["output"])]
+  );
+  assert!(!window.get_output_open());
+
+  // Switched off: only the main output again.
+  studio.dispatch(|state, _| state.settings.machine.screens[0].enabled = false);
+  assert_eq!(rows()[0], "win-toggle-output|Toggle Output|F2");
 }
 
 #[test]

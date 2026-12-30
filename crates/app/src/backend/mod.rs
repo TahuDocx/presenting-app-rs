@@ -273,6 +273,7 @@ impl AppBackend {
   pub fn open(options: BackendOptions) -> AppResult<Self> {
     let machine = load_machine_settings(&options.app_data_dir)?;
     let paths = resolve_data_paths(&options.app_data_dir, machine.library_folder.as_deref())?;
+    let machine = presenting_services::settings::hydrate_machine_settings(&paths, machine);
     let lock = acquire_lock(&paths.library_lock, false)?;
     if lock.read_only {
       tracing::warn!(stale = lock.stale, "Library is locked; opened read-only");

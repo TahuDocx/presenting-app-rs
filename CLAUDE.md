@@ -135,7 +135,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   hung a command until its 120 s limit. Repeated 2026-12-25: `python - </dev/null` opened no exit either and
   hung for 120 s; give quick read-only commands a 20 s timeout too. Repeated 2026-12-26: `python - <<'X'` with a
   second `</dev/null` hung a window check for 90 s; scripts go in a file, always. Repeated 2026-12-28, four times (no-op `python -` with
-  `</dev/null`, with `&` and with a heredoc) and 12-29, 12-30 (`cat </dev/null`): never add a filler command to a call; if there is nothing to run, leave it out.
+  `</dev/null`, with `&` and with a heredoc) and 12-29, 12-30 twice (`cat </dev/null`): never add a filler command to a call; if there is nothing to run, leave it out.
 - 2026-12-28: A Chromium probe page checks its own size first (`innerWidth`, `innerHeight`). Why: Windows made the hidden
   1920x1080 window 1032 px high, so every box of React's Stage window came out 0.956 times too small (seen in the picture).
 - 2026-12-26: A tool that runs test programs writes their output to a file, never a pipe
@@ -160,7 +160,7 @@ Match React and Rust 1:1 one panel at a time (title bar first), in this order, e
   goes and comes back (a test build can call the only display a projector; 12-29: keys posted by a script get lost while another
   program has the keyboard, and posted double clicks when the real mouse lies over the window, so test both headless too), and (2) pictures per second at 1920 px in the
   dev build that the user runs. Reuse Slint pixel buffers: a new full HD one takes 19 ms there, a used one 0.2 ms, one that
-  the window still holds 50 ms. (3) Measure fades, video to video, 24 to 60 fps and Control minimized, and count what each window drew (`AfterRendering`), not what was prepared (12-29: Control was drawn 78 times a second and left the Output 23, while drawing the picture took 3 ms). A quick timer
+  the window still holds 50 ms. (3) Measure fades, video to video, 24 to 60 fps and Control minimized, and count what each window drew (`AfterRendering`), not what was prepared (12-29: Control was drawn 78 times a second and left the Output 23, while drawing the picture took 3 ms; 12-30: compare two builds only in alternation, one run was a third slower because the PC was busy). A quick timer
   makes it worse: Windows draws a window only when no timer is due. Why: 1350
   tests were green while Output took the keys from Control on replug, and every fade paused for 60 ms after hand-over.
 - 2026-12-28: A drag that redraws a picture handles only the newest pointer place after each drawn picture, and changes only its own

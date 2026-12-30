@@ -8,6 +8,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use presenting_core::screens::{MAIN_SCREEN_ID, SECOND_SCREEN_ID};
+use presenting_core::settings::ScreenSettings;
 use presenting_core::stage_host::{StageFrame, StageRenderHost, Thumbnail, WallClock};
 use presenting_core::types::OutputState;
 use presenting_ui::bind::Studio;
@@ -56,6 +58,15 @@ impl StageRenderHost for FakeStage {
     let entry = (first.unwrap_or_default(), width);
     self.frames.borrow_mut().push(entry);
     StageFrame::black(width)
+  }
+
+  /// Notes the id of the second output in place of the line.
+  fn render_screen(&mut self, screen: &str, now_ms: i64, width: u32) -> StageFrame {
+    let frame = self.render(now_ms, width);
+    if screen == SECOND_SCREEN_ID {
+      self.frames.borrow_mut().last_mut().unwrap().0 = screen.to_string();
+    }
+    frame
   }
 
   fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> Thumbnail {
@@ -174,7 +185,7 @@ fn preview_and_output_window_show_the_same_state_each_at_its_size() {
   let output = DisplayWindow::new().unwrap();
   output.window().set_size(PhysicalSize::new(1920, 1080));
   settle();
-  studio.set_output_window(Some(&output));
+  studio.set_output_window(MAIN_SCREEN_ID, Some(&output));
   assert_eq!(
     frames.take(),
     [(String::new(), 1920)],
@@ -201,10 +212,64 @@ fn preview_and_output_window_show_the_same_state_each_at_its_size() {
   studio.dispatch(|_, _| {});
   assert_eq!(frames.take(), widths(&[640, 254]));
 
-  studio.set_output_window(None);
+  studio.set_output_window(MAIN_SCREEN_ID, None);
   window.invoke_step_slide(1);
   let drawn: Vec<u32> = frames.take().into_iter().map(|(_, width)| width).collect();
   assert_eq!(drawn, [254], "a closed window gets no more frames");
+}
+
+#[test]
+fn preview_switch_chooses_the_output_that_it_shows() {
+  let (window, studio) = open();
+  window.window().set_size(LogicalSize::new(1440.0, 900.0));
+  let settle = || i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+  settle();
+  let frames = Frames::default();
+  studio.set_stage(Box::new(FakeStage {
+    frames: Rc::clone(&frames),
+    state: None,
+    is_stale: false,
+    fading: Rc::default(),
+    clock: Rc::default(),
+    playing: Rc::default(),
+  }));
+  let bridge = window.global::<PreviewBridge>();
+  assert!(!bridge.get_has_second());
+  let screen = ScreenSettings::new(SECOND_SCREEN_ID, "Livestream");
+  studio.dispatch(move |state, _| state.settings.machine.screens = vec![screen]);
+  assert!(bridge.get_has_second() && bridge.get_shown_output() == 0);
+  frames.take();
+
+  let output = DisplayWindow::new().unwrap();
+  output.window().set_size(PhysicalSize::new(960, 540));
+  let second = DisplayWindow::new().unwrap();
+  second.window().set_size(PhysicalSize::new(1920, 1080));
+  settle();
+  studio.set_output_window(MAIN_SCREEN_ID, Some(&output));
+  studio.set_output_window(SECOND_SCREEN_ID, Some(&second));
+  let seen = || -> Vec<_> { frames.take() };
+  assert_eq!(seen(), [(String::new(), 960), ("output-2".into(), 1920)]);
+
+  // The same switch as a click on `2`.
+  bridge.set_shown_output(1);
+  bridge.invoke_output_chosen(1);
+  settle();
+  assert_eq!(
+    seen(),
+    [("output-2".into(), 254)],
+    "only the preview is drawn again"
+  );
+  studio.dispatch(|state, _| state.settings.machine.screens[0].enabled = false);
+  settle();
+  assert!(!bridge.get_has_second());
+  assert_eq!(
+    seen(),
+    [(String::new(), 254)],
+    "switched off: the main output again"
+  );
+  studio.set_output_window(SECOND_SCREEN_ID, None);
+  window.invoke_step_slide(1);
+  assert_eq!(seen().len(), 2);
 }
 
 #[test]

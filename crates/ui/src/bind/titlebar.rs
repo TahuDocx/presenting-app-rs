@@ -34,12 +34,11 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   });
   let st = Rc::clone(studio);
   window.on_window_toggled(move |kind| {
-    let kind = match kind.as_str() {
-      "stage" => WindowKind::Stage,
-      "confidence" => WindowKind::Confidence,
-      _ => WindowKind::Output,
-    };
-    st.dispatch(move |state, be| state.toggle_output_window(be, kind));
+    st.dispatch(move |state, be| match kind.as_str() {
+      "stage" => state.toggle_output_window(be, WindowKind::Stage),
+      "confidence" => state.toggle_output_window(be, WindowKind::Confidence),
+      _ => state.toggle_outputs(be),
+    });
   });
   let st = Rc::clone(studio);
   window.on_remote_clicked(move || {
@@ -90,7 +89,7 @@ pub(super) fn refresh(window: &ControlWindow, state: &ControlState) {
     StudioMode::Edit => 1,
     StudioMode::Stage => 2,
   });
-  window.set_output_open(state.outputs_open.output);
+  window.set_output_open(state.is_output_open());
   window.set_stage_open(state.outputs_open.stage);
   window.set_confidence_open(state.outputs_open.confidence);
   window.set_clicker_blocked(state.settings.library.clicker_rejection.enabled);
@@ -136,7 +135,9 @@ fn run_menu_item(state: &mut ControlState, be: &dyn Backend, id: &str) {
     "pres-black" => state.dispatch_shortcut_action(be, ShortcutActionId::ToggleBlack),
     "pres-logo" => state.dispatch_shortcut_action(be, ShortcutActionId::ToggleLogo),
     "pres-clear-all" => state.dispatch_shortcut_action(be, ShortcutActionId::ClearAll),
+    "win-toggle-outputs" => state.toggle_outputs(be),
     "win-toggle-output" => state.toggle_output_window(be, WindowKind::Output),
+    "win-toggle-second" => state.toggle_output_window(be, WindowKind::Second),
     "win-toggle-stage" => state.toggle_output_window(be, WindowKind::Stage),
     "win-toggle-confidence" => state.toggle_output_window(be, WindowKind::Confidence),
     "win-wireless-remote" => remote_settings::show_popover(state, be, true),
@@ -153,7 +154,7 @@ fn run_menu_item(state: &mut ControlState, be: &dyn Backend, id: &str) {
   }
 }
 
-/// Put a window on the display of a submenu row; an empty display id is "Automatic".
+/// Put a window on the display of a submenu row; an empty display id is "Automatic" or "Window".
 fn choose_display(state: &mut ControlState, be: &dyn Backend, id: &str) {
   let Some((menu, display)) = id.split_once(':') else {
     return;
@@ -161,24 +162,51 @@ fn choose_display(state: &mut ControlState, be: &dyn Backend, id: &str) {
   let display = Some(display).filter(|display| !display.is_empty());
   match menu {
     "win-output-display" => state.set_output_display(be, display),
+    "win-second-display" => state.set_second_display(be, display),
     "win-stage-display" => state.set_stage_display(be, display),
     "win-confidence-display" => state.set_confidence_display(be, display),
     _ => {}
   }
 }
 
-/// A display submenu: "Automatic" and every connected display, with a dot at `chosen`.
+/// The rows of the audience outputs in the Window menu. `key` is the shortcut that toggles all of them.
+fn output_rows(state: &ControlState, key: &str) -> Vec<UiContextMenuItem> {
+  let monitor = state.settings.machine.output_monitor.as_deref();
+  let main = |label: &str| {
+    let id = "win-output-display";
+    display_menu(state, id, &format!("{label} Display"), "Automatic", monitor)
+  };
+  let Some(second) = state.second_output() else {
+    return vec![
+      item("win-toggle-output", "Toggle Output", key),
+      main("Output"),
+    ];
+  };
+  let name = &second.name;
+  vec![
+    item("win-toggle-outputs", "Toggle All Outputs", key),
+    item("win-toggle-output", "Toggle Main Output", ""),
+    main("Main Output"),
+    item("win-toggle-second", &format!("Toggle {name}"), ""),
+    display_menu(
+      state,
+      "win-second-display",
+      &format!("{name} Display"),
+      "Window",
+      second.monitor.as_deref(),
+    ),
+  ]
+}
+
+/// A display submenu: `first` for no display and every connected display, with a dot at `chosen`.
 fn display_menu(
   state: &ControlState,
   id: &str,
   label: &str,
+  first: &str,
   chosen: Option<&str>,
 ) -> UiContextMenuItem {
-  let mut rows = vec![submenu_radio(
-    format!("{id}:"),
-    "Automatic",
-    chosen.is_none(),
-  )];
+  let mut rows = vec![submenu_radio(format!("{id}:"), first, chosen.is_none())];
   rows.extend(state.displays.iter().map(|display| {
     let is_chosen = chosen == Some(display.id.as_str());
     submenu_radio(format!("{id}:{}", display.id), &display.label, is_chosen)
@@ -318,45 +346,40 @@ fn menus(state: &ControlState, is_mac: bool) -> Vec<UiMenuGroupData> {
     group(
       "window",
       "Window",
-      vec![
-        item(
-          "win-toggle-output",
-          "Toggle Output",
-          &key(ShortcutActionId::ToggleOutputWindow),
-        ),
-        display_menu(
-          state,
-          "win-output-display",
-          "Output Display",
-          machine.output_monitor.as_deref(),
-        ),
-        separator("win-sep-1"),
-        item(
-          "win-toggle-stage",
-          "Toggle Stage",
-          &key(ShortcutActionId::ToggleStageWindow),
-        ),
-        display_menu(
-          state,
-          "win-stage-display",
-          "Stage Display",
-          machine.stage_monitor.as_deref(),
-        ),
-        separator("win-sep-2"),
-        item(
-          "win-toggle-confidence",
-          "Toggle Confidence",
-          &key(ShortcutActionId::ToggleConfidenceWindow),
-        ),
-        display_menu(
-          state,
-          "win-confidence-display",
-          "Confidence Display",
-          machine.confidence_monitor.as_deref(),
-        ),
-        separator("win-sep-3"),
-        item("win-wireless-remote", "Wireless Phone Remote…", ""),
-      ],
+      [
+        output_rows(state, &key(ShortcutActionId::ToggleOutputWindow)),
+        vec![
+          separator("win-sep-1"),
+          item(
+            "win-toggle-stage",
+            "Toggle Stage",
+            &key(ShortcutActionId::ToggleStageWindow),
+          ),
+          display_menu(
+            state,
+            "win-stage-display",
+            "Stage Display",
+            "Automatic",
+            machine.stage_monitor.as_deref(),
+          ),
+          separator("win-sep-2"),
+          item(
+            "win-toggle-confidence",
+            "Toggle Confidence",
+            &key(ShortcutActionId::ToggleConfidenceWindow),
+          ),
+          display_menu(
+            state,
+            "win-confidence-display",
+            "Confidence Display",
+            "Automatic",
+            machine.confidence_monitor.as_deref(),
+          ),
+          separator("win-sep-3"),
+          item("win-wireless-remote", "Wireless Phone Remote…", ""),
+        ],
+      ]
+      .concat(),
     ),
     group(
       "help",

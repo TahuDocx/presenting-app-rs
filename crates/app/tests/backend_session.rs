@@ -6,6 +6,8 @@ mod support;
 use presenting_app::backend::BackendEvent;
 use presenting_core::ports::Backend;
 use presenting_core::recovery::RecoverySessionSnapshot;
+use presenting_core::screens::SECOND_SCREEN_ID;
+use presenting_core::settings::ScreenSettings;
 use presenting_core::workspace::{WindowKind, WindowsOpenPatch};
 use serde_json::json;
 use support::{Fixture, assert_locked};
@@ -58,6 +60,48 @@ fn appsession_window_calls_and_monitors() {
 }
 
 #[test]
+fn appsession_second_output_has_its_own_display() {
+  let fx = Fixture::new();
+  let be: &dyn Backend = &*fx.backend;
+  let screens = |monitor: Option<&str>, name: &str| {
+    let screen = ScreenSettings {
+      monitor: monitor.map(ToString::to_string),
+      ..ScreenSettings::new(SECOND_SCREEN_ID, name)
+    };
+    serde_json::json!({ "screens": [screen] })
+  };
+  let second = WindowsOpenPatch {
+    second: Some(true),
+    ..WindowsOpenPatch::default()
+  };
+  be.save_machine_settings(&screens(None, "Livestream"))
+    .unwrap();
+  assert_eq!(be.toggle_window(WindowKind::Second).unwrap(), second);
+  assert_eq!(fx.take_calls(), ["toggle_window Second None"]);
+
+  // Another display: every window finds its place again, this one first.
+  be.save_machine_settings(&screens(Some("2"), "Livestream"))
+    .unwrap();
+  let placed = [
+    "place_window Second Some(\"2\")",
+    "place_window Output None",
+    "place_window Stage None",
+    "place_window Confidence None",
+  ];
+  assert_eq!(fx.take_calls(), placed);
+  be.save_machine_settings(&screens(Some("2"), "OBS"))
+    .unwrap();
+  assert_eq!(fx.take_calls(), [] as [&str; 0], "only the name changed");
+
+  be.toggle_window(WindowKind::Second).unwrap();
+  assert_eq!(fx.take_calls(), ["toggle_window Second Some(\"2\")"]);
+  assert_eq!(be.toggle_window(WindowKind::Second).unwrap(), second);
+  let calls = fx.take_calls();
+  assert_eq!(calls[0], "toggle_window Second Some(\"2\")");
+  assert_eq!(calls[1..], placed, "the main output may fill this display");
+}
+
+#[test]
 fn appsession_opens_places_and_closes_the_display_windows() {
   let fx = Fixture::new();
   let be: &dyn Backend = &*fx.backend;
@@ -77,7 +121,8 @@ fn appsession_opens_places_and_closes_the_display_windows() {
       "toggle_window Output None",
       "place_window Output Some(\"2\")",
       "toggle_window Output Some(\"2\")",
-      // Output first: Stage and Confidence keep off its display.
+      // Outputs first: Stage and Confidence keep off their displays.
+      "place_window Second None",
       "place_window Output Some(\"2\")",
       "place_window Stage None",
       "place_window Confidence None",

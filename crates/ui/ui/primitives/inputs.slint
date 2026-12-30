@@ -63,6 +63,7 @@ component MenuTextInput inherits TextInput {
 // 12. TextInput -- studio-dense input + optional label/helper/error + right-click context menu hook
 export component UiTextInput inherits VerticalLayout {
   in property <string> label: "";
+  in property <string> accessible-name: ""; // for a field whose label stands elsewhere
   in-out property <string> text: "";
   in property <string> placeholder: "";
   in property <string> helper: "";
@@ -159,6 +160,7 @@ export component UiTextInput inherits VerticalLayout {
           width: max(parent.width, self.preferred-width + self.text-cursor-width);
           height: parent.height;
           single-line: true;
+          accessible-label: root.accessible-name;
           cursor-position-changed(at) => {
             if (at.x + self.scrolled < 0px) {
               self.scrolled = -at.x;

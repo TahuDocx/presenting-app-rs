@@ -65,6 +65,62 @@ pub struct WorkspaceLayout {
   pub active_bottom_tab: String,
 }
 
+/// Background of an extra audience output (M12).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "lowercase")]
+pub enum ScreenBackground {
+  /// Plain black.
+  Black,
+  /// Plain green, for a mixer or OBS that cuts out this color.
+  Green,
+  /// A picture or video from Media.
+  Media {
+    /// Raw `BackgroundSpec` JSON, as in `EmptyBackground`.
+    media: serde_json::Value,
+  },
+}
+
+/// An extra audience output (M12), stored in `settings.machine.json` under `screens`. The main output keeps the
+/// settings it always had. A part that is `None` is the same as on the main output.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenSettings {
+  /// `output-2`, `output-3` and so on.
+  pub id: String,
+  /// Name for the operator, for example "Livestream".
+  pub name: String,
+  /// Whether the output opens and closes with the main one.
+  pub enabled: bool,
+  /// Id of its display; `None` keeps it a window.
+  #[serde(default)]
+  pub monitor: Option<String>,
+  /// Id of its template.
+  #[serde(default)]
+  pub template_id: Option<String>,
+  /// Its background.
+  #[serde(default)]
+  pub background: Option<ScreenBackground>,
+  /// Its safe-area inset as a percentage.
+  #[serde(default)]
+  pub safe_area_pct: Option<f64>,
+}
+
+impl ScreenSettings {
+  /// An output that is switched on, stays a window and looks like the main one.
+  #[must_use]
+  pub fn new(id: &str, name: &str) -> Self {
+    Self {
+      id: id.to_string(),
+      name: name.to_string(),
+      enabled: true,
+      monitor: None,
+      template_id: None,
+      background: None,
+      safe_area_pct: None,
+    }
+  }
+}
+
 /// Machine-local settings persisted to `appData/settings.machine.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -82,6 +138,9 @@ pub struct MachineSettings {
   pub stage_monitor: Option<String>,
   /// Monitor id used for the confidence monitor.
   pub confidence_monitor: Option<String>,
+  /// The extra audience outputs; omitted from JSON when there are none.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub screens: Vec<ScreenSettings>,
   /// LAN remote settings.
   pub remote: RemoteSettings,
   /// Length of the remote PIN.
@@ -302,6 +361,7 @@ impl Default for MachineSettings {
       output_monitor: None,
       stage_monitor: None,
       confidence_monitor: None,
+      screens: Vec::new(),
       remote: RemoteSettings::default(),
       pin_length: 4,
       safe_area_pct: 5.0,
@@ -455,6 +515,27 @@ mod tests {
     assert_eq!(library, LibrarySettings::default());
     let machine: MachineSettings = serde_json::from_str("{}").unwrap();
     assert_eq!(machine, MachineSettings::default());
+  }
+
+  #[test]
+  fn screens_are_read_and_written() {
+    let text = r#"{"screens":[{"id":"output-2","name":"Livestream","enabled":true,"templateId":"lower-third",
+      "background":{"mode":"green"},"safeAreaPct":2.5},{"id":"output-3","name":"Hall","enabled":false}]}"#;
+    let machine: MachineSettings = serde_json::from_str(text).unwrap();
+    let [stream, hall] = &machine.screens[..] else {
+      panic!("{:?}", machine.screens);
+    };
+    let expected = ScreenSettings {
+      template_id: Some("lower-third".to_string()),
+      background: Some(ScreenBackground::Green),
+      safe_area_pct: Some(2.5),
+      ..ScreenSettings::new("output-2", "Livestream")
+    };
+    assert_eq!(*stream, expected);
+    assert_eq!((hall.enabled, &hall.monitor), (false, &None));
+    let again: MachineSettings =
+      serde_json::from_value(serde_json::to_value(&machine).unwrap()).unwrap();
+    assert_eq!(again, machine);
   }
 
   #[test]
