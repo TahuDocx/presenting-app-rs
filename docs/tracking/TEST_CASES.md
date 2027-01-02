@@ -11,7 +11,9 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-30 (M14, running message) — whole workspace: **1600 passed, 0 failed** over 221 test programs (`text_fields` corrected and run again on its own); clippy clean.
+Last run: 2027-01-02 (M16, Bible search and import, on another computer: Rust 1.101, 8 GB) — whole workspace: **1613 passed, 6 failed** over 231 test programs; no failure comes from M16: 5 read the sibling `../presenting-app/resources/bibles`, which is not there (`bible_list`, `bible_lookup`, `trimm_media_bible`), and `stage_frames_read_only_a_few_pictures_at_the_same_time` depends on a 5 ms sleep (8 of 10 runs alone fail there, `crates/stage` is unchanged). Two click tests were added after it and pass. Clippy did not finish for `ui` and `app` (memory).
+
+Previous run: 2026-12-30 (M14, running message) — whole workspace: **1600 passed, 0 failed** over 221 test programs (`text_fields` corrected and run again on its own); clippy clean.
 
 Previous run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
 
@@ -122,6 +124,9 @@ Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (
 | A4 | `presenting-core` `portable_paths` (5) | [crates/core/tests/portable_paths.rs](../../crates/core/tests/portable_paths.rs) | Cross-OS `media/<rel>` normalization, traversal/absolute rejection, `media://` decode (Win32 + POSIX), `to_portable_media_ref`, legacy absolute/URL remapping |
 | A5 | `presenting-services` `portable_media_paths` (1) & `transfer` (4) | [crates/services/tests/transfer.rs](../../crates/services/tests/transfer.rs) | Relative `media/<rel>` disk storage across `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, `playlists/*.json`; full library transfer (bundles external media + custom Bibles, omits `settings.machine.json` & bundled Bibles); single service bundle dependency closure; `MergeKeepNewer`/`OverwriteConflicts`/`ReplaceLibrary`; legacy URL remapping & zip-slip rejection |
 | B6 | `presenting-ui` `bind_transfer_dialog` (3) | [crates/ui/tests/bind_transfer_dialog.rs](../../crates/ui/tests/bind_transfer_dialog.rs) | `File` menu entries (`Transfer Library…`, `Export Service Bundle…` disabled without plan, `Import Service Bundle…`), full library export with custom Bibles, dry-run preview & `Replace Library` danger prompt |
+| A6 | `presenting-services` `bible_import` (9) & `bible_search` (3) | [crates/services/tests/bible_import.rs](../../crates/services/tests/bible_import.rs), [bible_search.rs](../../crates/services/tests/bible_search.rs) | Zefania, OSIS (both verse forms, book names of another language) and USFX without notes and headings; UTF-16 and UTF-8 mark; a damaged file or one of another kind leaves nothing behind; a Bible is never replaced; progress only grows to 100. Search: closest verse first, total beside the 200 shown, any text is safe |
+| B7 | `presenting-ui` Bible search & import (`bind_bible` 6 new, `bridge_bible` 1 new, `visible_rows` 1 new) | [crates/ui/tests/bind_bible.rs](../../crates/ui/tests/bind_bible.rs), [bridge_bible.rs](../../crates/ui/tests/bridge_bible.rs) | Words that are no reference are searched, click selects, double click presents, a new translation searches again; import: progress, one at a time, cancel, failure, read-only |
+| C2 | `appmedia_imports_and_searches_a_bible` (1) | [crates/app/tests/backend_media.rs](../../crates/app/tests/backend_media.rs) | File dialog, import with progress events, search in the new Bible, refused when read-only |
 | E4 | `e2e_transfer_full_library_and_service_bundle_across_clean_profiles` (1) | [crates/app/tests/e2e_transfer.rs](../../crates/app/tests/e2e_transfer.rs) | Profile A → Profile B (full transfer) & Profile C (service bundle) after deleting A's external media folder: zero `missingOnDisk`, readable stage picture bytes, target `settings.machine.json` monitor preserved, service bundle auto-opened |
 
 ---
@@ -273,14 +278,19 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [ ] **M33.4-2** With a Service Plan open, run `File ▸ Export Service Bundle…`, confirm disabled when no plan is open; import the bundle onto a Profile/Computer C with existing songs via `File ▸ Import Service Bundle…` — confirm only referenced items arrive, existing songs stay untouched, `Replace Library` is hidden for bundles, and the imported Service Plan opens automatically.
 - [ ] **M33.4-3** Inspect newly saved `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, and `playlists/*.json` for in-folder media: confirm entries use portable `"media/<rel>"` (forward slashes), not OS absolute paths.
 
+### M16 — Bible Text Search & XML Import `[manual]`
+- [ ] **M16-1** Bible tab: type `shepherd want` and press `Enter`. A list replaces the columns, Psalms 23:1 is at the top and selected. One click selects another verse, a double click presents it, a right-click opens the verse menu, `Back to Chapters` shows its chapter. `John 3:16` and `Enter` still goes to the verse.
+- [ ] **M16-2** `Import Bible…` with a real Zefania, OSIS or USFX file: the bar moves to 100 % and the window stays usable, then the new Bible is selected with its own book names. Look up, search, present and add a verse to the service.
+- [ ] **M16-3** Import the same file again, a file cut in half, and a `.xml` that is no Bible: each gives a clear error and the list of Bibles stays as it was. With the library open on another computer (read-only), `Import Bible…` is disabled.
+
 ---
 
 ## ⬜ Not Built Yet
 
-Updated 2026-12-29. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Updated 2027-01-02. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
 - **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
 - **Phase 3 (MVP)**: `M12` (Multi-screen output), `M42` (Windows + macOS + Linux packaging & verification). `M13`, `M14`, `M15`, `M18`, `M19` and `M33.4` are built (`M33.4` manual checks pending).
-- **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).
+- **Post-MVP (Phases 4–10)**: `M16.1–M17.2` (`M16` is built, its manual checks are pending), `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

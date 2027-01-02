@@ -170,6 +170,7 @@ fn apply_event(studio: &Studio, event: BackendEvent) {
     BackendEvent::LockChanged(status) => state.handle_library_lock_changed(status),
     BackendEvent::LibraryChanged(change) => state.handle_library_changed(be, &change),
     BackendEvent::TranscodeProgress(progress) => state.handle_media_transcode_progress(progress),
+    BackendEvent::BibleImportProgress(percent) => state.handle_bible_import_progress(percent),
     BackendEvent::RemoteCommand(command) => state.handle_remote_command(be, &command),
     BackendEvent::RemoteStatus(status) => state.handle_remote_status(status),
     BackendEvent::WindowsChanged(patch) => state.handle_windows_state(patch),

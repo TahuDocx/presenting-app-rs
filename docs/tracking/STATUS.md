@@ -9,9 +9,11 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 - Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Manual checks for M33.4 (`M33.4-1`..`M33.4-3`) → M12 (Multi-screen output)
+## Next: Manual checks for M16 (`M16-1`..`M16-3`) and M33.4 (`M33.4-1`..`M33.4-3`) → M12 (Multi-screen output)
 
 - `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
+
+- `M16` (Bible text search, Zefania / OSIS / USFX import with a progress bar) built 2027-01-02 on the branch `feat/m16-bible-search-import`, before `M12` and `M42` because the user deferred the Phase 3 gate; manual checks pending.
 
 - `M14` (running message: `messages.json`, Messages tab, message bar of the output, phone switch) signed off 2026-12-30 (`M14-1`..`M14-6`).
 
@@ -22,6 +24,11 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Known gaps: context-menu/menubar domain actions remain UI-only no-ops until M2–M5; domain modals & secondary windows deferred; `infra::config` still uses a private migrator instead of `core::migrate`.
 
 ## Done
+
+- **M16 — Bible Text Search & XML Import (2027-01-02)** — `[manual]` pending:
+  - `services::bible_xml` reads Zefania, OSIS (verse elements and start/end marks) and USFX without notes, headings and cross references; `services::bible_import` writes `bibles/<id>.sqlite` beside its place and renames it when it is complete, and never replaces a Bible.
+  - `services::bible::search_bible` ranks with FTS5 `bm25`, at most 200 verses plus the total. In the Bible tab, text in the reference field that is no reference is searched; the verses take the place of the three columns.
+  - `Import Bible…` in the Bible tab works on its own thread with a progress bar, then selects the new Bible; disabled for a read-only library.
 
 - **Staged UI-First Frontend — 1-to-1 Electron Parity (Show + Edit + Stage + 7 BottomBin Tabs + M0.2 Primitives) (2026-12-15)** — automated gates + real Skia screenshot green, `[manual]` pending ([PLAN-ui-frontend.md](PLAN-ui-frontend.md)):
   - Synced `design/presenting-app.figcraft` (`331,975` B, 2026-12-14 Layout v2 + PresentationsTab), generated 25 offline `.ttf` fonts in `resources/fonts/`, bundled 41 Tabler outline SVGs in `resources/icons/tabler/`.

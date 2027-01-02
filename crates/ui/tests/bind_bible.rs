@@ -155,7 +155,8 @@ fn bind_bible_lookup_selects_the_reference_and_follows_the_translation() {
 #[test]
 fn bind_bible_lookup_failure_warns_and_blank_input_does_nothing() {
   let be = scripted();
-  be.fail("lookupBibleReference", "NOT_FOUND", "No such book");
+  be.fail("lookupBibleReference", "NOT_FOUND", "No such book.");
+  be.ok("searchBible", json!({"total": 0, "verses": []}));
   let (window, studio) = open(be.clone());
   let bridge = window.global::<BibleBridge>();
   bridge.set_ref_input("   ".into());
@@ -165,8 +166,186 @@ fn bind_bible_lookup_failure_warns_and_blank_input_does_nothing() {
   bridge.invoke_lookup();
   let toast = studio.state().toasts.toasts[0].clone();
   assert_eq!(toast.title, "Scripture lookup failed");
-  assert_eq!(toast.detail.as_deref(), Some("No such book"));
+  assert_eq!(
+    toast.detail.as_deref(),
+    Some("No such book. No verse has these words.")
+  );
   assert_eq!(bridge.get_ref_input(), "Hezekiah 1");
+  assert!(!bridge.get_searching());
+}
+
+/// `scripted`, where "text" is no reference but found in Genesis 2:3 and John 3:2.
+fn with_search() -> Arc<FakeBackend> {
+  let be = scripted();
+  be.fail("lookupBibleReference", "NOT_FOUND", "No such book.");
+  let other = json!({"bookId": 1, "bookName": "Genesis", "chapter": 2, "verse": 3, "text": "text"});
+  be.ok(
+    "searchBible",
+    json!({"total": 478, "verses": [other, verse(2)]}),
+  );
+  be
+}
+
+fn search(window: &ControlWindow) {
+  let bridge = window.global::<BibleBridge>();
+  bridge.set_ref_input(" text ".into());
+  bridge.invoke_lookup();
+}
+
+#[test]
+fn bind_bible_words_that_are_no_reference_are_searched() {
+  let be = with_search();
+  let (window, studio) = open(be.clone());
+  let bridge = window.global::<BibleBridge>();
+  search(&window);
+  assert_eq!(last(&be, "searchBible"), json!(["kjv", "text"]));
+  assert!(bridge.get_searching());
+  assert!(studio.state().toasts.toasts.is_empty());
+  let hits: Vec<String> = bridge
+    .get_results()
+    .iter()
+    .map(|h| h.reference.into())
+    .collect();
+  assert_eq!(hits, ["Genesis 2:3", "John 3:2"]);
+  assert_eq!(
+    bridge.get_result_heading(),
+    "Best 2 of 478 verses with \u{201c}text\u{201d}"
+  );
+  // The closest verse is ready to present.
+  assert_eq!(bridge.get_result_index(), 0);
+  assert_eq!(last(&be, "getBibleChapter"), json!(["kjv", 1, 2]));
+  assert_eq!(selected(&window), [3]);
+
+  bridge.invoke_result_clicked(1);
+  assert_eq!(bridge.get_result_index(), 1);
+  assert_eq!(last(&be, "getBibleChapter"), json!(["kjv", 43, 3]));
+  assert_eq!(selected(&window), [2]);
+  assert_eq!(bridge.get_preview_ref(), "John 3:2 (KJV)");
+  bridge.invoke_result_clicked(99); // a row that is gone
+  assert_eq!(bridge.get_result_index(), 1);
+
+  bridge.invoke_results_closed();
+  assert!(!bridge.get_searching());
+  assert_eq!(bridge.get_results().row_count(), 0);
+  assert_eq!(
+    (bridge.get_book_index(), bridge.get_chapter_index()),
+    (1, 2)
+  );
+  assert_eq!(bridge.get_ref_input(), "John 3:2");
+}
+
+#[test]
+fn bind_bible_search_presents_and_follows_the_translation() {
+  let be = with_search();
+  let (window, studio) = open(be.clone());
+  let bridge = window.global::<BibleBridge>();
+  search(&window);
+  bridge.invoke_result_double_clicked(1);
+  assert_eq!(
+    studio.state().output.output_state.content.lines,
+    ["2 text 2"]
+  );
+  bridge.invoke_chip_clicked(0);
+  assert_eq!(last(&be, "searchBible"), json!(["web", "text"]));
+  assert!(bridge.get_searching());
+}
+
+#[test]
+fn bind_bible_double_click_on_a_result_presents_it() {
+  let (window, studio) = open(with_search());
+  let click = |label: &str| {
+    let found = ElementHandle::find_by_accessible_label(&window, label).next();
+    let at = found.expect(label).absolute_position();
+    let position = LogicalPosition::new(at.x + 10.0, at.y + 8.0);
+    let button = PointerEventButton::Left;
+    let window = window.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed { position, button });
+    window.dispatch_event(WindowEvent::PointerReleased { position, button });
+  };
+  click("Bible");
+  search(&window);
+  click("John 3:2");
+  click("John 3:2");
+  assert_eq!(window.global::<BibleBridge>().get_result_index(), 1);
+  assert_eq!(
+    studio.state().output.output_state.content.lines,
+    ["2 text 2"]
+  );
+}
+
+#[test]
+fn bind_bible_search_that_fails_says_why() {
+  let be = scripted();
+  be.fail("lookupBibleReference", "NOT_FOUND", "No such book.");
+  be.fail("searchBible", "IO_ERROR", "Failed to search the Bible.");
+  let (window, studio) = open(be);
+  search(&window);
+  let toast = studio.state().toasts.toasts[0].clone();
+  assert_eq!(toast.detail.as_deref(), Some("Failed to search the Bible."));
+}
+
+/// Wait for the worker thread of an import.
+fn finish_import(window: &ControlWindow, studio: &Rc<Studio>) {
+  let start = std::time::Instant::now();
+  while window.global::<BibleBridge>().get_import_percent() >= 0 {
+    assert!(start.elapsed().as_secs() < 20, "the import never ended");
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    studio.tick();
+  }
+}
+
+#[test]
+fn bind_bible_import_shows_progress_and_then_the_new_bible() {
+  let be = scripted();
+  let list = json!([translation("kjv"), translation("web"), translation("tb")]);
+  be.ok("listBibleTranslations", list); // the second answer, after the import
+  be.ok("pickBibleFile", json!("C:/tb.xml"));
+  be.ok("importBibleXml", translation("tb"));
+  let (window, studio) = open(be.clone());
+  let bridge = window.global::<BibleBridge>();
+  bridge.invoke_import_clicked();
+  assert_eq!(bridge.get_import_percent(), 0);
+  studio.dispatch(|state, _| state.handle_bible_import_progress(42));
+  assert_eq!(bridge.get_import_percent(), 42);
+  bridge.invoke_import_clicked(); // one at a time
+  assert_eq!(be.calls_to("pickBibleFile").len(), 1);
+  finish_import(&window, &studio);
+  assert_eq!(last(&be, "importBibleXml"), json!(["C:/tb.xml"]));
+  assert_eq!(studio.state().toasts.toasts[0].title, "Bible imported");
+  assert_eq!(strings(bridge.get_translations()), ["KJV", "WEB", "TB"]);
+  assert_eq!(bridge.get_translation_index(), 2);
+  assert_eq!(last(&be, "getBibleBooks"), json!(["tb"]));
+  studio.dispatch(|state, _| state.handle_bible_import_progress(99)); // too late
+  assert_eq!(bridge.get_import_percent(), -1);
+}
+
+#[test]
+fn bind_bible_import_cancelled_failed_or_read_only() {
+  let be = scripted();
+  be.ok("pickBibleFile", Value::Null);
+  be.ok("pickBibleFile", json!("C:/x.xml"));
+  be.fail(
+    "importBibleXml",
+    "INVALID_INPUT",
+    "The file has no Bible verses.",
+  );
+  let (window, studio) = open(be.clone());
+  let bridge = window.global::<BibleBridge>();
+  bridge.invoke_import_clicked();
+  assert_eq!(bridge.get_import_percent(), -1);
+  assert!(be.calls_to("importBibleXml").is_empty());
+
+  bridge.invoke_import_clicked();
+  finish_import(&window, &studio);
+  assert_eq!(studio.state().toasts.toasts.len(), 1);
+  assert_eq!(be.calls_to("importBibleXml"), [json!(["C:/x.xml"])]);
+
+  let asked = be.calls_to("pickBibleFile").len();
+  studio.dispatch(|state, _| state.library_lock.read_only = true);
+  assert!(bridge.get_read_only());
+  bridge.invoke_import_clicked();
+  assert_eq!(be.calls_to("pickBibleFile").len(), asked);
 }
 
 #[test]

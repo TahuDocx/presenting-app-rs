@@ -229,7 +229,7 @@ Before starting Phase 0 or transitioning from Phase *N* to Phase *N+1*, pause be
 | Phase 1 (`M1`–`M6.1`) | Not started | — |
 | Phase 2 (`M7`–`M11`, `M23.2`, `M23`, `M33`) | Not started | Scope/order ported 2026-12-15 from `presenting-app` (closed there 2026-12-14); its `M9.1` Workspace Layout v2 folded into rs `M1` (user decision 2026-12-15). |
 | Phase 3 (`M18`–`M19`, `M12`–`M15`, `M33.4`, `M42`) | Not started | Scope/order ported 2026-12-15 from `presenting-app` (approved there 2026-12-14). |
-| Phase 4 (`M16`–`M17.2`) | Not started | — |
+| Phase 4 (`M16`–`M17.2`) | In progress (2027-01-02) | User asked for `M16` and chose to defer the Phase 3 gate: `M12`, `M42` and the manual checks `M10-4`, `M10-5`, `M33.4-1`..`M33.4-3` stay open. Only `M16` is built; `M16.1`, `M17.1`, `M17.2` are not started. |
 | Phase 5 (`M20`–`M22`) | Not started | — |
 | Phase 6 (`M23.1`–`M27.1`) | Not started | — |
 | Phase 7 (`M28`–`M33.3`) | Not started | — |

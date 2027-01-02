@@ -541,6 +541,8 @@ pub struct ControlState {
   pub is_rebuilding_index: bool,
   /// Backup work that runs now.
   pub backup_busy: Option<BackupWork>,
+  /// Percentage of the Bible import that runs now.
+  pub bible_import: Option<u8>,
   /// Transfer Library / Service Bundle modal mode.
   pub transfer_modal_mode: Option<TransferModalMode>,
   /// Transfer archive work running now.
@@ -666,6 +668,7 @@ impl ControlState {
       is_rebuilding_index: false,
       backup_busy: None,
       transfer_modal_mode: None,
+      bible_import: None,
       transfer_busy: None,
       transfer_preview: None,
       transfer_policy: TransferConflictPolicy::MergeKeepNewer,

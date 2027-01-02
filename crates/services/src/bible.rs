@@ -1,4 +1,4 @@
-//! presenting_services::bible -- Bundled Bible provisioning, translation listing and book table (React `services/bible.ts`).
+//! presenting_services::bible -- Bundled Bible provisioning, translations, books, passages (React `services/bible.ts`) and text search (M16).
 //! Layer: services  Rank: 2  (imports presenting_core, presenting_infra; never ui, remote-server, or app)
 //! Invariant: Installed Bible files are never overwritten; a translation id is always a safe lowercase file stem.
 
@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use presenting_core::bible::{
-  BibleBook, BibleLookupResult, BibleTranslationInfo, BibleVerse, parse_reference,
+  BIBLE_SEARCH_LIMIT, BibleBook, BibleLookupResult, BibleSearchResult, BibleTranslationInfo,
+  BibleVerse, parse_reference,
 };
 use presenting_core::js_text::js_trim;
+use presenting_core::search::build_fts_match_query;
 use presenting_core::{AppError, AppErrorCode, AppResult};
 use presenting_infra::db::{open_database_readonly, validate_bible_database};
 use presenting_infra::error::from_sqlite;
@@ -333,6 +335,21 @@ const RANGE_VERSES_SQL: &str = "
   WHERE v.book_id = ?1 AND v.chapter = ?2 AND v.verse BETWEEN ?3 AND ?4
   ORDER BY v.verse ASC";
 
+/// Text search, closest match first (FTS5 `bm25`: rare words and short verses count more).
+const SEARCH_VERSES_SQL: &str = "
+  SELECT
+    v.book_id AS bookId,
+    b.name AS bookName,
+    v.chapter AS chapter,
+    v.verse AS verse,
+    v.text AS text
+  FROM verses_fts f
+  JOIN verses v ON v.id = f.rowid
+  JOIN books b ON b.id = v.book_id
+  WHERE verses_fts MATCH ?1
+  ORDER BY f.rank, v.id
+  LIMIT ?2";
+
 /// Maps one verse row (columns: bookId, bookName, chapter, verse, text).
 fn verse_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<BibleVerse> {
   let book_id: i64 = row.get(0)?;
@@ -390,6 +407,38 @@ pub fn get_bible_chapter(
   let book = i64::from(book_id);
   let chapter = i64::from(chapter);
   query_verses(&conn, CHAPTER_VERSES_SQL, &[&book, &chapter])
+}
+
+/// Verses of a translation that contain every word of `query`; case, accents and punctuation do not
+/// matter, and a word also finds longer ones that start with it.
+///
+/// # Errors
+/// Returns `InvalidInput` for an unsafe id, `NotFound` when the translation is not installed, or
+/// `CorruptData` / `IoError` when it cannot be searched.
+pub fn search_bible(
+  paths: &DataPaths,
+  translation_id: &str,
+  query: &str,
+) -> AppResult<BibleSearchResult> {
+  let db_path = resolve_bible_db_path(paths, translation_id)?;
+  let conn = open_database_readonly(&db_path)?;
+  validate_bible_database(&conn)?;
+  // SQLite would end the text at a NUL, in the middle of a quoted word.
+  let Some(words) = build_fts_match_query(&query.replace('\0', " ")) else {
+    return Ok(BibleSearchResult::default());
+  };
+  let total: i64 = conn
+    .query_row(
+      "SELECT COUNT(*) FROM verses_fts WHERE verses_fts MATCH ?1",
+      [&words],
+      |row| row.get(0),
+    )
+    .map_err(|err| from_sqlite(&err, "Failed to search the Bible."))?;
+  let limit = i64::try_from(BIBLE_SEARCH_LIMIT).unwrap_or(i64::MAX);
+  Ok(BibleSearchResult {
+    total: u32::try_from(total).unwrap_or(u32::MAX),
+    verses: query_verses(&conn, SEARCH_VERSES_SQL, &[&words, &limit])?,
+  })
 }
 
 /// Resolve a typed reference against a translation and fetch its verses (React `lookupBibleReference`).

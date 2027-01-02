@@ -261,7 +261,9 @@ mod bible_impl {
   use serde_json::json;
 
   use super::super::FakeBackend;
-  use presenting_core::bible::{BibleBook, BibleLookupResult, BibleTranslationInfo, BibleVerse};
+  use presenting_core::bible::{
+    BibleBook, BibleLookupResult, BibleSearchResult, BibleTranslationInfo, BibleVerse,
+  };
   use presenting_core::error::AppResult;
   use presenting_core::ports::bible::BiblePort;
 
@@ -289,6 +291,15 @@ mod bible_impl {
         "lookupBibleReference",
         json!([translation_id, reference_query]),
       )
+    }
+    fn search_bible(&self, translation_id: &str, query: &str) -> AppResult<BibleSearchResult> {
+      self.answer("searchBible", json!([translation_id, query]))
+    }
+    fn pick_bible_file(&self) -> AppResult<Option<String>> {
+      self.answer("pickBibleFile", json!([]))
+    }
+    fn import_bible_xml(&self, file_path: &str) -> AppResult<BibleTranslationInfo> {
+      self.answer("importBibleXml", json!([file_path]))
     }
   }
 }

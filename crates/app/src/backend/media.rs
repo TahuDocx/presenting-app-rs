@@ -1,19 +1,21 @@
-//! app::backend::media -- Media library, transcoding and Bible lookups.
-//! Layer: app  Rank: 4 (services::media, services::bible)
-//! Invariant: `transcode_media` blocks until `FFmpeg` ends; call it from a worker thread.
+//! app::backend::media -- Media library, transcoding, Bible lookups and Bible import.
+//! Layer: app  Rank: 4 (services::{media, bible, bible_import})
+//! Invariant: `transcode_media` and `import_bible_xml` block until they end; call them from a worker thread.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use presenting_core::bible::{BibleBook, BibleLookupResult, BibleTranslationInfo, BibleVerse};
+use presenting_core::bible::{
+  BibleBook, BibleLookupResult, BibleSearchResult, BibleTranslationInfo, BibleVerse,
+};
 use presenting_core::error::AppResult;
 use presenting_core::media::{ImportMediaResult, MediaLibrarySnapshot};
 use presenting_core::ports::bible::BiblePort;
 use presenting_core::ports::media::MediaPort;
 use presenting_infra::media_still::read_media_still;
 use presenting_services::media::TranscodeMediaOptions;
-use presenting_services::{bible, media};
+use presenting_services::{bible, bible_import, media};
 use presenting_stage::media::PictureSource;
 
 use super::{AppBackend, BackendEvent, FileFilter};
@@ -27,6 +29,12 @@ const MEDIA_FILTERS: [FileFilter<'static>; 2] = [
       "m4v", "mp3", "wav", "ogg", "aac", "m4a", "flac",
     ],
   ),
+  ("All Files", &["*"]),
+];
+
+/// Type list of the Bible import dialog.
+const BIBLE_FILTERS: [FileFilter<'static>; 2] = [
+  ("Bible XML Files", &["xml", "osis", "usfx"]),
   ("All Files", &["*"]),
 ];
 
@@ -197,5 +205,26 @@ impl BiblePort for AppBackend {
     reference_query: &str,
   ) -> AppResult<BibleLookupResult> {
     bible::lookup_bible_reference(&self.paths(), translation_id, reference_query)
+  }
+
+  fn search_bible(&self, translation_id: &str, query: &str) -> AppResult<BibleSearchResult> {
+    bible::search_bible(&self.paths(), translation_id, query)
+  }
+
+  fn pick_bible_file(&self) -> AppResult<Option<String>> {
+    let picked = self.shell.pick_files(
+      "Import Bible (Zefania, OSIS or USFX)",
+      None,
+      &BIBLE_FILTERS,
+      false,
+    );
+    Ok(picked.first().map(|path| path.display().to_string()))
+  }
+
+  fn import_bible_xml(&self, file_path: &str) -> AppResult<BibleTranslationInfo> {
+    let paths = self.writable_paths()?;
+    bible_import::import_bible_xml(&paths, Path::new(file_path), &mut |percent| {
+      self.core.emit(BackendEvent::BibleImportProgress(percent));
+    })
   }
 }

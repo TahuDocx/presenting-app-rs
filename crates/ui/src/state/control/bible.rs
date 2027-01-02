@@ -1,8 +1,9 @@
-//! presenting_ui::state::control::bible -- Present scripture, Bible display settings, queue scripture to service.
+//! presenting_ui::state::control::bible -- Present scripture, Bible display settings, queue scripture to service, Bible import.
 //! Layer: ui  Rank: 3 (pure state; `core` types and `core::ports` only; no Slint, services, or std::fs)
 //! Invariant: matches React `control-store.ts` lines 2301-2413; optimistic settings patch on save error.
 
-use presenting_core::bible::BibleVerse;
+use presenting_core::bible::{BibleTranslationInfo, BibleVerse};
+use presenting_core::error::AppResult;
 use presenting_core::js_text::js_trim;
 use presenting_core::ports::Backend;
 use presenting_core::scripture::{
@@ -12,6 +13,7 @@ use presenting_core::service::{ServiceBiblePayload, ServiceItem, ServiceItemKind
 use presenting_core::service_plan::insert_service_item_at;
 
 use crate::state::output::PresentSlideOptions;
+use crate::state::toasts::ToastTone;
 
 use super::{ActiveBiblePassage, ControlState, PlaylistMutationOptions};
 
@@ -25,6 +27,47 @@ pub struct BibleDisplayPatch {
 }
 
 impl ControlState {
+  /// Mark that a Bible import starts; `false` while another one runs or the library is read-only.
+  pub fn begin_bible_import(&mut self) -> bool {
+    if self.bible_import.is_some() || self.library_lock.read_only {
+      return false;
+    }
+    self.bible_import = Some(0);
+    true
+  }
+
+  /// Show how far the running import is; a late report after its end does nothing.
+  pub fn handle_bible_import_progress(&mut self, percent: u8) {
+    if let Some(shown) = &mut self.bible_import {
+      *shown = percent;
+    }
+  }
+
+  /// End the import with a toast; gives the id of the new translation.
+  pub fn finish_bible_import(
+    &mut self,
+    be: &dyn Backend,
+    result: AppResult<BibleTranslationInfo>,
+  ) -> Option<String> {
+    self.bible_import = None;
+    match result {
+      Ok(info) => {
+        let detail = format!(
+          "{} ({}) \u{b7} {} books",
+          info.name, info.abbreviation, info.book_count
+        );
+        let toasts = &mut self.toasts;
+        toasts.push_toast(ToastTone::Success, "Bible imported", Some(&detail));
+        Some(info.id)
+      }
+      Err(err) => {
+        let title = Some("Failed to import the Bible");
+        self.toasts.report_app_error(be, &err, title, self.now_ms);
+        None
+      }
+    }
+  }
+
   /// Loads `verses` into a scripture deck and optionally presents the first slide (React `presentBibleVerses`).
   ///
   /// # Side Effects

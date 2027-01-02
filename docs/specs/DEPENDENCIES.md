@@ -91,7 +91,9 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 
 | Rank | Module(s) | May Import |
 |---|---|---|
-| **3** | `services::bible` | `core::*`, `infra::{db, paths, error}`, XML parser (`M16`) |
+| **1** | `services::bible_xml` | `core::{error}`, `quick-xml` (Zefania / OSIS / USFX reader, `M16`; no files, no SQLite) |
+| **3** | `services::bible` | `core::*`, `infra::{db, paths, error}` |
+| **3** | `services::bible_import` | `core::*`, `infra::{db, paths, error}`, `services::{bible, bible_xml}`, `rusqlite` |
 | **3** | `services::search` | `core::*`, `infra::{db, paths, json, error}`, `unicode-normalization` |
 | **3** | `services::playlists` | `core::*`, `infra::{paths, json, error}` |
 | **3** | `services::section_types` | `core::*`, `infra::{paths, json, error}` |

@@ -4,6 +4,8 @@
 
 pub mod backup;
 pub mod bible;
+pub mod bible_import;
+mod bible_xml;
 pub mod confidence_layouts;
 pub mod media;
 pub mod messages;

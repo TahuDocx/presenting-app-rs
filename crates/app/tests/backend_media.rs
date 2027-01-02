@@ -3,6 +3,7 @@
 
 mod support;
 
+use presenting_app::backend::BackendEvent;
 use presenting_core::error::AppErrorCode;
 use presenting_core::ports::bible::BiblePort;
 use presenting_core::ports::media::MediaPort;
@@ -106,4 +107,31 @@ fn appmedia_bible_without_databases() {
   ] {
     assert_eq!(code, AppErrorCode::NotFound);
   }
+}
+
+#[test]
+fn appmedia_imports_and_searches_a_bible() {
+  const BIBLE: &str = "<XMLBIBLE biblename=\"Contoh\"><BIBLEBOOK bnumber=\"43\" bname=\"Yohanes\">\
+    <CHAPTER cnumber=\"3\"><VERS vnumber=\"16\">Karena begitu besar kasih Allah</VERS></CHAPTER>\
+    </BIBLEBOOK></XMLBIBLE>";
+  let source = tempfile::tempdir().unwrap();
+  let file = source.path().join("tb.xml");
+  std::fs::write(&file, BIBLE).unwrap();
+  let fx = Fixture::new();
+  let be = &*fx.backend;
+  assert_eq!(be.pick_bible_file().unwrap(), None);
+  *fx.shell.answer.lock().unwrap() = Some(file.clone());
+  let picked = be.pick_bible_file().unwrap().unwrap();
+  fx.take_events();
+  let info = be.import_bible_xml(&picked).unwrap();
+  assert_eq!(be.list_bible_translations().unwrap(), [info.clone()]);
+  assert_eq!(
+    fx.take_events().last(),
+    Some(&BackendEvent::BibleImportProgress(100))
+  );
+  let found = be.search_bible(&info.id, "kasih").unwrap();
+  assert_eq!((found.total, found.verses[0].verse), (1, 16));
+
+  let locked = Fixture::locked();
+  assert_locked(locked.backend.import_bible_xml(&picked));
 }

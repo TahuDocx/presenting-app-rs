@@ -5,8 +5,14 @@ import { DragBridge } from "../drag.slint";
 import { Tokens } from "../tokens.slint";
 import { BibleVerseData } from "../models.slint";
 import {
-  FocusRing, UiButton, UiChip, UiEmptyState, UiListFocus, UiSelect, UiTextInput, UiToggle,
+  FocusRing, UiButton, UiChip, UiEmptyState, UiListFocus, UiSelect, UiTextInput, UiToggle, UiVScroll,
 } from "../primitives/mod.slint";
+
+// One verse that a text search found.
+export struct BibleHitData {
+  reference: string, // "John 3:16"
+  text: string,
+}
 
 // What the tab shows and reports (card 130 fills it); the defaults are the demo content.
 export global BibleBridge {
@@ -33,6 +39,13 @@ export global BibleBridge {
   in-out property <bool> show-numbers: true;
   in property <bool> can-present: true;
   in property <bool> empty: false; // no Bible is installed
+  // Text search: its verses stand in place of the book, chapter and verse columns.
+  in property <bool> searching: false;
+  in property <[BibleHitData]> results: [];
+  in property <int> result-index: -1;
+  in property <string> result-heading;
+  in property <int> import-percent: -1; // -1: no import runs
+  in property <bool> read-only: false;
   in property <string> copy-text;
   in property <int> copy-count; // each new value sends `copy-text` to the clipboard
 
@@ -48,6 +61,10 @@ export global BibleBridge {
   callback add-to-service-clicked();
   callback per-slide-chosen(int);
   callback show-numbers-toggled(bool);
+  callback result-clicked(int);
+  callback result-double-clicked(int);
+  callback results-closed();
+  callback import-clicked();
 }
 
 // One 26 px pick row in a 28 px slot (React .studio-bible-item + 2 px column gap). The selected block itself is drawn by
@@ -204,6 +221,136 @@ component PickColumn inherits Rectangle {
   }
 }
 
+// Verses of a text search; one click selects, two present.
+component SearchResults inherits Rectangle {
+  callback context-menu(length, length); // for the verse that is selected now
+
+  private property <length> step: 28px;
+  private property <string> heading: BibleBridge.result-heading;
+  changed heading => { list.scroll-to(0px); }
+
+  HorizontalLayout {
+    height: 30px;
+    y: 0px;
+    padding-left: 10px;
+    padding-right: 6px;
+    spacing: 8px;
+    Text {
+      horizontal-stretch: 1;
+      preferred-width: 0px;
+      min-width: 0px;
+      text: BibleBridge.result-heading;
+      font-family: Tokens.font-ui;
+      font-size: Tokens.font-size-11;
+      color: Tokens.text-muted;
+      vertical-alignment: center;
+      overflow: elide;
+    }
+    UiButton {
+      y: 3px;
+      height: 24px;
+      text: "Back to Chapters";
+      variant: "ghost";
+      size: "sm";
+      label-px: 11px;
+      clicked => { BibleBridge.results-closed(); }
+    }
+  }
+
+  Rectangle { y: 30px; height: 1px; background: Tokens.border-subtle; }
+
+  list := UiVScroll {
+    x: 0px;
+    y: 31px;
+    width: parent.width - 1px;
+    height: parent.height - 31px;
+    content-h: 8px + BibleBridge.results.length * root.step;
+
+    keys := UiListFocus {
+      count: BibleBridge.results.length;
+      start: BibleBridge.result-index;
+      row-x: 4px;
+      row-y: 4px + self.current * root.step;
+      row-w: list.inner-width - 8px;
+      row-h: 26px;
+      view-y: list.scroll-y;
+      view-h: list.height;
+      scroll-to(y) => { list.scroll-to(y); }
+      activated(idx) => { BibleBridge.result-double-clicked(idx); } // as in the verse column
+    }
+
+    // Only the rows on screen exist.
+    private property <int> first-row: max(0, floor((list.scroll-y - 4px) / root.step));
+    private property <int> rows-on-screen: ceil(list.height / root.step) + 1;
+
+    for slot in max(0, min(list.rows-on-screen, BibleBridge.results.length - list.first-row)): Rectangle {
+      private property <int> idx: list.first-row + slot;
+      private property <BibleHitData> hit: BibleBridge.results[idx];
+      private property <bool> is-selected: idx == BibleBridge.result-index;
+      x: 4px;
+      y: 4px + idx * root.step;
+      width: list.inner-width - 8px;
+      height: 26px;
+      border-radius: Tokens.radius-sm;
+      border-width: is-selected ? 1px : 0px;
+      border-color: Tokens.select-border;
+      background: is-selected ? Tokens.select-bg : (hit-t.has-hover ? Tokens.bg-hover : transparent);
+
+      hit-t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+          keys.current = idx;
+          BibleBridge.result-clicked(idx);
+        }
+        double-clicked => { BibleBridge.result-double-clicked(idx); }
+        pointer-event(event) => {
+          if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+            BibleBridge.result-clicked(idx);
+            root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+          }
+        }
+      }
+
+      HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        Text {
+          width: 118px;
+          text: hit.reference;
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-12;
+          font-weight: 600;
+          color: Tokens.accent-text;
+          vertical-alignment: center;
+          overflow: elide;
+        }
+        Text {
+          horizontal-stretch: 1;
+          preferred-width: 0px;
+          min-width: 0px;
+          text: hit.text;
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-12;
+          color: is-selected ? Tokens.text-primary : Tokens.text-secondary;
+          vertical-alignment: center;
+          overflow: elide;
+        }
+      }
+    }
+
+    if keys.has-focus && keys.count > 0: FocusRing {
+      x: keys.row-x;
+      y: keys.row-y;
+      width: keys.row-w;
+      height: keys.row-h;
+      border-radius: Tokens.radius-sm;
+    }
+  }
+
+  Rectangle { x: parent.width - 1px; width: 1px; background: Tokens.border-subtle; }
+}
+
 export component BinBibleTab inherits Rectangle {
   in property <[BibleVerseData]> verses: [];
 
@@ -262,7 +409,7 @@ export component BinBibleTab inherits Rectangle {
           width: parent.width;
           field-height: 28px;
           focus-ring: true;
-          placeholder: "John 3:16-18 or Psalm 23";
+          placeholder: "John 3:16-18, Psalm 23 or words to find";
           text <=> BibleBridge.ref-input;
           accepted => { BibleBridge.lookup(); }
           context-menu-requested(x, y) => { root.input-context-menu(x, y); }
@@ -336,6 +483,45 @@ export component BinBibleTab inherits Rectangle {
         color: Tokens.text-muted;
         vertical-alignment: center;
       }
+
+      if BibleBridge.import-percent < 0: UiButton {
+        height: 24px;
+        text: "Import Bible…";
+        variant: "secondary";
+        size: "sm";
+        label-px: 11px;
+        disabled: BibleBridge.read-only;
+        clicked => { BibleBridge.import-clicked(); }
+      }
+
+      if BibleBridge.import-percent >= 0: HorizontalLayout {
+        alignment: end; // the text stays next to the bar
+        spacing: 8px;
+        Text {
+          text: "Importing Bible " + BibleBridge.import-percent + "%";
+          font-family: Tokens.font-ui;
+          font-size: Tokens.font-size-11;
+          color: Tokens.text-secondary;
+          vertical-alignment: center;
+        }
+        Rectangle {
+          width: 120px;
+          accessible-role: progress-indicator;
+          accessible-label: "Bible import";
+          accessible-value: BibleBridge.import-percent;
+          Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: Tokens.border-strong;
+            clip: true;
+            Rectangle {
+              x: 0px;
+              width: parent.width * clamp(BibleBridge.import-percent, 0, 100) / 100;
+              background: Tokens.accent-default;
+            }
+          }
+        }
+      }
     }
 
     // 4-column browser in one bordered, rounded frame (.studio-bible-grid): 136 | 72 | 84 | 1fr
@@ -356,8 +542,13 @@ export component BinBibleTab inherits Rectangle {
         height: parent.height - 2px;
         spacing: 0px;
 
+        if BibleBridge.searching: SearchResults {
+          width: parent.width * 0.58;
+          context-menu(x, y) => { root.verse-context-menu(-1, x, y); }
+        }
+
         // Books
-        Rectangle {
+        if !BibleBridge.searching: Rectangle {
           width: 136px;
           PickColumn {
             width: parent.width - 1px;
@@ -382,7 +573,7 @@ export component BinBibleTab inherits Rectangle {
         }
 
         // Chapters
-        Rectangle {
+        if !BibleBridge.searching: Rectangle {
           width: 72px;
           PickColumn {
             width: parent.width - 1px;
@@ -408,7 +599,7 @@ export component BinBibleTab inherits Rectangle {
         }
 
         // Verses
-        Rectangle {
+        if !BibleBridge.searching: Rectangle {
           width: 84px;
           PickColumn {
             width: parent.width - 1px;
@@ -515,7 +706,11 @@ export component BinBibleTab inherits Rectangle {
       has-icon: true;
       icon: @image-url("../../../../resources/icons/tabler/book.svg");
       title: "No Bible translations installed";
-      description: "Place SQLite Bible databases in your library's bibles folder to browse and present scripture offline.";
+      description: BibleBridge.import-percent >= 0
+        ? "Importing Bible " + BibleBridge.import-percent + "%"
+        : "Import a Zefania, OSIS or USFX file to browse and present scripture offline.";
+      action-label: BibleBridge.read-only || BibleBridge.import-percent >= 0 ? "" : "Import Bible…";
+      action-clicked => { BibleBridge.import-clicked(); }
     }
   }
 }

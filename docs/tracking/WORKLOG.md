@@ -2105,3 +2105,28 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: they are the specs of milestones, so a change there is a change of the plan and needs the user's decision.
 - **Positives / What Went Well**: D30, D31 and the Phase Gate log already recorded both choices, so nothing had to be guessed.
 - **Next Steps**: ask the user whether to update those places too.
+
+## 2027-01-02 14:00 (M16: Bible text search and XML import)
+
+- **Category**: Feature
+- **Feature / Function**: `services::bible::search_bible`, `services::bible_xml`, `services::bible_import`, Bible tab.
+- **Problem / Request**: user: read `PLAN.md` and do `M16`. The Phase 3 gate was not closed; the user chose to defer it (`M12`, `M42`,
+  manual checks `M10-4`, `M10-5`, `M33.4-1`..`M33.4-3`) and to do `M16` now.
+- **Goal**: find verses by their words, and install an own Bible from a Zefania, OSIS or USFX file with a progress bar.
+- **Details**:
+  - Search: one field for both. Text that is no reference is searched with FTS5; `bm25` puts the closest verse first, at most 200 are
+    listed beside the total. The list takes the place of the three columns (`bin_bible.slint`, `bind/bible.rs`).
+  - Import: `bible_xml.rs` reads the three formats with `quick-xml` 0.41 (was already in `Cargo.lock`), `bible_import.rs` writes the
+    database beside its place and renames it. The work runs on its own thread and sends `BackendEvent::BibleImportProgress`.
+  - Seen in the real window with a copy of KJV as Zefania (66 books, 5 MB): dialog, bar, new Bible selected, second import refused,
+    button disabled for a read-only library. The text stood far from the bar; fixed there.
+  - Checks: see "Last run" in `TEST_CASES.md`. This computer has Rust 1.101, whose clippy has new rules, so
+    `cargo clippy -- -D warnings` stops in code that M16 does not touch (`portable_paths.rs`, `css.rs`, `decoder.rs` and others), and
+    `cargo fmt --check` names `bundled_fonts.rs`. Nothing of that was changed. Clippy finished for `core`, `infra`, `services`, `stage`
+    and `audio` (one finding in `bible_xml.rs`, fixed); for `ui` and `app` it did not: 8 GB of memory are too little there.
+- **Gaps Still Existing**: clippy on `ui` and `app`; no real Bible file of a publisher was tried, and the double click on a found verse was not seen in the real
+  window; text search on the phone, dragging a found verse, dropping an `.xml` and removing a Bible are not built; only UTF-8 and UTF-16.
+  The tests were written before the code but were not seen red, because Rust was installed after both.
+- **Why the Gap**: clicks sent by a script get lost (also in the old verse column); the rest is not part of `M16`.
+- **Positives / What Went Well**: a test through the real bindings with pointer events settled what the script could not.
+- **Next Steps**: manual checks `M16-1`..`M16-3`; then the deferred gate (`M33.4` checks, `M12`, `M42`).
