@@ -2130,3 +2130,22 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: clicks sent by a script get lost (also in the old verse column); the rest is not part of `M16`.
 - **Positives / What Went Well**: a test through the real bindings with pointer events settled what the script could not.
 - **Next Steps**: manual checks `M16-1`..`M16-3`; then the deferred gate (`M33.4` checks, `M12`, `M42`).
+
+## 2027-01-02 15:45 (manual checks compared with the app)
+
+- **Category**: Test, Docs
+- **Feature / Function**: `TEST_CASES.md` (`M10-4`, `M10-5`, `M16-1`..`M16-3`).
+- **Problem / Request**: user: compare `TEST_CASES.md` with the app and tick what is right.
+- **Goal**: every tick has a reason that can be read here.
+- **Details**:
+  - `M10-4`, `M10-5`: ticked because this log says that the user checked them on 2026-12-29; not run again.
+  - `M16-2`, `M16-3`: run by the agent in the real window (debug build, temporary library) and ticked at the user's request.
+    - File: World English Bible as USFX from ebible.org, 19 MB, 81 books. 38,058 verse numbers, 29 of them hold only a footnote or
+      nothing; 38,029 verses are in the database. Search, `Present` and `Add to Service` work; other tabs open during an import.
+    - The same file, its first half and `BookNames.xml` each give their own error; the list of Bibles stays as it was.
+    - Read-only was made with a `library.lock` of another host name, not with a second computer.
+  - `M16-1`: all seen except the double click, so it stays open.
+- **Gaps Still Existing**: `M16-1` (double click), `M33.4-1`..`M33.4-3`. The Bible is called `eng-web_usfx`, after its file.
+- **Why the Gap**: double clicks sent by a script get lost (I33); `M33.4` needs two or three profiles and was not tried.
+- **Positives / What Went Well**: a file of a publisher was read without a change to the parser.
+- **Next Steps**: the user double-clicks a found verse (`M16-1`), then `M33.4-1`..`M33.4-3`.
