@@ -2223,3 +2223,15 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: 8 GB of memory are too little to compile them beside other programs.
 - **Positives / What Went Well**: the new workflow of `M42` tests pull requests on three systems.
 - **Next Steps**: read the run on GitHub; `M16-1` by hand.
+
+## 2027-01-02 (manual checks of M12 and M16 signed off)
+
+- **Category**: Test, Docs
+- **Feature / Function**: `TEST_CASES.md` (`M12-1`..`M12-6`, `M16-1`).
+- **Problem / Request**: user: "Sudah berhasil untuk M16-1 dan M12".
+- **Goal**: the ticks follow what the user checked.
+- **Details**: ticked on the word of the user, who named `M12` as a whole and not its six cases; nothing was run by the agent.
+- **Gaps Still Existing**: `M42-5` (Mac), `M42-6` (Linux); the tests of `ui` and `app` on the merged code.
+- **Why the Gap**: the workflow of the pull request waits for the owner's approval on GitHub.
+- **Positives / What Went Well**: the double click that no script could prove is seen by hand.
+- **Next Steps**: read the run on GitHub.
