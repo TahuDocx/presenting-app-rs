@@ -4,6 +4,7 @@
 
 use presenting_core::error::AppResult;
 use presenting_core::ports::Backend;
+use presenting_core::screens::second_screen;
 use presenting_core::settings::MachineSettings;
 use presenting_core::workspace::{WindowKind, WindowsOpenPatch};
 
@@ -14,13 +15,14 @@ impl ControlState {
   pub fn toggle_output_window(&mut self, be: &dyn Backend, kind: WindowKind) {
     let label = match kind {
       WindowKind::Output => "Output",
+      WindowKind::Second => second_screen(&self.settings.machine).map_or("second", |s| &s.name),
       WindowKind::Stage => "Stage",
       WindowKind::Confidence => "Confidence",
     };
+    let fallback = format!("Failed to toggle the {label} window");
     match be.toggle_window(kind) {
       Ok(patch) => self.handle_windows_state(patch),
       Err(err) => {
-        let fallback = format!("Failed to toggle the {label} window");
         self
           .toasts
           .report_app_error(be, &err, Some(&fallback), self.now_ms);
@@ -32,6 +34,9 @@ impl ControlState {
   pub fn handle_windows_state(&mut self, patch: WindowsOpenPatch) {
     if let Some(output) = patch.output {
       self.outputs_open.output = output;
+    }
+    if let Some(second) = patch.second {
+      self.outputs_open.second = second;
     }
     if let Some(stage) = patch.stage {
       self.outputs_open.stage = stage;

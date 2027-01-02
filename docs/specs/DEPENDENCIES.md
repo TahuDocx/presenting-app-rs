@@ -62,6 +62,7 @@ The **Cargo workspace and module dependency contract** for **`presenting-app-rs`
 | **1** | `core::output_diff` | `core::types` — per-layer `OutputState` slice comparison (`D21`/`D23`) |
 | **1** | `core::portable_paths` | `core::js_text` — cross-OS `media/<rel>` normalization & legacy URL remapping (`M33.4`) |
 | **1** | `core::transfer` | `core::media` — transfer manifest, conflict policy & preview/result contracts (`M33.4`) |
+| **1** | `core::screens` | `core::types`, `core::settings`, `core::js_text` — looks of the extra audience outputs (`M12`) |
 | **1** | `core::geometry` | `core::types` — fractional `(0..1)` 1920×1080 layout & snapping math |
 | **1** | `core::autofit` | `core::types` — binary-search font size auto-shrink math |
 | **1** | `core::group_colors` | `core::types` — section-type color mapping |

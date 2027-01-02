@@ -2,7 +2,7 @@
 // Layer: ui  Rank: 5 (composes primitives/* and Tokens; display/* isolated on 16:9 stage)
 
 import { Tokens } from "../tokens.slint";
-import { UiBadge, UiButton, UiDivider, UiFocus, UiIconButton } from "../primitives/mod.slint";
+import { UiBadge, UiButton, UiDivider, UiFocus, UiIconButton, UiTabs } from "../primitives/mod.slint";
 
 component StateTile inherits Rectangle {
   in property <string> label: "";
@@ -112,6 +112,9 @@ export global PreviewBridge {
   in property <bool> has-slides: true; // React disables the transport without slides
   in property <image> frame; // the stage as the renderer draws it, `stage-width` wide
   in-out property <length> stage-width: 0px; // inside the border; Rust draws a new frame when it changes
+  in property <bool> has-second: false; // a second audience output is switched on (M12)
+  in-out property <int> shown-output: 0; // 0 is the main output
+  callback output-chosen(int);
   callback stage-resized();
   callback clear-toggled();
   callback screen-toggled(string); // "black" or "logo"
@@ -190,6 +193,16 @@ export component PreviewPanel inherits Rectangle {
           letter-spacing: 0.6px;
           color: Tokens.text-secondary;
           vertical-alignment: center;
+        }
+
+        if PreviewBridge.has-second: VerticalLayout {
+          alignment: center;
+          UiTabs {
+            height: 22px;
+            items: ["1", "2"];
+            active-index <=> PreviewBridge.shown-output;
+            tab-selected(index) => { PreviewBridge.output-chosen(index); }
+          }
         }
 
         if root.output-locked: UiBadge {

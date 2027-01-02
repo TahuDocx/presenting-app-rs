@@ -23,6 +23,7 @@ Open-source (`GPL-3.0`), offline-first, cross-platform (**Windows, macOS, Linux*
 
 - **Run Control studio (dev)**: `cargo run -p presenting-app`
 - **Build release**: `cargo build --release --workspace`
+- **Build the package of this system**: `python packaging/package.py` (D41; GitHub builds all three: `.github/workflows/build.yml`)
 - **Verify before claiming any work done (all must pass with 0 warnings/errors)**:
   - `cargo fmt --check`
   - `cargo clippy --workspace --all-targets -- -D warnings`

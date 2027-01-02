@@ -1,4 +1,4 @@
-//! presenting_app::display_windows -- The Output, Stage and Confidence windows: opens, places and closes them.
+//! presenting_app::display_windows -- The audience outputs, Stage and Confidence: opens, places and closes their windows.
 //! Layer: app  Rank: 4 (presenting_ui, presenting_stage, winit; React `infra/output-window.ts`)
 //! Invariant: lives on the UI thread; full screen only on a display that is not the main one; Control
 //!   keeps the keyboard.
@@ -12,6 +12,7 @@ use presenting_core::displays::{
   DisplayInfo, ScreenRect, compute_windowed_output_bounds, pick_output_display,
 };
 use presenting_core::ports::layouts::LayoutsPort;
+use presenting_core::screens::{MAIN_SCREEN_ID, SECOND_SCREEN_ID};
 use presenting_core::types::{ConfidenceLayout, default_confidence_layout};
 use presenting_core::workspace::WindowKind;
 use presenting_core::{AppError, AppErrorCode, AppResult};
@@ -21,7 +22,7 @@ use presenting_ui::{ControlHandle, ControlWindow, DisplayWindow};
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
 use slint::winit_030::winit::monitor::MonitorHandle;
-use slint::winit_030::winit::window::{Fullscreen, Window};
+use slint::winit_030::winit::window::{Fullscreen, Window, WindowButtons};
 use slint::{CloseRequestResponse, ComponentHandle, Timer, TimerMode};
 
 use crate::backend::AppBackend;
@@ -40,6 +41,7 @@ thread_local! {
 fn look_of(kind: WindowKind) -> (&'static str, i32) {
   match kind {
     WindowKind::Output => ("Audience Output", 0),
+    WindowKind::Second => ("Audience Output 2", 0), // fixed: OBS finds a window by its title
     WindowKind::Stage => ("Stage Display", 36),
     WindowKind::Confidence => ("Confidence Display", 72),
   }
@@ -48,9 +50,10 @@ fn look_of(kind: WindowKind) -> (&'static str, i32) {
 /// The windows whose display `kind` must leave alone.
 fn windows_before(kind: WindowKind) -> &'static [WindowKind] {
   match kind {
-    WindowKind::Output => &[],
-    WindowKind::Stage => &[WindowKind::Output],
-    WindowKind::Confidence => &[WindowKind::Output, WindowKind::Stage],
+    WindowKind::Second => &[], // it fills only the display chosen for it
+    WindowKind::Output => &[WindowKind::Second],
+    WindowKind::Stage => &[WindowKind::Second, WindowKind::Output],
+    WindowKind::Confidence => &[WindowKind::Second, WindowKind::Output, WindowKind::Stage],
   }
 }
 
@@ -61,6 +64,9 @@ enum Placement {
   Fullscreen(String),
   /// A movable window here, in logical pixels.
   Windowed(ScreenRect),
+  /// A movable window of 1920x1080 real pixels with its corner here, in logical pixels: what a program like
+  /// OBS captures is as large as the window.
+  FullHd { x: i32, y: i32 },
 }
 
 /// The place of the window `kind`; `None` when no display is known. The user's choice `preferred` wins
@@ -71,13 +77,29 @@ fn placement(
   preferred: Option<&str>,
   taken: &[&str],
 ) -> Option<Placement> {
-  if let Some(display) = pick_output_display(displays, preferred, taken) {
+  let is_second = kind == WindowKind::Second;
+  let is_chosen = displays
+    .iter()
+    .any(|display| Some(display.id.as_str()) == preferred);
+  if (is_chosen || !is_second)
+    && let Some(display) = pick_output_display(displays, preferred, taken)
+  {
     return Some(Placement::Fullscreen(display.id.clone()));
   }
   let main = displays.iter().find(|display| display.is_primary);
   let main = main.or(displays.first())?;
+  if is_second {
+    let (x, y) = (main.work_area.x, main.work_area.y);
+    return Some(Placement::FullHd { x, y });
+  }
   let bounds = compute_windowed_output_bounds(main.work_area, look_of(kind).1);
   Some(Placement::Windowed(bounds))
+}
+
+/// Scale factor of the main display.
+fn main_scale(monitors: &[(DisplayInfo, MonitorHandle)]) -> Option<f64> {
+  let main = monitors.iter().find(|(info, _)| info.is_primary);
+  Some(main.or(monitors.first())?.1.scale_factor())
 }
 
 /// A `Placement` in screen pixels.
@@ -100,14 +122,18 @@ impl Spot {
         })
       }
       Placement::Windowed(rect) => {
-        let main = monitors.iter().find(|(info, _)| info.is_primary);
-        let scale = main.or(monitors.first())?.1.scale_factor();
+        let scale = main_scale(monitors)?;
         Some(Self {
           position: LogicalPosition::new(rect.x, rect.y).to_physical(scale),
           size: LogicalSize::new(rect.width, rect.height).to_physical(scale),
           monitor: None,
         })
       }
+      Placement::FullHd { x, y } => Some(Self {
+        position: LogicalPosition::new(x, y).to_physical(main_scale(monitors)?),
+        size: PhysicalSize::new(1920, 1080),
+        monitor: None,
+      }),
     }
   }
 
@@ -240,11 +266,23 @@ impl DisplayWindows {
         None => false,
       };
       if let Some(windows) = current().filter(|_| is_open) {
+        windows.keep_from_minimizing(kind);
         windows.place(kind, preferred.as_deref());
         windows.focus_control();
       }
     });
     Ok(true)
+  }
+
+  /// Take the minimize button from the second output: a click on it in the taskbar would minimize the window,
+  /// and Windows draws no minimized one, so a program that captures it would show a still picture.
+  fn keep_from_minimizing(&self, kind: WindowKind) {
+    if let Some(window) = self.window(kind).filter(|_| kind == WindowKind::Second) {
+      let buttons = WindowButtons::all() - WindowButtons::MINIMIZE;
+      window
+        .window()
+        .with_winit_window(|window| window.set_enabled_buttons(buttons));
+    }
   }
 
   /// Put the window `kind`, if it is open, on its display: over all of it, or as a window on the main one.
@@ -306,17 +344,15 @@ impl DisplayWindows {
     let Some(studio) = self.studio.upgrade() else {
       return;
     };
-    if kind == WindowKind::Output {
-      studio.set_output_window(window);
-      return;
-    }
-    let renderer = || match kind {
-      WindowKind::Confidence => StageDisplay::confidence(self.confidence_layout()),
-      _ => StageDisplay::new(),
+    let renderer: fn(&Self) -> StageDisplay = match kind {
+      WindowKind::Output => return studio.set_output_window(MAIN_SCREEN_ID, window),
+      WindowKind::Second => return studio.set_output_window(SECOND_SCREEN_ID, window),
+      WindowKind::Stage => |_| StageDisplay::new(),
+      WindowKind::Confidence => |me| StageDisplay::confidence(me.confidence_layout()),
     };
     studio.set_text_window(
       kind,
-      window.map(|window| (window, Box::new(renderer()) as _)),
+      window.map(|window| (window, Box::new(renderer(self)) as _)),
     );
   }
 
@@ -430,6 +466,37 @@ mod tests {
   }
 
   #[test]
+  fn the_second_output_takes_only_the_display_chosen_for_it() {
+    let [main, projector, tv] = [
+      display("main", true, 0),
+      display("projector", false, 1920),
+      display("tv", false, -1920),
+    ];
+    let displays = [main, projector, tv];
+    let place = |preferred| placement(&displays, WindowKind::Second, preferred, &[]);
+    let window = Some(Placement::FullHd { x: 0, y: 0 });
+    assert_eq!(place(None), window, "a window, never a display by itself");
+    assert_eq!(place(Some("tv")), full("tv"));
+    assert_eq!(place(Some("unplugged")), window);
+    assert_eq!(place(Some("main")), window, "Control must stay visible");
+
+    // The others keep off its display.
+    assert_eq!(windows_before(WindowKind::Second), []);
+    for kind in [
+      WindowKind::Output,
+      WindowKind::Stage,
+      WindowKind::Confidence,
+    ] {
+      assert!(
+        windows_before(kind).contains(&WindowKind::Second),
+        "{kind:?}"
+      );
+    }
+    let output = placement(&displays, WindowKind::Output, None, &["projector"]);
+    assert_eq!(output, full("tv"));
+  }
+
+  #[test]
   fn stage_keeps_off_the_display_of_output() {
     let [main, projector, tv] = [
       display("main", true, 0),
@@ -448,7 +515,6 @@ mod tests {
     // The operator's own choice counts, as in React.
     let chosen = place(&two, Some("projector"), &["projector"]);
     assert_eq!(chosen, full("projector"));
-    assert_eq!(windows_before(WindowKind::Stage), [WindowKind::Output]);
   }
 
   #[test]
@@ -463,6 +529,9 @@ mod tests {
     assert_eq!(place(&["projector"]), full("tv"));
     assert_eq!(place(&["projector", "tv"]), window_at(552, 342));
     let before = windows_before(WindowKind::Confidence);
-    assert_eq!(before, [WindowKind::Output, WindowKind::Stage]);
+    assert_eq!(
+      before,
+      [WindowKind::Second, WindowKind::Output, WindowKind::Stage]
+    );
   }
 }

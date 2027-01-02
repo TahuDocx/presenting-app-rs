@@ -426,7 +426,7 @@ presenting-app-rs/
   - Verify: **[auto]** cross-OS (`win32` ↔ `posix`) relative path normalization & legacy absolute/`media://` remapping, merge/overwrite/replace logic, single-service dependency closure & bundle round-trip, zip-slip path-traversal rejection; **[auto-e2e]** export Full Transfer & Single Service Bundle from profile A (`TempDir` A) and import into clean profile B verifying songs, presentations, playlists, and media render with zero `missingOnDisk`; **[manual]** prep a service with media on Computer A, transfer to Computer B, run live without relinking a file. Archives must be byte-compatible with `presenting-app` exports.
 
 - **M42 — Cross-Platform MVP Pass & Packaging (Windows + macOS + Linux)** *(Pulled into MVP)*
-  - Verify single Rust workspace across **Windows (`x64`/`arm64` NSIS / MSI)**, **macOS (Universal `.dmg`, inset traffic-light titlebar, `Cmd` accelerators, Apple notarization config)**, and **Linux (`AppImage` / `.deb`, Wayland/X11 multi-monitor fullscreen & native media runtime bundling)** via `cargo-packager` / release scripts + GitHub Actions CI matrix.
+  - Verify single Rust workspace across **Windows (`x64`/`arm64` NSIS / MSI)**, **macOS (Universal `.dmg`, inset traffic-light titlebar, `Cmd` accelerators, Apple notarization config)**, and **Linux (`AppImage` / `.deb`, Wayland/X11 multi-monitor fullscreen & native media runtime bundling)** via `packaging/package.py` (D41) + GitHub Actions CI matrix.
   - Verify: **[auto]** platform shortcut/path helpers (`Cmd` vs `Ctrl`, POSIX vs Win32 paths); **[manual]** install & run packaged builds on Windows, macOS, and Linux — multi-window output, native video playback, offline fonts, pre-built Bibles, dark context menus, and LAN remote all pass.
 
 ---

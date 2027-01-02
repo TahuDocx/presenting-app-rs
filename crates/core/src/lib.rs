@@ -26,6 +26,7 @@ pub mod ports;
 pub mod presentations;
 pub mod recovery;
 pub mod remote_model;
+pub mod screens;
 pub mod scripture;
 pub mod search;
 pub mod service;

@@ -3,6 +3,7 @@
 //! Invariant: matches React `control-store.ts` lines 3026-3034, 3730-3799, 3891-3899; closures return as `DangerAction`.
 
 use presenting_core::ports::Backend;
+use presenting_core::screens::second_screen;
 
 use super::{
   BackupWork, ControlState, DangerAction, DangerConfirmRequest, SettingsTabId, TransferWork,
@@ -88,6 +89,10 @@ impl ControlState {
     let mut active_surfaces = Vec::new();
     if self.outputs_open.output {
       active_surfaces.push("Audience Output");
+    }
+    if self.outputs_open.second {
+      let screen = second_screen(&self.settings.machine);
+      active_surfaces.push(screen.map_or("Audience Output 2", |screen| &screen.name));
     }
     if self.outputs_open.stage {
       active_surfaces.push("Stage Display");

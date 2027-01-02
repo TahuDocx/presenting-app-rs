@@ -15,6 +15,7 @@ use presenting_core::ports::app::AppPort;
 use presenting_core::ports::backup::BackupPort;
 use presenting_core::ports::output::OutputPort;
 use presenting_core::recovery::RecoverySessionSnapshot;
+use presenting_core::screens::second_screen;
 use presenting_core::settings::MachineSettings;
 use presenting_core::transfer::{
   ExportLibraryTransferOptions, ExportServiceBundleOptions, ImportTransferOptions,
@@ -114,8 +115,10 @@ impl AppBackend {
 
   /// Put the open display windows where they belong; call it when the displays changed.
   pub fn place_windows(&self) {
-    // In this order: Stage keeps off the display of Output, and Confidence off both.
+    // In this order: the main output keeps off the display chosen for the second one, Stage off both, and
+    // Confidence off all three.
     for kind in [
+      WindowKind::Second,
       WindowKind::Output,
       WindowKind::Stage,
       WindowKind::Confidence,
@@ -130,9 +133,12 @@ impl AppBackend {
   }
 
   /// The display the user chose for `kind`.
-  fn monitor_of(&self, kind: WindowKind) -> Option<String> {
+  pub(super) fn monitor_of(&self, kind: WindowKind) -> Option<String> {
     let machine = &self.core.state().machine;
     let monitor = match kind {
+      WindowKind::Second => {
+        return second_screen(machine).and_then(|screen| screen.monitor.clone());
+      }
       WindowKind::Output => &machine.output_monitor,
       WindowKind::Stage => &machine.stage_monitor,
       WindowKind::Confidence => &machine.confidence_monitor,
@@ -156,6 +162,7 @@ impl AppBackend {
       let windows = &mut self.core.state().windows;
       let (window, change) = match kind {
         WindowKind::Output => (&mut windows.output, &mut patch.output),
+        WindowKind::Second => (&mut windows.second, &mut patch.second),
         WindowKind::Stage => (&mut windows.stage, &mut patch.stage),
         WindowKind::Confidence => (&mut windows.confidence, &mut patch.confidence),
       };
@@ -164,20 +171,21 @@ impl AppBackend {
       *windows
     };
     self.remote().set_outputs_open(WindowsOpenPatch {
-      output: Some(open.output),
+      output: Some(open.output || open.second),
+      second: None,
       stage: Some(open.stage),
       confidence: Some(open.confidence),
     });
     patch
   }
 
-  /// Save the display of `kind` and move its window there; an empty id clears the choice.
-  fn set_monitor(&self, kind: WindowKind, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    let key = match kind {
-      WindowKind::Output => "outputMonitor",
-      WindowKind::Stage => "stageMonitor",
-      WindowKind::Confidence => "confidenceMonitor",
-    };
+  /// Save the display of `kind` under `key` and move its window there; an empty id clears the choice.
+  fn set_monitor(
+    &self,
+    kind: WindowKind,
+    key: &str,
+    display_id: Option<&str>,
+  ) -> AppResult<MachineSettings> {
     let machine = self.patch_machine(&json!({ key: display_id.filter(|id| !id.is_empty()) }))?;
     self.place_window(kind);
     Ok(machine)
@@ -242,6 +250,9 @@ impl AppPort for AppBackend {
   fn toggle_window(&self, kind: WindowKind) -> AppResult<WindowsOpenPatch> {
     let monitor = self.monitor_of(kind);
     let is_open = self.shell.toggle_window(kind, monitor.as_deref())?;
+    if kind == WindowKind::Second && is_open && monitor.is_some() {
+      self.place_windows(); // another window may fill the display chosen for this one
+    }
     Ok(self.note_window(kind, is_open))
   }
 
@@ -250,15 +261,15 @@ impl AppPort for AppBackend {
   }
 
   fn set_output_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor(WindowKind::Output, display_id)
+    self.set_monitor(WindowKind::Output, "outputMonitor", display_id)
   }
 
   fn set_stage_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor(WindowKind::Stage, display_id)
+    self.set_monitor(WindowKind::Stage, "stageMonitor", display_id)
   }
 
   fn set_confidence_display(&self, display_id: Option<&str>) -> AppResult<MachineSettings> {
-    self.set_monitor(WindowKind::Confidence, display_id)
+    self.set_monitor(WindowKind::Confidence, "confidenceMonitor", display_id)
   }
 }
 

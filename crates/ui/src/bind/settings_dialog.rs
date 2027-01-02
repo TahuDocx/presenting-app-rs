@@ -8,9 +8,10 @@ use std::rc::Rc;
 
 use presenting_core::media::{MediaItem, MediaKind};
 use presenting_core::ports::Backend;
+use presenting_core::screens::{SCREEN_NAME_MAX_LENGTH, SECOND_SCREEN_ID, second_screen};
 use presenting_core::settings::{
   BackgroundPriority, CrossItemNext, EmptyBackground, EndOfDeckAction, InitialOutputMode,
-  MediaClickBehavior, SongEmptySlideMode, Theme,
+  MediaClickBehavior, ScreenBackground, ScreenSettings, SongEmptySlideMode, Theme,
 };
 use presenting_core::shortcuts::{
   find_clicker_shortcut_conflicts, format_shortcut_label, normalize_clicker_keys,
@@ -91,6 +92,12 @@ const MEDIA_CLICKS: [(MediaClickBehavior, &str); 2] = [
   ),
 ];
 const EMPTY_BACKGROUNDS: [&str; 3] = ["Solid Black", "Logo Media", "Custom Media Item"];
+const SCREEN_BACKGROUNDS: [&str; 4] = [
+  "Same as main output",
+  "Black",
+  "Green (to cut out in OBS)",
+  "Media Item",
+];
 
 /// What a row is; becomes `SettingsRow.kind` and the fields of that kind.
 #[derive(Debug, Clone, PartialEq)]
@@ -106,6 +113,8 @@ enum Kind {
     step: i32,
   },
   Toggle(bool),
+  /// A text to type.
+  Text(String),
   Button {
     text: String,
     button: String,
@@ -198,13 +207,13 @@ fn visual_media(state: &ControlState) -> Vec<&MediaItem> {
     .collect()
 }
 
-fn media_background(item: &MediaItem) -> EmptyBackground {
-  let media = if item.record.kind == MediaKind::Video {
+/// `item` as a `BackgroundSpec`.
+fn media_spec(item: &MediaItem) -> serde_json::Value {
+  if item.record.kind == MediaKind::Video {
     json!({"kind": "video", "src": item.media_url, "fit": "cover", "muted": true, "loop": true})
   } else {
     json!({"kind": "image", "src": item.media_url, "fit": "cover"})
-  };
-  EmptyBackground::Media { media }
+  }
 }
 
 fn search_index_row(state: &ControlState) -> Row {
@@ -293,6 +302,129 @@ fn display_kind(state: &ControlState, automatic: &str, chosen: Option<&str>) -> 
   }
 }
 
+/// The card of the second audience output, or the button that adds it (M12).
+fn second_output(state: &ControlState, draft: &SettingsDraft) -> Card {
+  let title = "SECOND AUDIENCE OUTPUT (THIS COMPUTER)";
+  let button = |key, label: &str, button: &str| {
+    let kind = Kind::Button {
+      text: String::new(),
+      button: button.to_string(),
+      icon: "",
+      is_busy: false,
+    };
+    row(key, label, kind)
+  };
+  let Some(screen) = second_screen(&draft.machine) else {
+    let add = Row {
+      hint: "The same live slide with a look of its own, for example a lower third for a livestream.",
+      ..button(
+        "addScreen",
+        "Livestream, overflow room or lobby",
+        "Add Output",
+      )
+    };
+    return Card {
+      title,
+      rows: vec![add],
+    };
+  };
+  let same = || std::iter::once("Same as main output".to_string());
+  let templates = state.templates.iter();
+  let template_at = screen.template_id.as_deref().map_or(Some(0), |id| {
+    let at = templates.clone().position(|template| template.id == id);
+    at.map(|at| at + 1)
+  });
+  let mut rows = vec![
+    row("screenName", "Name", Kind::Text(screen.name.clone())),
+    row(
+      "screenEnabled",
+      "Open together with the main output",
+      Kind::Toggle(screen.enabled),
+    ),
+    Row {
+      hint: "OBS gets the picture also while Control covers the window.",
+      ..row(
+        "screenMonitor",
+        "Display",
+        display_kind(
+          state,
+          "Window (OBS can capture it)",
+          screen.monitor.as_deref(),
+        ),
+      )
+    },
+    row(
+      "screenTemplate",
+      "Template",
+      Kind::Select {
+        options: same().chain(templates.map(|t| t.name.clone())).collect(),
+        index: index_of(template_at),
+      },
+    ),
+    row(
+      "screenBackground",
+      "Background",
+      Kind::Select {
+        options: SCREEN_BACKGROUNDS.map(str::to_string).into(),
+        index: match screen.background {
+          None => 0,
+          Some(ScreenBackground::Black) => 1,
+          Some(ScreenBackground::Green) => 2,
+          Some(ScreenBackground::Media { .. }) => 3,
+        },
+      },
+    ),
+  ];
+  if let Some(ScreenBackground::Media { media }) = &screen.background {
+    let kind = media_kind(state, media);
+    rows.push(row("screenBackgroundMedia", "Background Media Item", kind));
+  }
+  rows.push(row(
+    "screenOwnSafeArea",
+    "Title-safe inset of its own",
+    Kind::Toggle(screen.safe_area_pct.is_some()),
+  ));
+  if let Some(pct) = screen.safe_area_pct {
+    rows.push(row(
+      "screenSafeAreaPct",
+      "Title-Safe Foreground Inset (%)",
+      safe_area_kind(pct),
+    ));
+  }
+  rows.push(button("removeScreen", "", "Remove Output"));
+  Card { title, rows }
+}
+
+fn safe_area_kind(pct: f64) -> Kind {
+  Kind::Number {
+    value: pct.round().clamp(0.0, 15.0) as i32,
+    min: 0,
+    max: 15,
+    step: 1,
+  }
+}
+
+/// The images and videos of the library with the one of `media` chosen.
+fn media_kind(state: &ControlState, media: &serde_json::Value) -> Kind {
+  let items = visual_media(state);
+  if items.is_empty() {
+    return Kind::Button {
+      text: "Import an image/video in Media first".to_string(),
+      button: String::new(),
+      icon: "",
+      is_busy: false,
+    };
+  }
+  let src = media.get("src").and_then(|src| src.as_str());
+  let at = items
+    .iter()
+    .position(|item| Some(item.media_url.as_str()) == src);
+  Kind::Select {
+    options: items.iter().map(|item| item.record.name.clone()).collect(),
+    index: index_of(at),
+  }
+}
+
 fn display(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
   let (machine, library) = (&draft.machine, &draft.library);
   let monitor =
@@ -323,24 +455,7 @@ fn display(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
     ),
   ];
   if let EmptyBackground::Media { media } = &library.empty_background {
-    let items = visual_media(state);
-    let src = media.get("src").and_then(|src| src.as_str());
-    let kind = if items.is_empty() {
-      Kind::Button {
-        text: "Import an image/video in Media first".to_string(),
-        button: String::new(),
-        icon: "",
-        is_busy: false,
-      }
-    } else {
-      let at = items
-        .iter()
-        .position(|item| Some(item.media_url.as_str()) == src);
-      Kind::Select {
-        options: items.iter().map(|item| item.record.name.clone()).collect(),
-        index: index_of(at),
-      }
-    };
+    let kind = media_kind(state, media);
     behavior.push(row("emptyBackgroundMedia", "Fallback Media Item", kind));
   }
   behavior.push(row(
@@ -370,15 +485,11 @@ fn display(state: &ControlState, draft: &SettingsDraft) -> Vec<Card> {
         row(
           "safeAreaPct",
           "Title-Safe Foreground Inset (%)",
-          Kind::Number {
-            value: machine.safe_area_pct.round().clamp(0.0, 15.0) as i32,
-            min: 0,
-            max: 15,
-            step: 1,
-          },
+          safe_area_kind(machine.safe_area_pct),
         ),
       ],
     },
+    second_output(state, draft),
     Card {
       title: "OUTPUT BEHAVIOR (PORTABLE)",
       rows: behavior,
@@ -594,8 +705,52 @@ fn cards(state: &ControlState, draft: &SettingsDraft, is_mac: bool) -> Vec<Card>
   }
 }
 
+/// Change setting `key` of the second output; false when it is a setting of something else.
+fn edit_screen(state: &mut ControlState, key: &str, value: i32) -> bool {
+  let at = usize::try_from(value).ok().and_then(|at| at.checked_sub(1));
+  let monitor = at.and_then(|at| state.displays.get(at));
+  let monitor = monitor.map(|display| display.id.clone());
+  let template = at.and_then(|at| state.templates.get(at));
+  let template = template.map(|template| template.id.clone());
+  let media = {
+    let at = if key == "screenBackground" { 0 } else { value };
+    let items = visual_media(state);
+    let item = usize::try_from(at).ok().and_then(|at| items.get(at));
+    item.map(|item| media_spec(item))
+  };
+  let Some(draft) = &mut state.settings_draft else {
+    return false;
+  };
+  let main_safe_area = draft.machine.safe_area_pct;
+  let mut screens = draft.machine.screens.iter_mut();
+  let Some(screen) = screens.find(|screen| screen.id == SECOND_SCREEN_ID) else {
+    return false;
+  };
+  match key {
+    "screenEnabled" => screen.enabled = value != 0,
+    "screenMonitor" => screen.monitor = monitor,
+    "screenTemplate" => screen.template_id = template,
+    "screenBackground" if value == 0 => screen.background = None,
+    "screenBackground" if value == 1 => screen.background = Some(ScreenBackground::Black),
+    "screenBackground" if value == 2 => screen.background = Some(ScreenBackground::Green),
+    // Without an image or a video the old choice stays.
+    "screenBackground" | "screenBackgroundMedia" => {
+      if let Some(media) = media {
+        screen.background = Some(ScreenBackground::Media { media });
+      }
+    }
+    "screenOwnSafeArea" => screen.safe_area_pct = (value != 0).then_some(main_safe_area),
+    "screenSafeAreaPct" => screen.safe_area_pct = Some(f64::from(value)),
+    _ => return false,
+  }
+  true
+}
+
 /// Change setting `key` of the draft; `value` is an option, a number or 0 and 1.
 fn edit(state: &mut ControlState, key: &str, value: i32) {
+  if edit_screen(state, key, value) {
+    return;
+  }
   let display = |state: &ControlState| {
     let at = usize::try_from(value).ok().and_then(|at| at.checked_sub(1));
     let display = at.and_then(|at| state.displays.get(at));
@@ -606,8 +761,7 @@ fn edit(state: &mut ControlState, key: &str, value: i32) {
     let items = visual_media(state);
     let at = if key == "emptyBackground" { 0 } else { value };
     let at = usize::try_from(at).ok();
-    at.and_then(|at| items.get(at))
-      .map(|item| media_background(item))
+    at.and_then(|at| items.get(at)).map(|item| media_spec(item))
   };
   let Some(draft) = &mut state.settings_draft else {
     return;
@@ -634,7 +788,7 @@ fn edit(state: &mut ControlState, key: &str, value: i32) {
     // Without an image or a video the old choice stays.
     "emptyBackground" | "emptyBackgroundMedia" => {
       if let Some(media) = media {
-        library.empty_background = media;
+        library.empty_background = EmptyBackground::Media { media };
       }
     }
     "crossItemNext" => pick(&CROSS_ITEMS, value, &mut library.cross_item_next),
@@ -673,6 +827,18 @@ fn press_button(studio: &Studio, state: &mut ControlState, be: &dyn Backend, key
     "logoMedia" => {
       if let Some(draft) = &mut state.settings_draft {
         draft.library.logo_media = None;
+      }
+    }
+    "addScreen" => {
+      if let Some(draft) = &mut state.settings_draft {
+        let screen = ScreenSettings::new(SECOND_SCREEN_ID, "Livestream");
+        draft.machine.screens.push(screen);
+      }
+    }
+    "removeScreen" => {
+      if let Some(draft) = &mut state.settings_draft {
+        let screens = &mut draft.machine.screens;
+        screens.retain(|screen| screen.id != SECOND_SCREEN_ID);
       }
     }
     "searchIndex" => studio.rebuild_search_index(state),
@@ -750,6 +916,17 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
   });
   let st = Rc::clone(studio);
   bridge.on_edited(move |key, value| st.dispatch(move |state, _| edit(state, &key, value)));
+  let st = Rc::clone(studio);
+  bridge.on_renamed(move |_, name| {
+    st.dispatch(move |state, _| {
+      let draft = state.settings_draft.as_mut();
+      let screens = draft.map(|draft| draft.machine.screens.iter_mut());
+      let screen = screens.and_then(|mut all| all.find(|screen| screen.id == SECOND_SCREEN_ID));
+      if let Some(screen) = screen {
+        screen.name = name.chars().take(SCREEN_NAME_MAX_LENGTH).collect();
+      }
+    });
+  });
   let st = Rc::clone(studio);
   bridge.on_button_clicked(move |key| {
     let studio = Rc::clone(&st);
@@ -847,6 +1024,11 @@ fn slint_row(row: &Row) -> SettingsRow {
     Kind::Toggle(is_on) => SettingsRow {
       kind: "toggle".into(),
       value: i32::from(*is_on),
+      ..base
+    },
+    Kind::Text(typed) => SettingsRow {
+      kind: "text".into(),
+      typed: typed.into(),
       ..base
     },
     Kind::Button {

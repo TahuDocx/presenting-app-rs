@@ -8,12 +8,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use presenting_core::screens::COLOR_SOURCE;
 use presenting_core::stage_host::{STAGE_HEIGHT, STAGE_WIDTH};
 use presenting_core::types::{BackgroundFit, BackgroundKind};
 use skia_safe::canvas::SrcRectConstraint;
 use skia_safe::{
   Canvas, Data, FilterMode, Image, MipmapMode, Paint, Rect, SamplingOptions, surfaces,
 };
+
+use crate::css::parse_color;
 
 /// Memory for pictures that are not on screen; the least recently used ones go first.
 const CACHE_LIMIT_BYTES: usize = 256 * 1024 * 1024;
@@ -82,12 +85,19 @@ impl PictureStore {
   }
 
   /// Starts to load `src` unless it is known; the newest request goes first. A video gives its still
-  /// picture.
+  /// picture. A color (`COLOR_SOURCE`) is ready at once.
   ///
   /// # Side Effects
   /// May start a thread, which ends by itself when nothing waits.
   pub fn request(&mut self, src: &str, kind: BackgroundKind) {
     if self.pictures.contains_key(src) {
+      return;
+    }
+    if let Some(color) = src.strip_prefix(COLOR_SOURCE) {
+      let used = self.uses;
+      let picture =
+        one_color(color).map_or(Picture::Broken, |image| Picture::Ready { image, used });
+      self.pictures.insert(src.to_string(), picture);
       return;
     }
     self.pictures.insert(src.to_string(), Picture::Loading);
@@ -198,6 +208,13 @@ impl PictureStore {
   }
 }
 
+/// A small 16:9 picture in a CSS color.
+fn one_color(color: &str) -> Option<Image> {
+  let mut surface = surfaces::raster_n32_premul((16, 9))?;
+  surface.canvas().clear(parse_color(color)?);
+  Some(surface.image_snapshot())
+}
+
 /// The newest waiting picture. `None` ends the reader: it no longer counts as running.
 fn next_waiting(queue: &Mutex<Queue>) -> Option<(String, BackgroundKind)> {
   let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
@@ -237,7 +254,7 @@ fn decode(bytes: &[u8], max_width: u32) -> Option<Image> {
       &source,
       None,
       target,
-      sampling(),
+      sampling(&source),
       &paint,
     );
     surface.image_snapshot()
@@ -247,8 +264,13 @@ fn decode(bytes: &[u8], max_width: u32) -> Option<Image> {
   Some(image.with_default_mipmaps().unwrap_or(image))
 }
 
-fn sampling() -> SamplingOptions {
-  SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear)
+fn sampling(image: &Image) -> SamplingOptions {
+  let small_copies = if image.has_mipmaps() {
+    MipmapMode::Linear
+  } else {
+    MipmapMode::None
+  };
+  SamplingOptions::new(FilterMode::Linear, small_copies)
 }
 
 /// Draws `image` in `area`: `Cover` fills it and cuts what is too much, `Contain` shows all of it.
@@ -271,6 +293,6 @@ pub fn draw_picture(canvas: &Canvas, image: &Image, area: Rect, fit: BackgroundF
   let source = Rect::from_wh(width, height);
   let source = Some((&source, SrcRectConstraint::Fast));
   let paint = Paint::default();
-  canvas.draw_image_rect_with_sampling_options(image, source, target, sampling(), &paint);
+  canvas.draw_image_rect_with_sampling_options(image, source, target, sampling(image), &paint);
   canvas.restore();
 }

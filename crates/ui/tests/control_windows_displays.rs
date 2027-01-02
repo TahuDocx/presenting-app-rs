@@ -22,6 +22,7 @@ fn control_windows_toggle() {
       output: false,
       stage: false,
       confidence: false,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -32,6 +33,7 @@ fn control_windows_toggle() {
       output: true,
       stage: false,
       confidence: false,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -42,6 +44,7 @@ fn control_windows_toggle() {
       output: true,
       stage: true,
       confidence: true,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -52,6 +55,7 @@ fn control_windows_toggle() {
       output: false,
       stage: true,
       confidence: true,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -84,6 +88,7 @@ fn control_windows_toggle_fail() {
         output: false,
         stage: false,
         confidence: false,
+        ..WindowsOpenState::default()
       }
     );
     assert_eq!(ctl.toasts.toasts.len(), 1);
@@ -107,6 +112,7 @@ fn control_windows_handle_state() {
     output: false,
     stage: true,
     confidence: true,
+    ..WindowsOpenState::default()
   };
 
   ctl.handle_windows_state(WindowsOpenPatch::default());
@@ -116,6 +122,7 @@ fn control_windows_handle_state() {
       output: false,
       stage: true,
       confidence: true,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -129,6 +136,7 @@ fn control_windows_handle_state() {
       output: false,
       stage: true,
       confidence: false,
+      ..WindowsOpenState::default()
     }
   );
 
@@ -136,6 +144,7 @@ fn control_windows_handle_state() {
     output: Some(false),
     stage: Some(false),
     confidence: None,
+    ..WindowsOpenPatch::default()
   });
   assert_eq!(
     ctl.outputs_open,
@@ -143,6 +152,7 @@ fn control_windows_handle_state() {
       output: false,
       stage: false,
       confidence: false,
+      ..WindowsOpenState::default()
     }
   );
 }

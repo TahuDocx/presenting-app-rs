@@ -83,8 +83,10 @@ pub enum TemplateContentType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WindowKind {
-  /// Audience output.
+  /// Main audience output.
   Output,
+  /// Second audience output (M12).
+  Second,
   /// Stage display.
   Stage,
   /// Confidence monitor.
@@ -95,8 +97,11 @@ pub enum WindowKind {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowsOpenState {
-  /// Audience output open.
+  /// Main audience output open.
   pub output: bool,
+  /// Second audience output open (M12).
+  #[serde(default)]
+  pub second: bool,
   /// Stage display open.
   pub stage: bool,
   /// Confidence monitor open.
@@ -107,9 +112,12 @@ pub struct WindowsOpenState {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowsOpenPatch {
-  /// Audience output open, when reported.
+  /// Main audience output open, when reported. For phones: any audience output.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub output: Option<bool>,
+  /// Second audience output open, when reported.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub second: Option<bool>,
   /// Stage display open, when reported.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub stage: Option<bool>,
@@ -205,6 +213,7 @@ mod tests {
       WindowsOpenState::default(),
       WindowsOpenState {
         output: false,
+        second: false,
         stage: false,
         confidence: false,
       }

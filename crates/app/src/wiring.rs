@@ -178,20 +178,38 @@ fn apply_event(studio: &Studio, event: BackendEvent) {
   });
 }
 
-/// `resources/<name>` next to the program, else the one of the source tree.
+/// The installed `resources/<name>`, else the one of the source tree.
 fn resource_dir(name: &str) -> PathBuf {
-  let beside = std::env::current_exe()
-    .ok()
-    .and_then(|exe| Some(exe.parent()?.join("resources").join(name)))
-    .filter(|dir| dir.is_dir());
-  let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources");
-  beside.unwrap_or_else(|| PathBuf::from(source).join(name))
+  let exe = std::env::current_exe().unwrap_or_default();
+  installed_resource_dir(&exe, name).unwrap_or_else(|| source_resources().join(name))
+}
+
+/// `resources/<name>` next to the program, or in the `Resources` folder of a macOS bundle.
+fn installed_resource_dir(exe: &Path, name: &str) -> Option<PathBuf> {
+  let folder = exe.parent()?;
+  let beside = Some(folder.join("resources"));
+  let bundled = folder
+    .parent()
+    .map(|contents| contents.join("Resources/resources"));
+  let mut places = [beside, bundled].into_iter().flatten();
+  places.find_map(|place| Some(place.join(name)).filter(|dir| dir.is_dir()))
+}
+
+/// The source tree's `resources`. A release build does not know where it was built.
+fn source_resources() -> PathBuf {
+  #[cfg(debug_assertions)]
+  let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources");
+  #[cfg(not(debug_assertions))]
+  let root = "resources";
+  PathBuf::from(root)
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
   use super::*;
+  use presenting_core::screens::SECOND_SCREEN_ID;
+  use presenting_core::settings::{ScreenBackground, ScreenSettings};
   use presenting_core::workspace::WindowKind;
 
   #[test]
@@ -202,6 +220,25 @@ mod tests {
     assert_eq!(deck(&["app.exe", "-e2e"]), demo);
     assert_eq!(deck(&["app.exe"]), None);
     assert_eq!(deck(&["app.exe", "--e2e-extra", "e2e", "--E2E"]), None);
+  }
+
+  #[test]
+  fn wiring_finds_installed_resources() {
+    let dir = tempfile::tempdir().unwrap();
+    let make = |path: &str| {
+      let made = dir.path().join(path);
+      std::fs::create_dir_all(&made).unwrap();
+      made
+    };
+    let beside = make("app/resources/bibles");
+    let exe = dir.path().join("app/presenting-app");
+    assert_eq!(installed_resource_dir(&exe, "bibles"), Some(beside));
+    assert_eq!(installed_resource_dir(&exe, "remote"), None);
+
+    let bundled = make("X.app/Contents/Resources/resources/remote");
+    let exe = make("X.app/Contents/MacOS").join("presenting-app");
+    assert_eq!(installed_resource_dir(&exe, "remote"), Some(bundled));
+    assert_eq!(installed_resource_dir(Path::new(""), "remote"), None);
   }
 
   #[test]
@@ -264,6 +301,83 @@ mod tests {
     assert!(!studio.state().outputs_open.output);
     drop(output);
     toggle(); // open while the app ends
+
+    // Two outputs (M12): the same slide with different templates. The second one opens beside the main one as
+    // soon as the settings switch it on.
+    studio.dispatch(|state, be| {
+      state.output.set_output(be, |next| {
+        next.show_state = presenting_core::types::ShowState::Program;
+        next.idle_output = Some(None);
+        next.content.lines = vec!["Amazing grace".to_string()];
+      });
+      let screen = ScreenSettings {
+        template_id: Some("lower-third".to_string()),
+        background: Some(ScreenBackground::Green),
+        ..ScreenSettings::new(SECOND_SCREEN_ID, "Livestream")
+      };
+      let patch = serde_json::json!({ "screens": [screen] });
+      assert!(state.apply_settings_update(be, &patch, &serde_json::json!({})));
+    });
+    let second = window_of(WindowKind::Second).unwrap();
+    assert!(studio.state().outputs_open.second);
+    assert_eq!(second.get_window_title(), "Audience Output 2");
+    // Rows of a window with white text, as shares of its height, and the color of its corner.
+    let look = |window: &presenting_ui::DisplayWindow| {
+      let pixels = window.get_frame().to_rgba8_premultiplied().unwrap();
+      let width = pixels.width() as usize * 4;
+      let rows = pixels.as_bytes().chunks(width);
+      let count = rows.len() as f32;
+      let is_white = |row: &[u8]| row.chunks(4).any(|pixel| pixel[..3] == [255; 3]);
+      let rows = rows.enumerate().filter(|(_, row)| is_white(row));
+      let places: Vec<f32> = rows.map(|(at, _)| at as f32 / count).collect();
+      let corner = pixels.as_bytes()[..3].to_vec();
+      (places.first().copied(), places.last().copied(), corner)
+    };
+    let wait = || {
+      std::thread::sleep(Duration::from_millis(450)); // the fade of the slide
+      studio.dispatch(|_, _| {});
+      studio.dispatch(|_, _| {});
+    };
+    wait();
+    let main = window_of(WindowKind::Output).unwrap();
+    let (top, bottom, corner) = look(&main);
+    assert!(
+      top.unwrap() > 0.4 && bottom.unwrap() < 0.6,
+      "{top:?} {bottom:?}"
+    );
+    assert_eq!(corner, [0, 0, 0]);
+    let (top, bottom, corner) = look(&second);
+    assert!(
+      top.unwrap() > 0.72 && bottom.unwrap() < 0.95,
+      "{top:?} {bottom:?}"
+    );
+    assert_eq!(corner, [0, 255, 0]);
+
+    // The next slide goes to both.
+    let before = [&main, &second].map(|window| window.get_frame().to_rgba8_premultiplied());
+    studio.dispatch(|state, be| {
+      state.output.set_output(be, |next| {
+        next.content.lines = vec!["How sweet".to_string()]
+      });
+    });
+    wait();
+    for (window, before) in [&main, &second].into_iter().zip(before) {
+      let now = window.get_frame().to_rgba8_premultiplied().unwrap();
+      assert!(now.as_bytes() != before.unwrap().as_bytes());
+    }
+    // Closed by the system, while the main output stays open; then switched off for the rest.
+    second
+      .window()
+      .dispatch_event(slint::platform::WindowEvent::CloseRequested);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(20));
+    handle.window().invoke_backend_event();
+    assert!(!studio.state().outputs_open.second && studio.state().outputs_open.output);
+    drop((main, second));
+    studio.dispatch(|state, be| {
+      let patch = serde_json::json!({ "screens": [] });
+      state.apply_settings_update(be, &patch, &serde_json::json!({}));
+    });
+    assert_eq!(studio.state().output.output_state.screen_overrides, None);
 
     // The Stage window beside it: its own picture, which follows the state and the clock.
     let toggle_stage =

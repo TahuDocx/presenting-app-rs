@@ -4,9 +4,11 @@
 mod support;
 
 use presenting_core::messages::SavedMessage;
+use presenting_core::portable_paths::path_to_media_url_str;
 use presenting_core::ports::messages::MessagesPort;
 use presenting_core::ports::output::OutputPort;
 use presenting_core::ports::settings::SettingsPort;
+use presenting_core::settings::ScreenBackground;
 use presenting_core::shortcuts::ShortcutArrowPreset;
 use presenting_core::types::BackgroundPriority;
 use serde_json::json;
@@ -54,6 +56,27 @@ fn appsettings_machine_patch_and_output_mirror() {
   output.rev = 41;
   assert_eq!(be.broadcast_output(&output).unwrap(), output);
   assert_eq!(be.get_output_state().unwrap(), output);
+}
+
+#[test]
+fn appsettings_screen_background_is_an_address_after_a_restart() {
+  let dir = tempfile::tempdir().unwrap();
+  let file = dir.path().join("media").join("loop.mp4");
+  let src = path_to_media_url_str(&file.to_string_lossy());
+  let screen = json!({ "id": "output-2", "name": "Livestream", "enabled": true,
+    "background": { "mode": "media", "media": { "kind": "video", "src": "media/loop.mp4" } } });
+  let settings = json!({ "schemaVersion": 1, "screens": [screen] });
+  std::fs::write(
+    dir.path().join("settings.machine.json"),
+    settings.to_string(),
+  )
+  .unwrap();
+  let fx = Fixture::over(dir);
+  let machine = fx.backend.get_settings().unwrap().machine;
+  let Some(ScreenBackground::Media { media }) = &machine.screens[0].background else {
+    panic!("{:?}", machine.screens);
+  };
+  assert_eq!(media["src"], src);
 }
 
 #[test]

@@ -104,7 +104,7 @@ Before starting Phase 0 or transitioning from Phase *N* to Phase *N+1*, pause be
   - **`M14` — Running-Message Ticker:** `TickerPanel` + `messages.json` saved presets; 60fps `wgpu` marquee or static banner (top/bottom, configurable speed/style) + remote ticker control hook.
   - **`M15` — Instant Full-Text Search (SQLite FTS5) *(Pulled into MVP)*:** `services::search` (`library.sqlite` FTS5 index over Songs & Presentations with case/diacritic folding, incremental update, startup check, `Rebuild Search Index`, + remote FTS5 search upgrade), `/` or `Ctrl/Cmd+F` search focus.
   - **`M33.4` — Portable Machine Transfer & Service Bundles *(added 2026-12-14)*:** library-relative media paths for cross-OS cloud-sync safety, Full Library Transfer `.zip` (auto-bundled referenced media + optional custom Bibles, path/URL remapping, never touches target `settings.machine.json`, merge/overwrite/replace conflict preview), and Single Service Bundle export/import (D28).
-  - **`M42` — Cross-Platform MVP Pass & Packaging *(Pulled into MVP)*:** Native packaging (`cargo-packager` / NSIS / Universal `.dmg` / `AppImage`/`.deb`) + GitHub Actions CI matrix across Windows, macOS, and Linux.
+  - **`M42` — Cross-Platform MVP Pass & Packaging *(Pulled into MVP)*:** Native packaging (`packaging/package.py`, D41: NSIS / Universal `.dmg` / `AppImage`/`.deb`) + GitHub Actions CI matrix across Windows, macOS, and Linux.
 - **What needs checking:**
   - `[auto]` Per-screen state resolution; overlay transition & hold-at-zero state tests; saved-messages CRUD + ticker diffing; FTS5 diacritic/case folding + ranking + incremental reindex; PIN auth, token expiry, lockout rate-limiter, and subnet binding; remote WS → `control_state` action routing (incl. add-song / add-passage); cross-OS relative path remapping, merge/overwrite/replace transfer logic & single-service dependency closure; platform shortcut/path helpers.
   - `[auto-e2e]` 2 output windows receive synchronized content with distinct templates; headless WS/HTTP remote client drives Control → Output and adds a song and a passage; export Full Transfer & Single Service Bundle from profile A and import cleanly into profile B with zero `missingOnDisk`.
@@ -229,7 +229,7 @@ Before starting Phase 0 or transitioning from Phase *N* to Phase *N+1*, pause be
 | Phase 1 (`M1`–`M6.1`) | Not started | — |
 | Phase 2 (`M7`–`M11`, `M23.2`, `M23`, `M33`) | Not started | Scope/order ported 2026-12-15 from `presenting-app` (closed there 2026-12-14); its `M9.1` Workspace Layout v2 folded into rs `M1` (user decision 2026-12-15). |
 | Phase 3 (`M18`–`M19`, `M12`–`M15`, `M33.4`, `M42`) | Not started | Scope/order ported 2026-12-15 from `presenting-app` (approved there 2026-12-14). |
-| Phase 4 (`M16`–`M17.2`) | In progress (2027-01-02) | User asked for `M16` and chose to defer the Phase 3 gate: `M12`, `M42` and the manual checks `M33.4-1`..`M33.4-3` stay open (`M10-4`, `M10-5` were already checked by the user on 2026-12-29). Only `M16` is built; `M16.1`, `M17.1`, `M17.2` are not started. |
+| Phase 4 (`M16`–`M17.2`) | In progress (2027-01-02) | User asked for `M16` and chose to defer the Phase 3 gate: open at the merge with `main` are the manual checks of `M12` and the macOS and Linux half of `M42`. Only `M16` is built; `M16.1`, `M17.1`, `M17.2` are not started. |
 | Phase 5 (`M20`–`M22`) | Not started | — |
 | Phase 6 (`M23.1`–`M27.1`) | Not started | — |
 | Phase 7 (`M28`–`M33.3`) | Not started | — |

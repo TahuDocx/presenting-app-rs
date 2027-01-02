@@ -48,6 +48,9 @@ pub(super) struct Effects {
 impl Effects {
   /// Run every effect whose inputs changed since the last call.
   pub(super) fn run(&mut self, state: &mut ControlState, be: &dyn Backend) {
+    if state.has_checked_recovery {
+      state.sync_screen_look(be); // not before templates and media are loaded
+    }
     self.read_displays(state, be);
     self.publish_deck(state, be);
     self.publish_service(state, be);
@@ -79,7 +82,7 @@ impl Effects {
       return;
     }
     self.windows = open;
-    if open.output || open.stage || open.confidence {
+    if open.output || open.second || open.stage || open.confidence {
       state.load_displays(be);
     }
   }

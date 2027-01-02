@@ -8,7 +8,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use i_slint_backend_testing::ElementHandle;
-use presenting_core::settings::{BackgroundPriority, EmptyBackground, Theme};
+use presenting_core::settings::{
+  BackgroundPriority, EmptyBackground, ScreenBackground, ScreenSettings, Theme,
+};
+use presenting_core::types::default_template;
 use presenting_ui::bind::Studio;
 use presenting_ui::state::control::{DangerAction, SettingsTabId};
 use presenting_ui::{ControlWindow, SettingsBridge, SettingsRow, ShortcutsBridge};
@@ -298,6 +301,173 @@ fn settings_save_nothing_into_a_read_only_library() {
   assert_eq!(asked.title, "Override Library Lock");
   assert!(asked.always_prompt);
   assert_eq!(asked.action, DangerAction::OverrideLibraryLock);
+}
+
+#[test]
+fn settings_display_adds_and_removes_the_second_output() {
+  let bench = open(SettingsTabId::Display);
+  let screens = || {
+    let draft = bench.studio.state().settings_draft.clone().unwrap();
+    draft.machine.screens
+  };
+  let has = |key: &str| bench.rows().iter().any(|row| row.key == key);
+  let options = |key: &str| {
+    let options = bench.row(key).options;
+    options.iter().map(String::from).collect::<Vec<_>>()
+  };
+  assert!(!has("screenName"));
+  assert_eq!(bench.row("addScreen").button, "Add Output");
+  bench.click("Add Output");
+  assert_eq!(screens(), [ScreenSettings::new("output-2", "Livestream")]);
+  assert!(!has("addScreen") && bench.bridge().get_has_changes());
+
+  // Its look, each part the same as the main output at first.
+  assert_eq!(
+    options("screenMonitor"),
+    ["Window (OBS can capture it)", "Main", "Projector"]
+  );
+  bench.choose("screenMonitor", "Projector");
+  let lower = presenting_core::types::Template {
+    id: "lower-third".into(),
+    name: "Lower Third".into(),
+    ..default_template()
+  };
+  bench
+    .studio
+    .dispatch(move |state, _| state.templates = vec![default_template(), lower]);
+  assert_eq!(options("screenTemplate")[0], "Same as main output");
+  bench.choose("screenTemplate", "Lower Third");
+  assert_eq!(
+    options("screenBackground"),
+    [
+      "Same as main output",
+      "Black",
+      "Green (to cut out in OBS)",
+      "Media Item"
+    ]
+  );
+  bench.choose("screenBackground", "Green (to cut out in OBS)");
+  assert!(!has("screenSafeAreaPct"));
+  bench.edit("screenOwnSafeArea", 1);
+  assert_eq!(
+    bench.row("screenSafeAreaPct").value,
+    5,
+    "begins as the main one"
+  );
+  bench.edit("screenSafeAreaPct", 0);
+  bench.edit("screenEnabled", 0);
+  let expected = ScreenSettings {
+    enabled: false,
+    monitor: Some("d2".into()),
+    template_id: Some("lower-third".into()),
+    background: Some(ScreenBackground::Green),
+    safe_area_pct: Some(0.0),
+    ..ScreenSettings::new("output-2", "Livestream")
+  };
+  assert_eq!(screens(), [expected]);
+
+  // Back to the main output's look.
+  for key in [
+    "screenMonitor",
+    "screenTemplate",
+    "screenBackground",
+    "screenOwnSafeArea",
+  ] {
+    bench.edit(key, 0);
+  }
+  bench.edit("screenEnabled", 1);
+  assert_eq!(screens(), [ScreenSettings::new("output-2", "Livestream")]);
+  let bridge = bench.bridge();
+  bridge.invoke_button_clicked("removeScreen".into()); // below the visible part
+  assert_eq!(screens(), []);
+  assert!(has("addScreen") && !bench.bridge().get_has_changes());
+}
+
+#[test]
+fn settings_display_takes_a_picture_or_video_behind_the_second_output() {
+  let bench = open(SettingsTabId::Display);
+  bench.click("Add Output");
+  bench.choose("screenBackground", "Media Item");
+  assert_eq!(
+    bench.row("screenBackground").index,
+    0,
+    "nothing in Media yet"
+  );
+  let item = json!({"id": "v", "name": "Sea.mp4", "filePath": "C:/m/Sea.mp4", "kind": "video", "collections": [],
+    "sizeBytes": 1, "codecStatus": "native", "addedAt": "", "mediaUrl": "media://v",
+    "isOutsideMediaFolder": false, "missingOnDisk": false});
+  let items = serde_json::from_value(json!([item])).unwrap();
+  bench
+    .studio
+    .dispatch(move |state, _| state.media_items = items);
+  bench.choose("screenBackground", "Media Item");
+  bench.choose("screenBackgroundMedia", "Sea.mp4");
+  let draft = bench.studio.state().settings_draft.clone().unwrap();
+  let media =
+    json!({"kind": "video", "src": "media://v", "fit": "cover", "muted": true, "loop": true});
+  assert_eq!(
+    draft.machine.screens[0].background,
+    Some(ScreenBackground::Media { media })
+  );
+}
+
+#[test]
+fn settings_display_names_the_second_output() {
+  let bench = open(SettingsTabId::Display);
+  bench.click("Add Output");
+  let name = || {
+    bench
+      .studio
+      .state()
+      .settings_draft
+      .as_ref()
+      .unwrap()
+      .machine
+      .screens[0]
+      .name
+      .clone()
+  };
+  let field = || {
+    let fields = ElementHandle::find_by_element_type_name(&bench.window, "TextInput");
+    let field = fields.filter(|field| field.accessible_label().as_deref() == Some("Name"));
+    field.last().expect("the name field")
+  };
+  let at = field();
+  let (place, size) = (at.absolute_position(), at.size());
+  bench.click_at(LogicalPosition::new(
+    place.x + size.width / 2.0,
+    place.y + size.height / 2.0,
+  ));
+  bench.tap(Key::End);
+  for letter in [" ", "B"] {
+    bench.tap(letter);
+  }
+  assert_eq!(name(), "Livestream B");
+  // 400 letters: cut while they are typed, and the field keeps its place in the dialog.
+  let width = field().size().width;
+  for _ in 0..400 {
+    bench.tap("x");
+  }
+  assert_eq!(name().chars().count(), 40);
+  assert_eq!(field().accessible_value().unwrap().chars().count(), 40);
+  assert!((field().size().width - width).abs() < 200.0);
+
+  // What is saved is trimmed; an empty name gets one.
+  let sent = |typed: &str| {
+    bench
+      .bridge()
+      .invoke_renamed("screenName".into(), typed.into());
+    settle();
+    let (machine, _) = bench.studio.state().settings_patches();
+    machine["screens"][0]["name"].clone()
+  };
+  assert_eq!(sent("  Overflow room "), "Overflow room");
+  assert_eq!(
+    bench.row("screenName").typed,
+    "  Overflow room ",
+    "a space can be typed"
+  );
+  assert_eq!(sent("   "), "Output 2");
 }
 
 #[test]

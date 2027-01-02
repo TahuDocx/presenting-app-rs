@@ -9,11 +9,14 @@ Milestone progress log for **`presenting-app-rs`**. Append a done-summary per la
 - Test tracker: [TEST_CASES.md](TEST_CASES.md)
 - Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 
-## Next: Manual checks for M16 (`M16-1`) and M33.4 (`M33.4-1`..`M33.4-3`) → M12 (Multi-screen output)
+## Next: M42 on macOS and Linux (first push to GitHub); manual checks for M12 and M16 (`M16-1`)
 
-- `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) automated gates green 2026-12-29; manual checks pending.
+- `M42` (packages, D41): the Windows installer signed off 2026-12-30 (`M42-1`..`M42-4`); macOS and Linux are written and wait for GitHub's machines (`M42-5`, `M42-6`).
+- `M12` (second audience output with a look of its own, D40) automated gates green 2026-12-30; manual checks pending.
 
-- `M16` (Bible text search, Zefania / OSIS / USFX import with a progress bar) built 2027-01-02 on the branch `feat/m16-bible-search-import`, before `M12` and `M42` because the user deferred the Phase 3 gate; `M16-2` and `M16-3` checked 2027-01-02, `M16-1` waits for a double click by hand.
+- `M33.4` (Portable relative `media/<rel>` paths, Full Library Transfer `.zip`, Single Service Bundle `.zip`, File-menu UI & dry-run import dialog) signed off 2026-12-30 (`M33.4-1`..`M33.4-3`).
+
+- `M16` (Bible text search, Zefania / OSIS / USFX import with a progress bar) built 2027-01-02 on the branch `feat/m16-bible-search-import`, beside `M12` and `M42`, because the user deferred the Phase 3 gate; `M16-2` and `M16-3` checked 2027-01-02, `M16-1` waits for a double click by hand.
 
 - `M14` (running message: `messages.json`, Messages tab, message bar of the output, phone switch) signed off 2026-12-30 (`M14-1`..`M14-6`).
 

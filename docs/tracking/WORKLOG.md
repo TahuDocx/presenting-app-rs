@@ -2046,7 +2046,7 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
   - Manual checks `M33.4-1`..`M33.4-3` remain unchecked for operator verification.
 - **Why the Gap**: Sandbox blocks sibling `../presenting-app` directory and `tasklist`; manual checks require human operator.
 - **Positives / What Went Well**: All 14 new M33.4 tests (unit, service, UI binding, E2E) passed on first green run; `cargo fmt --check` and `cargo clippy -j 1 --workspace --all-targets -- -D warnings` both clean.
-- **Next Steps**: User runs `M33.4-1`..`M33.4-3` (and verifies those 6 sandbox-blocked tests outside sandbox if desired); proceed to `M12` once confirmed.
+- **Next Steps**: signed off by the user on 2026-12-30 (`M33.4-1`..`M33.4-3`).
 
 ## 2026-12-29 (M14: the running message)
 
@@ -2106,6 +2106,65 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: D30, D31 and the Phase Gate log already recorded both choices, so nothing had to be guessed.
 - **Next Steps**: ask the user whether to update those places too.
 
+## 2026-12-30 11:20 (M12: the second audience output)
+
+- **Category**: Feature
+- **Feature / Function**: second audience output with a look of its own (M12, D40): settings, renderer, window, drawing order, Settings
+  card, `Window` menu, Live Preview.
+- **Problem / Request**: User: start M12, plan first; then "go with all your suggestions, livestream uses OBS on this PC", and after the
+  measurement "main output plus one more".
+- **Goal**: projector and livestream show the same live slide at the same moment, for example a large text and a lower third on green.
+- **Details**:
+  - Measured first with throwaway code. All windows share one thread, which draws about 100 pictures a second. Before M12 the main output
+    got 37 a second over a live service video with a running message. Two outputs reached the goal (50 and 25), three did not.
+  - Windows draws a window that is fully covered, so OBS can capture it under Control. The old comment in `preview.rs` said the opposite.
+  - `core::screens`: the look of a screen from its settings, and the output state with that look. `ScreenSettings` in `core::settings`,
+    saved under `screens` in `settings.machine.json`; a background from Media is stored relative to the library.
+  - `stage::renderer`: one renderer, a state with its fades per output. A video is opened once. The picture of the main output is byte for
+    byte that of a renderer of its own. A color (`color:#00FF00`) counts as a picture. A video is made smaller without mipmaps: 2.4 ms
+    in place of 8.5 for the preview. The 8 MB of a frame are used again.
+  - `ui::bind::preview`: `Turns` is gone. One picture at a time; next is the window that waited longest, measured by its wish (main 14 ms,
+    second 33 ms, preview 120 ms). A minimized window gets no pictures.
+  - `app::display_windows`: the second window is 1920x1080 real pixels and has no minimize button. It fills only the display chosen for it;
+    the main output, Stage and Confidence keep off that one.
+  - A template or a background that is gone counts as the one of the main output, with one warning. Phones do not get the looks.
+  - Finished app, seen from outside with FFmpeg's window capture, second / main output: video with message 32 / 45 pictures a second, video
+    alone 30 / 30 of 30, Control minimized 31 / 48, message over a slide 31 / 49. A slide fade has 12 to 14 pictures on the main output, and
+    about 8 with the second output open.
+  - 38 new tests; whole check: 1638 passed, 0 failed over 223 test programs, clippy clean. Nine planted errors were all caught.
+- **Gaps Still Existing**: OBS itself was not tried. With both outputs, a live video and a message, the Live Preview shows about 12 pictures
+  a second. Only one extra output; the file holds a list. No language per screen (M26), no NDI (M34).
+- **Why the Gap**: OBS belongs to the user's own setup (case M12-3). More pictures need the drawing on threads of its own.
+- **Positives / What Went Well**: the measurement before the first line of code showed three slow places that also slowed one output.
+- **Next Steps**: committed on 2026-12-30 at the user's request; M12-1 to M12-6 are still to be checked.
+
+## 2026-12-30 16:20 (M42: packages)
+
+- **Category**: Feature / Build
+- **Feature / Function**: Windows installer, macOS and Linux packages, GitHub workflow (M42, D41, wire card 327).
+- **Problem / Request**: User: "commit m12 but left it uncheck in test_cases, and do M42".
+- **Goal**: somebody without Rust installs the app and runs a service with it.
+- **Details**:
+  - `packaging/package.py` makes the release build and the package of the system it runs on. Release program 69 MB, installer 74.5 MB with
+    FFmpeg 8.1.2, Bibles, phone page, Visual C++ files and all licences (666 crates). No path of this PC is inside the program.
+  - `crates/app/build.rs` gives the program its icon, name and version with a `.res` file written by hand: no new crate. New icon in
+    `resources/icons/app`, drawn by `packaging/draw_icon.py`; all windows have it.
+  - Installed, the app has no console window. If it cannot start, it says why in a message box. Resources are also found in a macOS bundle.
+  - Tried here in scratch folders with only the Windows folders on PATH: silent install, start, video with sound through its own FFmpeg, a
+    Bible verse, update (it stops while the app runs), update into another folder, uninstall. Files of the user in the folder and the
+    library stay. The pages were clicked through with a library folder named with `ü`, `Ж` and `歌`.
+  - Linux: `.deb` and `.AppImage` were built in WSL around a stand-in program, which found FFmpeg and its files.
+  - 2 new tests; whole check: 1640 passed, 0 failed over 223 test programs, clippy clean. The media tests also pass with the FFmpeg
+    of the package.
+  - Slide fades with both outputs open, main output, two runs each in turn: 12 to 13 pictures in the installed program, 8 to 12 in the
+    dev build.
+- **Gaps Still Existing**: the app was never compiled for macOS or Linux; GitHub does that after the first push. The packages are not signed,
+  so Windows and macOS warn at the first start (M43). No MSI and no package for Windows on ARM (the x64 one should run there; not tried).
+- **Why the Gap**: there is no Mac here, and the Linux libraries in WSL need the user's password. Signing needs paid accounts.
+- **Positives / What Went Well**: a tiny stand-in program showed the installer's pages and faults while the release build still ran.
+- **Next Steps**: Windows signed off by the user on 2026-12-30 (M42-1 to M42-4). M42-5 (Mac) and M42-6 (Linux) are open: after a push,
+  repair what macOS and Linux show.
+
 ## 2027-01-02 14:00 (M16: Bible text search and XML import)
 
 - **Category**: Feature
@@ -2149,3 +2208,18 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Why the Gap**: double clicks sent by a script get lost (I33); `M33.4` needs two or three profiles and was not tried.
 - **Positives / What Went Well**: a file of a publisher was read without a change to the parser.
 - **Next Steps**: the user double-clicks a found verse (`M16-1`), then `M33.4-1`..`M33.4-3`.
+
+## 2027-01-02 17:40 (merge of `main` into the M16 branch)
+
+- **Category**: Merge, Docs
+- **Feature / Function**: branch `feat/m16-bible-search-import`, pull request 1.
+- **Problem / Request**: `main` got `M12` and `M42`, so the pull request had conflicts; user: merge, test, push.
+- **Goal**: a pull request that can be merged, with the records of both sides.
+- **Details**:
+  - Conflicts only in `STATUS.md`, `TEST_CASES.md` and `WORKLOG.md`; both sides kept. The code merged without conflicts.
+  - The user confirmed on 2027-01-02 that `M10-4` and `M10-5` were checked. `M33.4-1`..`M33.4-3` are signed off on `main`.
+  - Checks: see "Last run" in `TEST_CASES.md`. The user agreed to push before the tests of `ui` and `app`, so that GitHub runs them.
+- **Gaps Still Existing**: at this commit the tests of `ui` and `app` have not run on the merged code.
+- **Why the Gap**: 8 GB of memory are too little to compile them beside other programs.
+- **Positives / What Went Well**: the new workflow of `M42` tests pull requests on three systems.
+- **Next Steps**: read the run on GitHub; `M16-1` by hand.

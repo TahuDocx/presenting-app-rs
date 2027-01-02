@@ -2,16 +2,20 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 use presenting_core::AppErrorCode;
+use presenting_core::portable_paths::path_to_media_url_str;
 use presenting_core::settings::{
   BackgroundPriority, ClickerRejection, EmptyBackground, LibrarySettings, MachineSettings,
-  MediaClickBehavior, RemoteSettings, SongEmptySlideMode, Theme,
+  MediaClickBehavior, RemoteSettings, ScreenBackground, SongEmptySlideMode, Theme,
 };
 use presenting_infra::config::{load_library_settings, load_machine_settings};
 use presenting_infra::paths::resolve_data_paths;
-use presenting_services::settings::{update_library_settings, update_machine_settings};
-use serde_json::json;
+use presenting_services::settings::{
+  hydrate_machine_settings, update_library_settings, update_machine_settings,
+};
+use serde_json::{Value, json};
 use tempfile::tempdir;
 
 #[test]
@@ -358,6 +362,119 @@ fn settings_patch_library_timer_names() {
     load_library_settings(&paths, false).unwrap().timer_names,
     expected
   );
+}
+
+#[test]
+fn settings_patch_screens_rejects_wrong_values() {
+  let dir = tempdir().unwrap();
+  let machine = load_machine_settings(dir.path()).unwrap();
+  let good = json!({ "id": "output-2", "name": "Livestream", "enabled": true });
+  let with = |key: &str, value: Value| {
+    let mut screen = good.clone();
+    screen[key] = value;
+    json!([screen])
+  };
+  let name = "The name of an output must be 1 to 40 characters.";
+  let id = "The outputs need ids of their own, from output-2 on.";
+  let cases = [
+    (with("id", json!("output-1")), id),
+    (json!([good, good]), id),
+    (with("name", json!("")), name),
+    (with("name", json!(" Livestream")), name),
+    (with("name", json!("x".repeat(400))), name),
+    (
+      with("safeAreaPct", json!(15.1)),
+      "Safe area must be between 0% and 15%.",
+    ),
+    (
+      with("safeAreaPct", json!(-1)),
+      "Safe area must be between 0% and 15%.",
+    ),
+    (
+      with("templateId", json!(" ")),
+      "The template of an output must be a non-empty id.",
+    ),
+    (
+      with(
+        "background",
+        json!({ "mode": "media", "media": { "kind": "image" } }),
+      ),
+      "The background of an output must be a picture or video.",
+    ),
+    (
+      with(
+        "background",
+        json!({ "mode": "media", "media": { "kind": "image", "src": "" } }),
+      ),
+      "The background of an output must be a picture or video.",
+    ),
+    (
+      with("background", json!({ "mode": "pink" })),
+      "Invalid settings patch.",
+    ),
+    (json!("output-2"), "Invalid settings patch."),
+  ];
+  for (screens, message) in cases {
+    let patch = json!({ "screens": screens });
+    let err = update_machine_settings(dir.path(), &machine, &patch).unwrap_err();
+    assert_eq!(err.code, AppErrorCode::InvalidInput, "{patch}");
+    assert_eq!(err.message, message, "{patch}");
+  }
+  assert_eq!(load_machine_settings(dir.path()).unwrap(), machine);
+
+  let full = json!([
+    { "id": "output-2", "name": "Livestream", "enabled": true, "templateId": "lower-third", "safeAreaPct": 0,
+      "background": { "mode": "green" } },
+    { "id": "output-3", "name": "Hall", "enabled": false, "monitor": "HDMI-1", "background": { "mode": "black" } }
+  ]);
+  let saved = update_machine_settings(dir.path(), &machine, &json!({ "screens": full })).unwrap();
+  assert_eq!(saved.machine.screens.len(), 2);
+  assert_eq!(load_machine_settings(dir.path()).unwrap(), saved.machine);
+
+  // Another setting leaves them alone; an empty list removes them.
+  let other = json!({ "safeAreaPct": 3 });
+  let other = update_machine_settings(dir.path(), &saved.machine, &other).unwrap();
+  assert_eq!(other.machine.screens, saved.machine.screens);
+  let none = json!({ "screens": [] });
+  let none = update_machine_settings(dir.path(), &other.machine, &none).unwrap();
+  assert_eq!(none.machine.screens, []);
+  let text = fs::read_to_string(dir.path().join("settings.machine.json")).unwrap();
+  assert!(!text.contains("screens"), "{text}");
+}
+
+#[test]
+fn background_of_a_screen_moves_with_the_library() {
+  let dir = tempdir().unwrap();
+  let machine = load_machine_settings(dir.path()).unwrap();
+  let url_in = |library: &Path| {
+    let file = library.join("media").join("loop.mp4");
+    path_to_media_url_str(&file.to_string_lossy())
+  };
+  let src_of = |machine: &MachineSettings| match &machine.screens[0].background {
+    Some(ScreenBackground::Media { media }) => media["src"].as_str().unwrap().to_string(),
+    other => panic!("{other:?}"),
+  };
+  let background =
+    json!({ "mode": "media", "media": { "kind": "video", "src": url_in(dir.path()) } });
+  let screen =
+    json!({ "id": "output-2", "name": "Livestream", "enabled": true, "background": background });
+  let patch = json!({ "screens": [screen] });
+
+  let saved = update_machine_settings(dir.path(), &machine, &patch).unwrap();
+  assert_eq!(src_of(&saved.machine), url_in(dir.path()));
+  let on_disk = load_machine_settings(dir.path()).unwrap();
+  assert_eq!(src_of(&on_disk), "media/loop.mp4");
+  assert_eq!(
+    hydrate_machine_settings(&saved.paths, on_disk),
+    saved.machine
+  );
+
+  let library = dir.path().join("church");
+  let patch = json!({ "libraryFolder": library.to_string_lossy() });
+  let moved = update_machine_settings(dir.path(), &saved.machine, &patch).unwrap();
+  assert_eq!(src_of(&moved.machine), url_in(&library));
+  let on_disk = load_machine_settings(dir.path()).unwrap();
+  assert_eq!(src_of(&on_disk), "media/loop.mp4");
 }
 
 #[test]

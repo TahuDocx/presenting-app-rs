@@ -36,6 +36,7 @@ impl ControlState {
     library_patch: &serde_json::Value,
   ) -> bool {
     if has_keys(machine_patch) {
+      let was_second_on = self.second_output().is_some();
       let saved = match self.settings.update_machine_settings(be, machine_patch) {
         Ok(saved) => saved,
         Err(e) => {
@@ -50,6 +51,9 @@ impl ControlState {
       };
       if has_key(machine_patch, "safeAreaPct") {
         self.output.set_safe_area_pct(be, saved.safe_area_pct);
+      }
+      if has_key(machine_patch, "screens") {
+        self.follow_second_output(be, was_second_on);
       }
       if has_key(machine_patch, "outputMonitor") {
         let id = machine_patch["outputMonitor"].as_str();

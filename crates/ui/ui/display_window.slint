@@ -10,6 +10,7 @@ export component DisplayWindow inherits Window {
   callback drag-started();
 
   title: root.window-title;
+  icon: @image-url("../../../resources/icons/app/icon-256.png");
   no-frame: true;
   resize-border-width: root.is-movable ? 6px : 0px;
   background: #000000;

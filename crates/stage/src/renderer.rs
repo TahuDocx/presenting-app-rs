@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use presenting_core::output_diff::diff_output_state;
+use presenting_core::screens::state_with_look;
 use presenting_core::stage_host::{
   STAGE_HEIGHT, STAGE_WIDTH, StageFrame, StageRenderHost, Thumbnail, WallClock,
 };
@@ -50,6 +51,18 @@ type Drawn = (u64, u32, Image);
 
 /// Text layers to keep: the slide and the one that fades out, for the preview and the Output window.
 const MAX_CONTENT_LAYERS: usize = 4;
+
+/// One audience output: what it shows, and what was drawn for it.
+#[derive(Default)]
+struct Screen {
+  shown: Option<Shown>,
+  content_layers: Vec<Drawn>,
+  /// The running text of the message bar.
+  ticker: Ticker,
+}
+
+/// Used frames to keep: one for each window.
+const MAX_USED_FRAMES: usize = 3;
 
 /// The state on stage with the fades of its layers.
 struct Shown {
@@ -123,20 +136,32 @@ impl Shown {
     self.state = next;
   }
 
-  /// Moves the fades to `now_ms`; under a `video` that fades in, the slide stays as it is.
-  fn advance(&mut self, now_ms: i64, tools: &Tools, video: &mut VideoLayer) {
+  /// Whether the picture or video of the background can be drawn.
+  fn is_decoded(&self, tools: &Tools) -> bool {
     let plan = plan_layers(&self.state, false);
-    let is_decoded = plan.background.is_none_or(|spec| {
+    plan.background.is_none_or(|spec| {
       if spec.kind == BackgroundKind::Video && tools.videos.is_on() {
         tools.videos.is_decoded(&spec.src)
       } else {
         tools.pictures.is_decoded(&spec.src)
       }
-    });
+    })
+  }
+
+  /// Whether what comes under or after the service video can be drawn.
+  fn is_ready(&self, tools: &Tools) -> bool {
+    let plan = plan_layers(&self.state, false);
     let still = service_video_src(&self.state).filter(|_| plan.video);
-    let is_ready = still.map_or(is_decoded, |src| tools.pictures.is_decoded(src));
-    video.advance(now_ms, is_ready);
-    if !video.is_fading_in() {
+    still.map_or_else(
+      || self.is_decoded(tools),
+      |src| tools.pictures.is_decoded(src),
+    )
+  }
+
+  /// Moves the fades to `now_ms`; under a video that fades in (`holds_slide`), the slide stays as it is.
+  fn advance(&mut self, now_ms: i64, tools: &Tools, holds_slide: bool) {
+    let is_decoded = self.is_decoded(tools);
+    if !holds_slide {
       self.background.advance(now_ms, is_decoded);
       self.content.advance(now_ms);
     }
@@ -183,6 +208,73 @@ impl Shown {
   }
 }
 
+impl Screen {
+  /// Makes `next` the state on this output. A change that nobody sees does not fade.
+  fn change(&mut self, next: Rc<OutputState>) {
+    let Some(shown) = &mut self.shown else {
+      self.shown = Some(Shown::new(next));
+      return;
+    };
+    let before = Rc::clone(&shown.state);
+    let keys = shown.keys;
+    shown.change(Rc::clone(&next));
+    // The slide changed in a way that does not fade, for example the safe area.
+    let is_same = before.content == next.content
+      && before.template == next.template
+      && before.timers == next.timers
+      && before.safe_area_pct == next.safe_area_pct;
+    if !is_same && shown.keys.content == keys.content {
+      self
+        .content_layers
+        .retain(|(key, _, _)| *key != keys.content);
+    }
+  }
+
+  /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
+  fn content_layer(
+    &mut self,
+    tools: &mut Tools,
+    clock: &WallClock,
+    key: u64,
+    state: &OutputState,
+    width: u32,
+  ) -> Option<Image> {
+    let mut layers = self.content_layers.iter();
+    if let Some(at) = layers.position(|(known, w, _)| (*known, *w) == (key, width)) {
+      let layer = self.content_layers.remove(at);
+      let image = layer.2.clone();
+      self.content_layers.push(layer); // the last one used comes last
+      return Some(image);
+    }
+    let size = StageFrame::size(width);
+    let size = (size.0 as i32, size.1 as i32);
+    // The same pixel order as the frame: blending then needs no conversion.
+    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Premul, None);
+    let mut surface = surfaces::raster(&info, None, None)?;
+    let scale = width as f32 / STAGE_WIDTH as f32;
+    surface.canvas().scale((scale, scale));
+    draw_content(tools, surface.canvas(), state, clock);
+    let image = surface.image_snapshot();
+    self.content_layers.push((key, width, image.clone()));
+    Some(image)
+  }
+
+  /// Moves the running messages of `shown` to `now_ms`, also the one that fades out or is covered.
+  fn move_ticker(&mut self, tools: &mut Tools, shown: &Shown, now_ms: i64) {
+    let current = Some((shown.keys.message, &*shown.state));
+    let outgoing = shown.message.view().outgoing;
+    let outgoing = outgoing.and_then(|(state, _)| Some((shown.message.outgoing_key()?, &**state)));
+    let keys = [current, outgoing].map(|entry| entry.map(|(key, _)| key));
+    self.ticker.keep(&keys);
+    for (key, state) in [current, outgoing].into_iter().flatten() {
+      if let Some(message) = state.message.as_ref().filter(|message| message.visible) {
+        let room = safe_area(state).2;
+        self.ticker.advance(tools, key, message, room, now_ms);
+      }
+    }
+  }
+}
+
 /// The stage renderer.
 ///
 /// Without `with_videos`, a video shows one still picture.
@@ -193,13 +285,14 @@ pub struct StageRenderer {
   has_video_news: bool,
   /// Small pictures for thumbnails, so a large grid never pushes out or delays a live picture.
   card_pictures: PictureStore,
-  shown: Option<Shown>,
-  content_layers: Vec<Drawn>,
+  main: Screen,
+  /// The outputs with a look of their own, by id.
+  others: Vec<(String, Screen)>,
+  /// Frames that are not needed any more; a new one of 8 MB takes over a millisecond.
+  used_frames: Vec<StageFrame>,
   clock: WallClock,
   /// The timers of the shown state as they read now.
   timers: Vec<FormattedTimerDisplay>,
-  /// The running text of the message bar.
-  ticker: Ticker,
   is_stale: bool,
 }
 
@@ -222,11 +315,11 @@ impl StageRenderer {
       },
       service_video: VideoLayer::default(),
       has_video_news: false,
-      shown: None,
-      content_layers: Vec::new(),
+      main: Screen::default(),
+      others: Vec::new(),
+      used_frames: Vec::new(),
       clock: WallClock::default(),
       timers: Vec::new(),
-      ticker: Ticker::default(),
       is_stale: false,
     }
   }
@@ -259,195 +352,115 @@ impl StageRenderer {
       || self.service_video.is_loading()
   }
 
-  /// The slide text and shapes of `state` as one picture, from the last frames when it is there.
-  fn content_layer(&mut self, key: u64, state: &OutputState, width: u32) -> Option<Image> {
-    let mut layers = self.content_layers.iter();
-    if let Some(at) = layers.position(|(known, w, _)| (*known, *w) == (key, width)) {
-      let layer = self.content_layers.remove(at);
-      let image = layer.2.clone();
-      self.content_layers.push(layer); // the last one used comes last
-      return Some(image);
+  /// All outputs, the main one first.
+  fn screens(&self) -> impl Iterator<Item = &Screen> {
+    let others = self.others.iter().map(|(_, screen)| screen);
+    std::iter::once(&self.main).chain(others)
+  }
+
+  fn screens_mut(&mut self) -> impl Iterator<Item = &mut Screen> {
+    let others = self.others.iter_mut().map(|(_, screen)| screen);
+    std::iter::once(&mut self.main).chain(others)
+  }
+
+  fn all_shown(&self) -> impl Iterator<Item = &Shown> {
+    self.screens().filter_map(|screen| screen.shown.as_ref())
+  }
+
+  /// Draws the slide text again on every output that shows an element for which `is_changed`.
+  fn forget_content(&mut self, is_changed: impl Fn(&LayoutElement) -> bool) {
+    for screen in self.screens_mut() {
+      let shown = screen.shown.as_ref();
+      if shown.is_some_and(|shown| shown.foreground().into_iter().any(&is_changed)) {
+        screen.content_layers.clear();
+      }
     }
+  }
+
+  /// A black frame, in the memory of a used one if there is one of this size.
+  fn black_frame(&mut self, width: u32) -> StageFrame {
     let size = StageFrame::size(width);
-    let size = (size.0 as i32, size.1 as i32);
-    // The same pixel order as the frame: blending then needs no conversion.
-    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Premul, None);
-    let mut surface = surfaces::raster(&info, None, None)?;
-    let scale = width as f32 / STAGE_WIDTH as f32;
-    surface.canvas().scale((scale, scale));
-    draw_content(&mut self.tools, surface.canvas(), state, &self.clock);
-    let image = surface.image_snapshot();
-    self.content_layers.push((key, width, image.clone()));
-    Some(image)
+    let mut used = self.used_frames.iter();
+    let Some(at) = used.position(|frame| (frame.width, frame.height) == size) else {
+      return StageFrame::black(width);
+    };
+    let mut frame = self.used_frames.swap_remove(at);
+    frame.blacken();
+    frame
   }
 
   /// True while a message runs on screen.
   fn is_running(&self) -> bool {
-    self.shown.as_ref().is_some_and(|shown| {
+    self.all_shown().any(|shown| {
       let message = shown.state.message.as_ref();
       message.is_some_and(ticker::runs) && plan_layers(&shown.state, false).message
     })
   }
 
-  /// Moves the running messages of `shown` to `now_ms`, also the one that fades out or is covered.
-  fn move_ticker(&mut self, shown: &Shown, now_ms: i64) {
-    let current = Some((shown.keys.message, &*shown.state));
-    let outgoing = shown.message.view().outgoing;
-    let outgoing = outgoing.and_then(|(state, _)| Some((shown.message.outgoing_key()?, &**state)));
-    let keys = [current, outgoing].map(|entry| entry.map(|(key, _)| key));
-    self.ticker.keep(&keys);
-    for (key, state) in [current, outgoing].into_iter().flatten() {
-      if let Some(message) = state.message.as_ref().filter(|message| message.visible) {
-        let room = safe_area(state).2;
-        let tools = &mut self.tools;
-        self.ticker.advance(tools, key, message, room, now_ms);
-      }
-    }
+  /// The main output (`None`) or one of the others.
+  fn screen_mut(&mut self, at: Option<usize>) -> &mut Screen {
+    at.map_or(&mut self.main, |at| &mut self.others[at].1)
   }
 
-  /// True while a timer on screen blinks.
-  fn is_blinking(&self) -> bool {
-    let shows = |shown: &Shown| plan_layers(&shown.state, false).overlays;
-    self.timers.iter().any(|timer| timer.is_blinking) && self.shown.as_ref().is_some_and(shows)
-  }
-}
-
-impl Default for StageRenderer {
-  fn default() -> Self {
-    Self::new()
-  }
-}
-
-impl StageRenderHost for StageRenderer {
-  fn set_state(&mut self, state: &OutputState) {
-    if let Some(shown) = &self.shown
-      && *shown.state == *state
-    {
-      return;
-    }
-    self.is_stale = true;
-    let next = Rc::new(state.clone());
-    let is_hidden = |shown: &Shown| is_covered(&shown.state, false);
-    let fade = if self.shown.as_ref().is_none_or(is_hidden) {
-      0.0 // nobody sees the change
-    } else {
-      fade_duration_ms(&next, false, false)
-    };
-    self.set_video(&next, fade);
-    match &mut self.shown {
-      None => self.shown = Some(Shown::new(Rc::clone(&next))),
-      Some(shown) => {
-        let before = Rc::clone(&shown.state);
-        let keys = shown.keys;
-        shown.change(Rc::clone(&next));
-        if shown.keys.background != keys.background
-          && let Some(background) = &next.background
-        {
-          self.tools.pictures.retry_broken(&background.src);
-          self.tools.videos.retry_broken(&background.src);
-        }
-        // The slide changed in a way that does not fade, for example the safe area.
-        let is_same = before.content == next.content
-          && before.template == next.template
-          && before.timers == next.timers
-          && before.safe_area_pct == next.safe_area_pct;
-        if !is_same && shown.keys.content == keys.content {
-          self
-            .content_layers
-            .retain(|(key, _, _)| *key != keys.content);
-        }
-      }
-    }
-    // Ask now, so they are there when the layers are drawn.
-    // Videos open at the next frame, when its width is known.
-    let videos_move = self.tools.videos.is_on();
-    for (src, kind) in pictures_of(&next, false) {
-      if kind == BackgroundKind::Image || !videos_move {
-        self.tools.pictures.request(src, kind);
-      }
-    }
-    self.timers = timer_displays(&next, &self.clock);
-    self.follow_video();
-  }
-
-  fn set_clock(&mut self, clock: WallClock) {
-    self.clock = clock;
-    self.follow_video();
-    let Some(shown) = &self.shown else {
-      return;
-    };
-    let timers = timer_displays(&shown.state, &clock);
-    if timers == self.timers {
-      return;
-    }
-    self.timers = timers;
-    self.is_stale = true;
-    let is_timer = |element: &&_| is_timer_element(element);
-    if foreground_elements(&shown.state).iter().any(is_timer) {
-      self.content_layers.clear();
-    }
-  }
-
-  fn is_playing(&self) -> bool {
-    self.tools.videos.is_playing() || self.service_video.is_moving()
-  }
-
-  fn needs_frame(&self, now_ms: i64) -> bool {
-    self.is_stale
-      || self.has_video_news
-      || self.tools.videos.is_due(now_ms)
-      || self.tools.pictures.has_news()
-      || self.shown.as_ref().is_some_and(Shown::is_animating)
-      || self.service_video.is_animating()
-      || self.is_blinking()
-      || self.is_running()
-  }
-
-  fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
-    self.is_stale = false;
+  /// Takes in new pictures and brings the videos of all outputs to `now_ms`, for frames of `width` pixels.
+  fn advance_media(&mut self, now_ms: i64, width: u32) {
     if self.tools.pictures.collect() {
-      self.content_layers.clear();
+      self.forget_content(|_| true);
     }
-    let mut frame = StageFrame::black(width);
-    self.service_video.fit(frame.width);
+    self.service_video.fit(width);
     self.follow_video(); // opens at the first frame, when the width is known
     self.has_video_news = false;
-    let Some(mut shown) = self.shown.take() else {
-      return frame;
-    };
     if self.tools.videos.is_on() {
-      self.tools.videos.keep(&shown.videos(), frame.width);
-      let is_element =
-        |element| picture_of(element).is_some_and(|(_, kind)| kind == BackgroundKind::Video);
-      let has_new = self.tools.videos.advance(now_ms);
-      if has_new && shown.foreground().into_iter().any(is_element) {
-        self.content_layers.clear();
+      let wanted: Vec<_> = self.all_shown().flat_map(Shown::videos).collect();
+      self.tools.videos.keep(&wanted, width);
+      if self.tools.videos.advance(now_ms) {
+        self.forget_content(|element| {
+          picture_of(element).is_some_and(|(_, kind)| kind == BackgroundKind::Video)
+        });
       }
     }
-    shown.advance(now_ms, &self.tools, &mut self.service_video);
+    let is_ready = self.all_shown().all(|shown| shown.is_ready(&self.tools));
+    self.service_video.advance(now_ms, is_ready);
+  }
 
-    self.move_ticker(&shown, now_ms);
+  /// The frame of the main output (`None`) or of one of the others at `now_ms`.
+  fn draw(&mut self, at: Option<usize>, now_ms: i64, width: u32) -> StageFrame {
+    self.is_stale = false;
+    let mut frame = self.black_frame(width);
+    if self.main.shown.is_none() {
+      return frame;
+    }
+    self.advance_media(now_ms, frame.width);
+    let mut screen = std::mem::take(self.screen_mut(at));
+    let Some(mut shown) = screen.shown.take() else {
+      return frame;
+    };
+    let holds_slide = self.service_video.is_fading_in();
+    shown.advance(now_ms, &self.tools, holds_slide);
+    screen.move_ticker(&mut self.tools, &shown, now_ms);
 
     // Draw the layers first: `draw_on` borrows the frame.
     let view = shown.content.view();
+    let mut layer = |key, state: &OutputState| {
+      screen.content_layer(&mut self.tools, &self.clock, key, state, frame.width)
+    };
     let outgoing = view.outgoing.and_then(|(state, opacity)| {
       let key = shown.content.outgoing_key()?;
-      Some((self.content_layer(key, state, frame.width)?, opacity))
+      Some((layer(key, state)?, opacity))
     });
     let active = view.active.and_then(|opacity| {
       let key = shown.keys.content;
-      Some((self.content_layer(key, &shown.state, frame.width)?, opacity))
+      Some((layer(key, &shown.state)?, opacity))
     });
     let live = [shown.content.outgoing_key(), Some(shown.keys.content)];
-    self
-      .content_layers
-      .retain(|(key, _, _)| live.contains(&Some(*key)));
-    let too_many = self.content_layers.len().saturating_sub(MAX_CONTENT_LAYERS);
-    self.content_layers.drain(..too_many);
+    let layers = &mut screen.content_layers;
+    layers.retain(|(key, _, _)| live.contains(&Some(*key)));
+    let too_many = layers.len().saturating_sub(MAX_CONTENT_LAYERS);
+    layers.drain(..too_many);
 
     let tools = &mut self.tools;
     let service_video = &self.service_video;
-    let ticker = &self.ticker;
+    let ticker = &screen.ticker;
     let clock = self.clock;
     let scale = frame.width as f32 / STAGE_WIDTH as f32;
     let drawn = draw_on(&mut frame, |canvas| {
@@ -496,8 +509,122 @@ impl StageRenderHost for StageRenderer {
       }
     });
     log_failure(drawn);
-    self.shown = Some(shown);
+    screen.shown = Some(shown);
+    *self.screen_mut(at) = screen;
     frame
+  }
+
+  /// True while a timer on screen blinks.
+  fn is_blinking(&self) -> bool {
+    let shows = |shown: &Shown| plan_layers(&shown.state, false).overlays;
+    self.timers.iter().any(|timer| timer.is_blinking) && self.all_shown().any(shows)
+  }
+}
+
+impl Default for StageRenderer {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+impl StageRenderHost for StageRenderer {
+  fn set_state(&mut self, state: &OutputState) {
+    if let Some(shown) = &self.main.shown
+      && *shown.state == *state
+    {
+      return;
+    }
+    self.is_stale = true;
+    let next = Rc::new(state.clone());
+    let is_hidden = |shown: &Shown| is_covered(&shown.state, false);
+    let fade = if self.main.shown.as_ref().is_none_or(is_hidden) {
+      0.0 // nobody sees the change
+    } else {
+      fade_duration_ms(&next, false, false)
+    };
+    self.set_video(&next, fade);
+    let looks = state.screen_overrides.as_ref();
+    self
+      .others
+      .retain(|(id, _)| looks.is_some_and(|looks| looks.contains_key(id)));
+    let mut changes = vec![(None, Rc::clone(&next))];
+    for (id, look) in looks.into_iter().flatten() {
+      let at = self.others.iter().position(|(known, _)| known == id);
+      let at = at.unwrap_or_else(|| {
+        self.others.push((id.clone(), Screen::default()));
+        self.others.len() - 1
+      });
+      changes.push((Some(at), Rc::new(state_with_look(state, look))));
+    }
+    let videos_move = self.tools.videos.is_on();
+    for (at, next) in changes {
+      let screen = at.map_or(&mut self.main, |at| &mut self.others[at].1);
+      let before = screen.shown.as_ref().map(|shown| shown.keys.background);
+      screen.change(Rc::clone(&next));
+      let after = screen.shown.as_ref().map(|shown| shown.keys.background);
+      if before.is_some()
+        && after != before
+        && let Some(background) = &next.background
+      {
+        self.tools.pictures.retry_broken(&background.src);
+        self.tools.videos.retry_broken(&background.src);
+      }
+      // Ask now, so they are there when the layers are drawn.
+      // Videos open at the next frame, when its width is known.
+      for (src, kind) in pictures_of(&next, false) {
+        if kind == BackgroundKind::Image || !videos_move {
+          self.tools.pictures.request(src, kind);
+        }
+      }
+    }
+    self.timers = timer_displays(&next, &self.clock);
+    self.follow_video();
+  }
+
+  fn set_clock(&mut self, clock: WallClock) {
+    self.clock = clock;
+    self.follow_video();
+    let Some(shown) = &self.main.shown else {
+      return;
+    };
+    let timers = timer_displays(&shown.state, &clock);
+    if timers == self.timers {
+      return;
+    }
+    self.timers = timers;
+    self.is_stale = true;
+    self.forget_content(is_timer_element);
+  }
+
+  fn is_playing(&self) -> bool {
+    self.tools.videos.is_playing() || self.service_video.is_moving()
+  }
+
+  fn needs_frame(&self, now_ms: i64) -> bool {
+    self.is_stale
+      || self.has_video_news
+      || self.tools.videos.is_due(now_ms)
+      || self.tools.pictures.has_news()
+      || self.all_shown().any(Shown::is_animating)
+      || self.service_video.is_animating()
+      || self.is_blinking()
+      || self.is_running()
+  }
+
+  fn render(&mut self, now_ms: i64, width: u32) -> StageFrame {
+    self.draw(None, now_ms, width)
+  }
+
+  fn render_screen(&mut self, screen: &str, now_ms: i64, width: u32) -> StageFrame {
+    let at = self.others.iter().position(|(id, _)| id == screen);
+    self.draw(at, now_ms, width)
+  }
+
+  fn recycle(&mut self, frame: StageFrame) {
+    if self.used_frames.len() == MAX_USED_FRAMES {
+      self.used_frames.remove(0);
+    }
+    self.used_frames.push(frame);
   }
 
   fn render_thumbnail(&mut self, state: &OutputState, width: u32) -> Thumbnail {
@@ -744,7 +871,7 @@ mod tests {
 
   /// Key, width and identity of the kept text layers.
   fn kept(stage: &StageRenderer) -> Vec<(u64, u32, u32)> {
-    let layers = stage.content_layers.iter();
+    let layers = stage.main.content_layers.iter();
     layers
       .map(|(key, width, image)| (*key, *width, image.unique_id()))
       .collect()

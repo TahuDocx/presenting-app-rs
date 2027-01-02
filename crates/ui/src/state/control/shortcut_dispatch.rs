@@ -58,7 +58,7 @@ impl ControlState {
       }
       A::ToggleBottomBin => self.toggle_bottom_bin(be),
       A::NewSong => self.open_new_song_modal(None),
-      A::ToggleOutputWindow => self.toggle_output_window(be, WindowKind::Output),
+      A::ToggleOutputWindow => self.toggle_outputs(be),
       A::ToggleStageWindow => self.toggle_output_window(be, WindowKind::Stage),
       A::ToggleConfidenceWindow => self.toggle_output_window(be, WindowKind::Confidence),
       A::ToggleCountdownOverlay => {

@@ -39,6 +39,21 @@ impl StageFrame {
       rgba,
     }
   }
+
+  /// Makes this frame opaque black again.
+  pub fn blacken(&mut self) {
+    let Some(first) = self.rgba.first_chunk_mut() else {
+      return;
+    };
+    *first = [0, 0, 0, 255];
+    // Copies what is black already, twice as much each time: quick without optimization too.
+    let mut done = 4;
+    while done < self.rgba.len() {
+      let part = done.min(self.rgba.len() - done);
+      self.rgba.copy_within(..part, done);
+      done += part;
+    }
+  }
 }
 
 /// Time of day for timers and clocks on the stage.
@@ -77,6 +92,13 @@ pub trait StageRenderHost {
   }
   /// Returns the frame at `now_ms`, `width` pixels wide: as many as the window shows, so text stays sharp.
   fn render(&mut self, now_ms: i64, width: u32) -> StageFrame;
+  /// As `render`, for the audience output `screen` with its look from `OutputState::screen_overrides`.
+  /// An output without a look shows the same as the main one.
+  fn render_screen(&mut self, _screen: &str, now_ms: i64, width: u32) -> StageFrame {
+    self.render(now_ms, width)
+  }
+  /// Takes back a frame that is not needed any more: its memory serves for the next one.
+  fn recycle(&mut self, _frame: StageFrame) {}
   /// Returns `state` as a still picture `width` pixels wide: no fades, videos as poster frames.
   /// Black for a renderer that only draws a window.
   fn render_thumbnail(&mut self, _state: &OutputState, width: u32) -> Thumbnail {

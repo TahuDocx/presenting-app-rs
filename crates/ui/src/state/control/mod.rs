@@ -46,6 +46,7 @@ mod live_deck;
 mod media;
 mod messages;
 mod modals;
+mod outputs;
 mod playlist_save;
 mod presentations;
 mod remote;
@@ -393,6 +394,10 @@ pub struct ControlState {
   pub library_search: String,
   /// `outputsOpen`.
   pub outputs_open: WindowsOpenState,
+  /// The Live Preview shows the second output while that is on (M12).
+  pub preview_shows_second: bool,
+  /// Parts of the second output's look that no longer exist; the user knows about them.
+  missing_look: Vec<&'static str>,
   /// `lastShortcut`.
   pub last_shortcut: String,
   /// `statusMessage`.
@@ -579,6 +584,8 @@ impl ControlState {
       inspector_tab: InspectorTabId::Groups,
       library_search: String::new(),
       outputs_open: WindowsOpenState::default(),
+      preview_shows_second: false,
+      missing_look: Vec::new(),
       last_shortcut: "None".to_string(),
       status_message: "Ready".to_string(),
       active_deck: Some(default_demo_deck()),
