@@ -7,6 +7,12 @@ Both databases in this folder are pre-built offline SQLite FTS5 files generated 
 - **KJV (`kjv.sqlite`)** — *King James Version (Pure Cambridge Edition)*, Public Domain. Source: `https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/KJVPCE.json` (66 books, 31102 verses).
 - **WEB (`web.sqlite`)** — *World English Bible*, Public Domain. Source: `https://raw.githubusercontent.com/TehShrike/world-english-bible/master/json/<book>.json` (66 books, 31103 verses).
 
+## Imported Bibles (`M16`)
+
+The Bible tab installs a Zefania, OSIS or USFX file (UTF-8, or UTF-16 with a byte order mark) as `<library>/bibles/<id>.sqlite`
+with the schema below. `meta.source` is the name of the file. Books 1 to 66 keep their usual numbers; other books follow from 67.
+Red letters, notes, headings and cross references are not kept.
+
 ## Shared Schema (`M4` Lookup & `M16` FTS5 Text Search)
 
 - `meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)` (`id`, `name`, `abbreviation`, `language`, `source`, `schemaVersion`)

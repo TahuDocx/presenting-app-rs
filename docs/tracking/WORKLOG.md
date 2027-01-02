@@ -2164,3 +2164,74 @@ Append-only detailed audit log of decisions, additions, edits, and fixes for **`
 - **Positives / What Went Well**: a tiny stand-in program showed the installer's pages and faults while the release build still ran.
 - **Next Steps**: Windows signed off by the user on 2026-12-30 (M42-1 to M42-4). M42-5 (Mac) and M42-6 (Linux) are open: after a push,
   repair what macOS and Linux show.
+
+## 2027-01-02 14:00 (M16: Bible text search and XML import)
+
+- **Category**: Feature
+- **Feature / Function**: `services::bible::search_bible`, `services::bible_xml`, `services::bible_import`, Bible tab.
+- **Problem / Request**: user: read `PLAN.md` and do `M16`. The Phase 3 gate was not closed; the user chose to defer it (`M12`, `M42`,
+  manual checks `M10-4`, `M10-5`, `M33.4-1`..`M33.4-3`) and to do `M16` now.
+- **Goal**: find verses by their words, and install an own Bible from a Zefania, OSIS or USFX file with a progress bar.
+- **Details**:
+  - Search: one field for both. Text that is no reference is searched with FTS5; `bm25` puts the closest verse first, at most 200 are
+    listed beside the total. The list takes the place of the three columns (`bin_bible.slint`, `bind/bible.rs`).
+  - Import: `bible_xml.rs` reads the three formats with `quick-xml` 0.41 (was already in `Cargo.lock`), `bible_import.rs` writes the
+    database beside its place and renames it. The work runs on its own thread and sends `BackendEvent::BibleImportProgress`.
+  - Seen in the real window with a copy of KJV as Zefania (66 books, 5 MB): dialog, bar, new Bible selected, second import refused,
+    button disabled for a read-only library. The text stood far from the bar; fixed there.
+  - Checks: see "Last run" in `TEST_CASES.md`. This computer has Rust 1.101, whose clippy has new rules, so
+    `cargo clippy -- -D warnings` stops in code that M16 does not touch (`portable_paths.rs`, `css.rs`, `decoder.rs` and others), and
+    `cargo fmt --check` names `bundled_fonts.rs`. Nothing of that was changed. Clippy finished for `core`, `infra`, `services`, `stage`
+    and `audio` (one finding in `bible_xml.rs`, fixed); for `ui` and `app` it did not: 8 GB of memory are too little there.
+- **Gaps Still Existing**: clippy on `ui` and `app`; no real Bible file of a publisher was tried, and the double click on a found verse was not seen in the real
+  window; text search on the phone, dragging a found verse, dropping an `.xml` and removing a Bible are not built; only UTF-8 and UTF-16.
+  The tests were written before the code but were not seen red, because Rust was installed after both.
+- **Why the Gap**: clicks sent by a script get lost (also in the old verse column); the rest is not part of `M16`.
+- **Positives / What Went Well**: a test through the real bindings with pointer events settled what the script could not.
+- **Next Steps**: manual checks `M16-1`..`M16-3`; then the deferred gate (`M33.4` checks, `M12`, `M42`).
+
+## 2027-01-02 15:45 (manual checks compared with the app)
+
+- **Category**: Test, Docs
+- **Feature / Function**: `TEST_CASES.md` (`M10-4`, `M10-5`, `M16-1`..`M16-3`).
+- **Problem / Request**: user: compare `TEST_CASES.md` with the app and tick what is right.
+- **Goal**: every tick has a reason that can be read here.
+- **Details**:
+  - `M10-4`, `M10-5`: ticked because this log says that the user checked them on 2026-12-29; not run again.
+  - `M16-2`, `M16-3`: run by the agent in the real window (debug build, temporary library) and ticked at the user's request.
+    - File: World English Bible as USFX from ebible.org, 19 MB, 81 books. 38,058 verse numbers, 29 of them hold only a footnote or
+      nothing; 38,029 verses are in the database. Search, `Present` and `Add to Service` work; other tabs open during an import.
+    - The same file, its first half and `BookNames.xml` each give their own error; the list of Bibles stays as it was.
+    - Read-only was made with a `library.lock` of another host name, not with a second computer.
+  - `M16-1`: all seen except the double click, so it stays open.
+- **Gaps Still Existing**: `M16-1` (double click), `M33.4-1`..`M33.4-3`. The Bible is called `eng-web_usfx`, after its file.
+- **Why the Gap**: double clicks sent by a script get lost (I33); `M33.4` needs two or three profiles and was not tried.
+- **Positives / What Went Well**: a file of a publisher was read without a change to the parser.
+- **Next Steps**: the user double-clicks a found verse (`M16-1`), then `M33.4-1`..`M33.4-3`.
+
+## 2027-01-02 17:40 (merge of `main` into the M16 branch)
+
+- **Category**: Merge, Docs
+- **Feature / Function**: branch `feat/m16-bible-search-import`, pull request 1.
+- **Problem / Request**: `main` got `M12` and `M42`, so the pull request had conflicts; user: merge, test, push.
+- **Goal**: a pull request that can be merged, with the records of both sides.
+- **Details**:
+  - Conflicts only in `STATUS.md`, `TEST_CASES.md` and `WORKLOG.md`; both sides kept. The code merged without conflicts.
+  - The user confirmed on 2027-01-02 that `M10-4` and `M10-5` were checked. `M33.4-1`..`M33.4-3` are signed off on `main`.
+  - Checks: see "Last run" in `TEST_CASES.md`. The user agreed to push before the tests of `ui` and `app`, so that GitHub runs them.
+- **Gaps Still Existing**: at this commit the tests of `ui` and `app` have not run on the merged code.
+- **Why the Gap**: 8 GB of memory are too little to compile them beside other programs.
+- **Positives / What Went Well**: the new workflow of `M42` tests pull requests on three systems.
+- **Next Steps**: read the run on GitHub; `M16-1` by hand.
+
+## 2027-01-02 (manual checks of M12 and M16 signed off)
+
+- **Category**: Test, Docs
+- **Feature / Function**: `TEST_CASES.md` (`M12-1`..`M12-6`, `M16-1`).
+- **Problem / Request**: user: "Sudah berhasil untuk M16-1 dan M12".
+- **Goal**: the ticks follow what the user checked.
+- **Details**: ticked on the word of the user, who named `M12` as a whole and not its six cases; nothing was run by the agent.
+- **Gaps Still Existing**: `M42-5` (Mac), `M42-6` (Linux); the tests of `ui` and `app` on the merged code.
+- **Why the Gap**: the workflow of the pull request waits for the owner's approval on GitHub.
+- **Positives / What Went Well**: the double click that no script could prove is seen by hand.
+- **Next Steps**: read the run on GitHub.

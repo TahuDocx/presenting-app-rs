@@ -115,7 +115,7 @@ Tags: **[Core / MVP]** (included in the first release cut), **[Deferred]** (post
 - **[Core / MVP]** **Pre-built public-domain SQLite FTS5 Bibles (`KJV` default + `WEB`)** shipped in `resources/bibles/` and copied ready-to-use on first launch (no runtime JSON generation wait).
 - **[Core / MVP]** **Translation-driven book names**: each `.sqlite` carries its own ordered book table so non-English Bibles (e.g., Indonesian TB `Kejadian`) render native book names everywhere.
 - **[Core / MVP]** Verse ranges, `settings.verses_per_slide` (default 1), superscript verse numbers (`settings.show_verse_numbers`, overridable per template), scripture default template.
-- **[Deferred — M16]** **Bible FTS text search + XML import** (Zefania / OSIS / USFX → `bibles/<name>.sqlite`).
+- **[Built — M16]** **Bible FTS text search + XML import** (Zefania / OSIS / USFX → `bibles/<name>.sqlite`).
 - **[Deferred — M45]** **Extended community Bible importers (user-imported only, never bundled)**: Beblia XML (`<bible><testament><book number>` with built-in localized English + Indonesian `Kejadian`–`Wahyu` book tables) and OpenLP `.sqlite` packages → `bibles/<name>.sqlite`.
 - **[Deferred — M16.1]** **Parallel translations** side-by-side; reading plans / verse-of-day; search history; red-letter toggle.
 - **[Online/Late]** Online Bible translation catalog download.

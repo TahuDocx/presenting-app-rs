@@ -11,9 +11,15 @@ Legend:
 - 🔲 **Manual — operator runs & checks** (never pre-checked by an agent!)
 - ⬜ **Not built yet**
 
-Last run: 2026-12-30 (M42, packages) — whole workspace: **1640 passed, 0 failed** over 223 test programs; clippy clean.
+Last run: 2027-01-02 (merge of `main` with `M12` and `M42` into the M16 branch, 8 GB computer, Rust 1.101) — `core`, `infra`, `services`, `stage`: **695 passed, 6 failed** over 64 test programs, the same 6 as in the run below; `cargo fmt --check` clean. The tests of `ui` and `app` did **not** run there (memory; `cargo check` of both is clean), nor did those of `audio` or clippy: GitHub Actions runs them for the pull request.
+
+Previous run: 2027-01-02 (M16, Bible search and import, on another computer: Rust 1.101, 8 GB) — whole workspace: **1613 passed, 6 failed** over 231 test programs; no failure comes from M16: 5 read the sibling `../presenting-app/resources/bibles`, which is not there (`bible_list`, `bible_lookup`, `trimm_media_bible`), and `stage_frames_read_only_a_few_pictures_at_the_same_time` depends on a 5 ms sleep (8 of 10 runs alone fail there, `crates/stage` is unchanged). Two click tests were added after it and pass. Clippy did not finish for `ui` and `app` (memory).
+
+Previous run: 2026-12-30 (M42, packages) — whole workspace: **1640 passed, 0 failed** over 223 test programs; clippy clean.
 
 Previous run: 2026-12-30 (M12, second audience output) — whole workspace: **1638 passed, 0 failed** over 223 test programs; clippy clean.
+
+Previous run: 2026-12-30 (M14, running message) — whole workspace: **1600 passed, 0 failed** over 221 test programs (`text_fields` corrected and run again on its own); clippy clean.
 
 Previous run: 2026-12-29 (M33.4 transfer & portable media paths) — `cargo fmt --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`: **1534 passed, 6 failed** (all 6 sandbox-only: 5 read sibling `../presenting-app/resources/bibles`, 1 `tasklist` in `appcore_pid_check`; **14/14 new M33.4 tests green**).
 
@@ -124,6 +130,9 @@ Previous run: 2026-12-15 — `cargo test --workspace`: **83 passed, 0 failed** (
 | A4 | `presenting-core` `portable_paths` (5) | [crates/core/tests/portable_paths.rs](../../crates/core/tests/portable_paths.rs) | Cross-OS `media/<rel>` normalization, traversal/absolute rejection, `media://` decode (Win32 + POSIX), `to_portable_media_ref`, legacy absolute/URL remapping |
 | A5 | `presenting-services` `portable_media_paths` (1) & `transfer` (4) | [crates/services/tests/transfer.rs](../../crates/services/tests/transfer.rs) | Relative `media/<rel>` disk storage across `media.json`, `settings.library.json`, `song.json`, `presentation.json`, `templates/*.json`, `playlists/*.json`; full library transfer (bundles external media + custom Bibles, omits `settings.machine.json` & bundled Bibles); single service bundle dependency closure; `MergeKeepNewer`/`OverwriteConflicts`/`ReplaceLibrary`; legacy URL remapping & zip-slip rejection |
 | B6 | `presenting-ui` `bind_transfer_dialog` (3) | [crates/ui/tests/bind_transfer_dialog.rs](../../crates/ui/tests/bind_transfer_dialog.rs) | `File` menu entries (`Transfer Library…`, `Export Service Bundle…` disabled without plan, `Import Service Bundle…`), full library export with custom Bibles, dry-run preview & `Replace Library` danger prompt |
+| A6 | `presenting-services` `bible_import` (9) & `bible_search` (3) | [crates/services/tests/bible_import.rs](../../crates/services/tests/bible_import.rs), [bible_search.rs](../../crates/services/tests/bible_search.rs) | Zefania, OSIS (both verse forms, book names of another language) and USFX without notes and headings; UTF-16 and UTF-8 mark; a damaged file or one of another kind leaves nothing behind; a Bible is never replaced; progress only grows to 100. Search: closest verse first, total beside the 200 shown, any text is safe |
+| B7 | `presenting-ui` Bible search & import (`bind_bible` 6 new, `bridge_bible` 1 new, `visible_rows` 1 new) | [crates/ui/tests/bind_bible.rs](../../crates/ui/tests/bind_bible.rs), [bridge_bible.rs](../../crates/ui/tests/bridge_bible.rs) | Words that are no reference are searched, click selects, double click presents, a new translation searches again; import: progress, one at a time, cancel, failure, read-only |
+| C2 | `appmedia_imports_and_searches_a_bible` (1) | [crates/app/tests/backend_media.rs](../../crates/app/tests/backend_media.rs) | File dialog, import with progress events, search in the new Bible, refused when read-only |
 | E4 | `e2e_transfer_full_library_and_service_bundle_across_clean_profiles` (1) | [crates/app/tests/e2e_transfer.rs](../../crates/app/tests/e2e_transfer.rs) | Profile A → Profile B (full transfer) & Profile C (service bundle) after deleting A's external media folder: zero `missingOnDisk`, readable stage picture bytes, target `settings.machine.json` monitor preserved, service bundle auto-opened |
 
 ---
@@ -225,8 +234,8 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M10-1** Open Stage Display (`F3`), switch Control to TopBar `Stage` mode (matching the React app): drag/resize boxes with magnetic snapping guides, add/remove a `Custom Text` box from the left palette, tweak Style Inspector bounds/colors/radius/font, test `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` Undo/Redo, duplicate/create/delete a layout (with danger confirmation prompt), and click `Save Layout` — verify the open Stage Display window updates live immediately without restart and persists in `stagelayouts/*.json` across restart.
 - [x] **M10-2** Open Bottom Bin `Timers` (matching the React app): verify all 4 fixed timers (`Pre-Service`, `Start 10:00`, `Sermon`, `System Clock`), test Start/Pause/Reset, `-1m`/`+1m`/`+5m` nudges, mode switch (`CD | To Time | Up | Clock`), corner placement (`Top-Right`..`Bottom-Left`), `Out`/`Stg`/`Overrun` pills + `End message`, `Sermon` elapsed `Limit:` threshold turning red + blinking while running (solid red when paused), `Hide`, and keyboard shortcuts (`Ctrl/Cmd+F5` Start/Pause, `Ctrl/Cmd+Shift+F5` Reset, `F1` Toggle Countdown Overlay) — verify live Stage Display and Audience Preview/Output countdown stay in sync with zero drift or flicker.
 - [x] **M10-3** Bottom Bin `Timers`: double-click a timer name, or right-click the row and pick `Rename…`, to rename any of the four timers; `Enter` saves, `Escape` cancels, an empty name restores the default, and the name is still there after restart.
-- [ ] **M10-4** In `Stage` mode type a letter into `Header Label`, click an align button, press `Ctrl/Cmd+Z`: the box goes back and the letter stays. Type a letter and press `Ctrl/Cmd+Z` without a click: the letter goes. The same in `Edit` mode with a text field, an align button and the `Auto-Shrink` switch.
-- [ ] **M10-5** In `Stage` mode select the `Current Slide` box, type a `Header Label`, press `Save Layout` and open the Stage window (`F3`) with a song slide live: the heading reads `<LABEL> · SLIDE 2 OF 5`. Empty the label and save: it reads `CURRENT · SLIDE 2 OF 5` again.
+- [x] **M10-4** In `Stage` mode type a letter into `Header Label`, click an align button, press `Ctrl/Cmd+Z`: the box goes back and the letter stays. Type a letter and press `Ctrl/Cmd+Z` without a click: the letter goes. The same in `Edit` mode with a text field, an align button and the `Auto-Shrink` switch.
+- [x] **M10-5** In `Stage` mode select the `Current Slide` box, type a `Header Label`, press `Save Layout` and open the Stage window (`F3`) with a song slide live: the heading reads `<LABEL> · SLIDE 2 OF 5`. Empty the label and save: it reads `CURRENT · SLIDE 2 OF 5` again.
 
 ### M18 — Wireless Server & PIN-Gated Remote `[manual]`
 - [x] **M18-1** Open `cargo run -p presenting-app`, enable Wireless Phone Remote via TitleBar `Remote` QR popover (or `File ▸ Settings… ▸ Remote`, matching the React app), verify the server starts off by default, inspect the LAN URL / NIC interface switcher / QR code / Access PIN, scan the QR code on a real phone on the same Wi-Fi network, confirm wrong PIN shows attempt feedback, enter the live PIN, and drive `‹ Prev` / `Next ›` / `Next Section »`, `Program / Black / Clear / Logo`, and `Layer Clear` buttons while verifying Control Preview and Audience Output (`F2`) mirror live with zero lag.
@@ -238,12 +247,12 @@ presenting-app`, Chromium chrome -> OS chrome, FigCraft compare -> React app com
 - [x] **M19-3** On a real phone/tablet over Wi-Fi (`cargo run -p presenting-app`, Remote on), load a song, a Bible passage, and a presentation in turn: the remote tab/panel reads `Lyrics` / `Verses` / `Slides`; the grouped list matches Control `Slides` List view (colored section bars, repeated sections in playback order); tapping any row goes live in Control Preview and Audience Output (`F2`) and the amber `LIVE` row follows `Prev` / `Next` and scrolls into view inside the list without moving the Current / Next monitor; editing the song arrangement updates the list live; on a phone the tab bar fits 5 tabs on one line, and on a tablet / desktop the list sits below `SECTIONS`.
 
 ### M12 — Second Audience Output `[manual]`
-- [ ] **M12-1** `Settings ▸ Display / Output`, card `SECOND AUDIENCE OUTPUT`: `Add Output`, choose the template `Lower-Third Bar`, `OK`. Press `F2`: two output windows open. Go through a song: both change together, each with its own look. A presentation slide that you laid out yourself in Edit mode keeps its layout on both.
-- [ ] **M12-2** Give the second output the background `Green`, then a picture or video from Media, and another title-safe inset: the main output stays as it was. `Clear` and `Clear All` leave the green, `Black` covers both.
-- [ ] **M12-3** In OBS add a `Window Capture` of `Audience Output 2` (capture method `Windows 10 (1903 and up)`). Maximize Control over it, play a service video and show a running message: the picture in OBS goes on smoothly, also with Control minimized. With the green background, a `Color Key` or `Chroma Key` filter in OBS leaves the lyrics over your camera.
-- [ ] **M12-4** `Output`, `F2` and `Window ▸ Toggle All Outputs` open and close both; `Window ▸ Toggle Main Output` and `Window ▸ Toggle Livestream` only one. Close the app: the question names both. Start again: name and look are still there. Switch `Open together with the main output` off: `F2` opens only the main one.
-- [ ] **M12-5** With a second display: choose it under `Window ▸ Livestream Display`. The second output fills it, and the main one (`Automatic`) becomes a window or takes another display. Unplug the display and plug it in again: the outputs find their places, and the keyboard stays with Control.
-- [ ] **M12-6** The small `1 | 2` at the top of the Live Preview shows the main output or the second one, also while a video plays. Without a second output it is not there.
+- [x] **M12-1** `Settings ▸ Display / Output`, card `SECOND AUDIENCE OUTPUT`: `Add Output`, choose the template `Lower-Third Bar`, `OK`. Press `F2`: two output windows open. Go through a song: both change together, each with its own look. A presentation slide that you laid out yourself in Edit mode keeps its layout on both.
+- [x] **M12-2** Give the second output the background `Green`, then a picture or video from Media, and another title-safe inset: the main output stays as it was. `Clear` and `Clear All` leave the green, `Black` covers both.
+- [x] **M12-3** In OBS add a `Window Capture` of `Audience Output 2` (capture method `Windows 10 (1903 and up)`). Maximize Control over it, play a service video and show a running message: the picture in OBS goes on smoothly, also with Control minimized. With the green background, a `Color Key` or `Chroma Key` filter in OBS leaves the lyrics over your camera.
+- [x] **M12-4** `Output`, `F2` and `Window ▸ Toggle All Outputs` open and close both; `Window ▸ Toggle Main Output` and `Window ▸ Toggle Livestream` only one. Close the app: the question names both. Start again: name and look are still there. Switch `Open together with the main output` off: `F2` opens only the main one.
+- [x] **M12-5** With a second display: choose it under `Window ▸ Livestream Display`. The second output fills it, and the main one (`Automatic`) becomes a window or takes another display. Unplug the display and plug it in again: the outputs find their places, and the keyboard stays with Control.
+- [x] **M12-6** The small `1 | 2` at the top of the Live Preview shows the main output or the second one, also while a video plays. Without a second output it is not there.
 
 ### M13 — Global Countdown Overlay `[manual]`
 - [x] **M13-1** Start the app with the Logo as the first picture and open the Output (`F2`) and the Stage window (`F3`). Press `F1` and `Ctrl/Cmd+F5`: the countdown runs above the Logo. Present a slide and a video: it stays on top. `Black` hides it, and it is back after `Black`. `-1m` / `+1m`, Pause and Start change the time without a fade; `F1` fades it out and in. Output, Stage window and the `Timers` tab always read the same.
@@ -292,14 +301,19 @@ Windows file: `target/packages/presenting-app-rs-0.1.0-windows-x64-setup.exe`. I
 - [ ] **M42-5** On a Mac: open the `.dmg`, drag the app to `Applications`, start it (`Privacy & Security ▸ Open Anyway`), then the same short service. `Cmd` works in the place of `Ctrl`.
 - [ ] **M42-6** On Linux: the same with the `.deb` or the `.AppImage`.
 
+### M16 — Bible Text Search & XML Import `[manual]`
+- [x] **M16-1** Bible tab: type `shepherd want` and press `Enter`. A list replaces the columns, Psalms 23:1 is at the top and selected. One click selects another verse, a double click presents it, a right-click opens the verse menu, `Back to Chapters` shows its chapter. `John 3:16` and `Enter` still goes to the verse.
+- [x] **M16-2** `Import Bible…` with a real Zefania, OSIS or USFX file: the bar moves to 100 % and the window stays usable, then the new Bible is selected with its own book names. Look up, search, present and add a verse to the service.
+- [x] **M16-3** Import the same file again, a file cut in half, and a `.xml` that is no Bible: each gives a clear error and the list of Bibles stays as it was. With the library open on another computer (read-only), `Import Bible…` is disabled.
+
 ---
 
 ## ⬜ Not Built Yet
 
-Updated 2026-12-30. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Updated 2027-01-02. Open problems in what is built are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 - **Phase 0 (MVP)**: none (`M0`, `M0.1`, `M0.2` are built; the live preview does the work of the planned dev harness).
 - **Phase 1 (MVP)**: none (`M1` to `M6.1` are built; every manual case is ticked).
-- **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; `M10-4` and `M10-5` are still to be checked).
-- **Phase 3 (MVP)**: the macOS and Linux half of `M42` (written, never compiled there). `M12` to `M15`, `M18`, `M19`, `M33.4` and the Windows package of `M42` are built (`M12` manual checks pending).
-- **Post-MVP (Phases 4–10)**: `M16–M17.2`, `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).
+- **Phase 2 (MVP)**: none (`M7` to `M11`, `M23`, `M23.2` and `M33` are built; every manual case is ticked).
+- **Phase 3 (MVP)**: the macOS and Linux half of `M42` (written, never compiled there). `M12` to `M15`, `M18`, `M19`, `M33.4` and the Windows package of `M42` are built; every manual case of them is ticked.
+- **Post-MVP (Phases 4–10)**: `M16.1–M17.2` (`M16` is built, every manual case is ticked), `M20–M22`, `M23.1`, `M24–M31`, the rest of `M32` (trim points, speed; the service video player `M32a` is built), `M32.1`, `M33.1–M33.3`, `M34–M41`, `M43–M45` (including `M38.2` OBS/Adobe-style dockable & floating workspace panels).

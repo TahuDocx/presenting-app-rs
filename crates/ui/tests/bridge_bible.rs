@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use presenting_ui::{BibleBridge, ControlWindow};
+use presenting_ui::{BibleBridge, BibleHitData, ControlWindow};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, ModelRc, SharedString, VecModel};
 
 type Log = Rc<RefCell<Vec<String>>>;
 
@@ -36,6 +36,10 @@ fn open() -> (ControlWindow, Log) {
   hear!(on_verse_clicked, "verse", index, shift);
   hear!(on_present_clicked, "present");
   hear!(on_lookup, "lookup");
+  hear!(on_result_clicked, "result", index);
+  hear!(on_result_double_clicked, "double", index);
+  hear!(on_results_closed, "closed");
+  hear!(on_import_clicked, "import");
   window.set_bible_verses(presenting_ui::mock_data::build_demo_bible_verses());
   window.set_active_bottom_tab(3);
   (window, log)
@@ -105,11 +109,40 @@ fn bridge_bible_clicks_arrive() {
 }
 
 #[test]
+fn bridge_bible_search_results_and_import_arrive() {
+  let (window, log) = open();
+  let bridge = window.global::<BibleBridge>();
+  let hit = |reference: &str| BibleHitData {
+    reference: reference.into(),
+    text: "love ".repeat(80).into(), // 400 characters
+  };
+  let hits = VecModel::from(vec![hit("John 3:16"), hit("1 John 4:19")]);
+  bridge.set_results(ModelRc::new(hits));
+  bridge.set_searching(true);
+  let (x, y) = centre_of(&window, "1 John 4:19");
+  click(&window, x, y);
+  click(&window, x, y);
+  let (x, y) = centre_of(&window, "Back to Chapters");
+  click(&window, x, y);
+  let (x, y) = centre_of(&window, "Import Bible…");
+  click(&window, x, y);
+  // A long verse pushes nothing out of the tab.
+  let (x, _) = centre_of(&window, "Present");
+  assert!(x < 1440.0);
+  assert_eq!(
+    *log.borrow(),
+    [
+      "opened", "result 1", "result 1", "double 1", "closed", "import"
+    ]
+  );
+}
+
+#[test]
 fn bridge_bible_enter_looks_up_and_copy_reaches_the_clipboard() {
   let (window, log) = open();
   let bridge = window.global::<BibleBridge>();
   bridge.set_ref_input("".into());
-  let (x, y) = centre_of(&window, "John 3:16-18 or Psalm 23");
+  let (x, y) = centre_of(&window, "John 3:16-18, Psalm 23 or words to find");
   click(&window, x, y);
   bridge.set_copy_text("Psalm 23".into());
   bridge.set_copy_count(1);

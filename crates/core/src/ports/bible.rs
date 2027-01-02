@@ -1,12 +1,14 @@
-//! presenting_core::ports::bible -- Bible translation and passage calls.
+//! presenting_core::ports::bible -- Bible translation, passage, text search and import calls.
 //! Layer: core  Rank: 1
 //! Invariant: defaults return `not_wired("<camelName>")`.
 
 use super::not_wired;
-use crate::bible::{BibleBook, BibleLookupResult, BibleTranslationInfo, BibleVerse};
+use crate::bible::{
+  BibleBook, BibleLookupResult, BibleSearchResult, BibleTranslationInfo, BibleVerse,
+};
 use crate::error::AppResult;
 
-/// Bible calls (`listBibleTranslations` .. `lookupBibleReference`).
+/// Bible calls (`listBibleTranslations` .. `importBibleXml`).
 pub trait BiblePort {
   /// `listBibleTranslations`.
   fn list_bible_translations(&self) -> AppResult<Vec<BibleTranslationInfo>> {
@@ -32,6 +34,19 @@ pub trait BiblePort {
     _reference_query: &str,
   ) -> AppResult<BibleLookupResult> {
     not_wired("lookupBibleReference")
+  }
+  /// `searchBible`: verses that contain every word of `query`.
+  fn search_bible(&self, _translation_id: &str, _query: &str) -> AppResult<BibleSearchResult> {
+    not_wired("searchBible")
+  }
+  /// `pickBibleFile`; `None` when cancelled.
+  fn pick_bible_file(&self) -> AppResult<Option<String>> {
+    not_wired("pickBibleFile")
+  }
+  /// `importBibleXml`: blocks, so call it from a worker thread. Progress arrives through
+  /// `ControlState::handle_bible_import_progress`.
+  fn import_bible_xml(&self, _file_path: &str) -> AppResult<BibleTranslationInfo> {
+    not_wired("importBibleXml")
   }
 }
 

@@ -47,6 +47,8 @@ pub enum BackendEvent {
   LibraryChanged(LibraryChange),
   /// `media:transcodeProgress`.
   TranscodeProgress(MediaTranscodeProgress),
+  /// Percentage of the Bible import that runs now.
+  BibleImportProgress(u8),
   /// `remote:command`.
   RemoteCommand(RemoteCommand),
   /// `remote:status`.

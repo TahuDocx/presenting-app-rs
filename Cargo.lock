@@ -4165,6 +4165,7 @@ version = "0.1.0"
 dependencies = [
  "presenting-core",
  "presenting-infra",
+ "quick-xml",
  "rand 0.10.5",
  "rusqlite",
  "serde",

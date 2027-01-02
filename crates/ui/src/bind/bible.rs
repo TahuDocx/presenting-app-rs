@@ -1,5 +1,5 @@
 //! ui::bind::bible -- Bible tab: translation, book, chapter and verse pickers, reference lookup,
-//! present, add to service and the verse menu (React `BibleTab.tsx`).
+//! present, add to service and the verse menu (React `BibleTab.tsx`); text search and import (M16).
 //! Layer: ui  Rank: 4 (see `ui::bind`)
 //! Invariant: what the tab shows is view state (React `useState`): it lives in `VIEW`, not in
 //! `ControlState`, and every change goes through `Studio::dispatch` so the tab is redrawn.
@@ -7,7 +7,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use presenting_core::bible::{BibleBook, BibleTranslationInfo, BibleVerse};
+use presenting_core::bible::{BibleBook, BibleSearchResult, BibleTranslationInfo, BibleVerse};
+use presenting_core::error::{AppErrorCode, AppResult};
 use presenting_core::js_text::js_trim;
 use presenting_core::ports::Backend;
 use presenting_core::scripture::{format_copy_passage_text, format_verse_range_ref};
@@ -18,11 +19,18 @@ use super::{RowMenu, Studio, sync_rows};
 use crate::generated::{BibleVerseData, UiContextMenuItem};
 use crate::state::control::{BibleDisplayPatch, ControlState};
 use crate::state::toasts::ToastTone;
-use crate::{BibleBridge, ControlWindow};
+use crate::{BibleBridge, BibleHitData, ControlWindow};
 
 thread_local! {
   /// Thread-local because a row menu only gets `ControlState`; the window lives on the UI thread.
   static VIEW: RefCell<View> = RefCell::default();
+}
+
+/// Answer of a text search, shown in place of the book, chapter and verse columns.
+struct Found {
+  query: String,
+  result: BibleSearchResult,
+  selected: usize,
 }
 
 /// React `useState` of `BibleTab`.
@@ -38,6 +46,7 @@ struct View {
   anchor: Option<u32>,
   range: Option<(u32, u32)>,
   last_lookup: Option<String>,
+  found: Option<Found>,
   /// New text for the reference field; the field is not written while this is `None`.
   input: Option<String>,
   /// Text waiting to go to the clipboard.
@@ -78,6 +87,12 @@ impl View {
         state.toasts.report_app_error(be, &err, title, state.now_ms);
         return;
       }
+    }
+    // An open search goes on in the new translation.
+    if let Some(found) = self.found.take()
+      && matches!(self.search(state, be, &found.query), Ok(true))
+    {
+      return;
     }
     if let Some(query) = self.last_lookup.clone()
       && let Ok(found) = be.lookup_bible_reference(id, &query)
@@ -120,14 +135,14 @@ impl View {
 
   fn choose_book(&mut self, state: &mut ControlState, be: &dyn Backend, index: usize) {
     if let Some(id) = self.books.get(index).map(|book| book.id) {
-      self.last_lookup = None;
+      (self.found, self.last_lookup) = (None, None);
       (self.book_id, self.chapter) = (id, 1);
       self.load(state, be, None);
     }
   }
 
   fn choose_chapter(&mut self, state: &mut ControlState, be: &dyn Backend, chapter: u32) {
-    self.last_lookup = None;
+    (self.found, self.last_lookup) = (None, None);
     self.chapter = chapter;
     self.load(state, be, None);
   }
@@ -145,7 +160,56 @@ impl View {
     self.input = Some(format_verse_range_ref(&self.selected(), None));
   }
 
-  /// Enter in the reference field.
+  /// Show the verses with the words of `query` and select the closest one; `false` when there are none.
+  fn search(&mut self, state: &mut ControlState, be: &dyn Backend, query: &str) -> AppResult<bool> {
+    let result = be.search_bible(&self.translation, query)?;
+    if result.verses.is_empty() {
+      return Ok(false);
+    }
+    self.found = Some(Found {
+      query: query.to_string(),
+      result,
+      selected: 0,
+    });
+    self.choose_result(state, be, 0);
+    Ok(true)
+  }
+
+  /// Select a found verse; its chapter is there when the search is closed.
+  fn choose_result(&mut self, state: &mut ControlState, be: &dyn Backend, index: usize) {
+    let Some(found) = &mut self.found else {
+      return;
+    };
+    let Some(verse) = found.result.verses.get(index) else {
+      return;
+    };
+    found.selected = index;
+    self.last_lookup = Some(format_verse_range_ref(std::slice::from_ref(verse), None));
+    (self.book_id, self.chapter) = (verse.book_id, verse.chapter);
+    let range = (verse.verse, verse.verse);
+    self.load(state, be, Some(range));
+  }
+
+  fn close_search(&mut self) {
+    if self.found.take().is_some() {
+      self.input = Some(format_verse_range_ref(&self.selected(), None));
+    }
+  }
+
+  /// Read the translations again and show the new one.
+  fn show_imported(&mut self, state: &mut ControlState, be: &dyn Backend, id: &str) {
+    match be.list_bible_translations() {
+      Ok(list) => self.translations = list,
+      Err(err) => {
+        let title = Some("Failed to load Bible translations");
+        state.toasts.report_app_error(be, &err, title, state.now_ms);
+        return;
+      }
+    }
+    self.switch(state, be, id);
+  }
+
+  /// Enter in the reference field: go to the reference, or search when it is none.
   fn lookup(&mut self, state: &mut ControlState, be: &dyn Backend, typed: &str) {
     let query = js_trim(typed);
     if query.is_empty() || self.translation.is_empty() {
@@ -154,6 +218,7 @@ impl View {
     match be.lookup_bible_reference(&self.translation, query) {
       Ok(found) => {
         let reference = found.reference;
+        self.found = None;
         self.last_lookup = Some(reference.normalized_ref.clone());
         self.input = Some(reference.normalized_ref);
         (self.book_id, self.chapter) = (reference.book_id, reference.chapter);
@@ -161,12 +226,21 @@ impl View {
         self.load(state, be, Some(range));
       }
       Err(err) => {
+        let is_found = if err.code == AppErrorCode::NotFound {
+          self.search(state, be, query)
+        } else {
+          Ok(false)
+        };
+        let detail = match is_found {
+          Ok(true) => return,
+          Ok(false) if err.code == AppErrorCode::NotFound => {
+            format!("{} No verse has these words.", err.message)
+          }
+          Ok(false) => err.message,
+          Err(err) => err.message,
+        };
         let toasts = &mut state.toasts;
-        toasts.push_toast(
-          ToastTone::Warning,
-          "Scripture lookup failed",
-          Some(&err.message),
-        );
+        toasts.push_toast(ToastTone::Warning, "Scripture lookup failed", Some(&detail));
       }
     }
   }
@@ -328,6 +402,25 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
     });
   });
   let st = Rc::clone(studio);
+  let weak = window.as_weak();
+  bridge.on_result_clicked(move |index| {
+    focus_keys(&weak);
+    act(&st, move |view, state, be| {
+      view.choose_result(state, be, row(index))
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_result_double_clicked(move |index| {
+    act(&st, move |view, state, be| {
+      view.choose_result(state, be, row(index));
+      view.present(state, be, &view.selected());
+    });
+  });
+  let st = Rc::clone(studio);
+  bridge.on_results_closed(move || act(&st, |view, _, _| view.close_search()));
+  let st = Rc::clone(studio);
+  bridge.on_import_clicked(move || import(&st));
+  let st = Rc::clone(studio);
   bridge.on_per_slide_chosen(move |index| {
     let count = u32::try_from(index + 1).ok();
     st.dispatch(move |state, be| set_verses_per_slide(state, be, count));
@@ -339,6 +432,36 @@ pub(super) fn wire(window: &ControlWindow, studio: &Rc<Studio>) {
       ..BibleDisplayPatch::default()
     };
     st.dispatch(move |state, be| state.set_bible_display_settings(be, &patch));
+  });
+}
+
+/// Ask for a Bible file and install it on a worker thread.
+fn import(studio: &Rc<Studio>) {
+  let st = Rc::clone(studio);
+  studio.dispatch(move |state, be| {
+    if state.library_lock.read_only || state.bible_import.is_some() {
+      return;
+    }
+    let file = match be.pick_bible_file() {
+      Ok(Some(file)) => file,
+      Ok(None) => return,
+      Err(err) => {
+        let title = Some("Failed to choose a Bible file");
+        state.toasts.report_app_error(be, &err, title, state.now_ms);
+        return;
+      }
+    };
+    if !state.begin_bible_import() {
+      return;
+    }
+    st.background(
+      move |be| be.import_bible_xml(&file),
+      |state, be, result| {
+        if let Some(id) = state.finish_bible_import(be, result) {
+          VIEW.with_borrow_mut(|view| view.show_imported(state, be, &id));
+        }
+      },
+    );
   });
 }
 
@@ -398,6 +521,10 @@ fn show(window: &ControlWindow, state: &ControlState, view: &mut View) {
   bridge.set_can_present(!selected.is_empty());
   bridge.set_empty(view.loaded && view.translations.is_empty());
 
+  show_found(&bridge, view.found.as_ref());
+  bridge.set_read_only(state.library_lock.read_only);
+  bridge.set_import_percent(state.bible_import.map_or(-1, i32::from));
+
   let library = &state.settings.library;
   bridge.set_per_slide_index(int(library.verses_per_slide as usize) - 1);
   bridge.set_show_numbers(library.show_verse_numbers);
@@ -408,6 +535,29 @@ fn show(window: &ControlWindow, state: &ControlState, view: &mut View) {
     bridge.set_copy_text(copy.into());
     bridge.set_copy_count(bridge.get_copy_count() + 1);
   }
+}
+
+fn show_found(bridge: &BibleBridge, found: Option<&Found>) {
+  bridge.set_searching(found.is_some());
+  let verses = found.map_or(&[][..], |found| &found.result.verses);
+  let rows = verses.iter().map(|verse| BibleHitData {
+    reference: format_verse_range_ref(std::slice::from_ref(verse), None).into(),
+    text: verse.text.as_str().into(),
+  });
+  if let Some(model) = sync_rows(&bridge.get_results(), rows.collect()) {
+    bridge.set_results(model);
+  }
+  let Some(found) = found else {
+    return;
+  };
+  let (total, shown) = (found.result.total, verses.len());
+  let count = match total {
+    1 => "1 verse".to_string(),
+    _ if total as usize > shown => format!("Best {shown} of {total} verses"),
+    _ => format!("{total} verses"),
+  };
+  bridge.set_result_heading(format!("{count} with \u{201c}{}\u{201d}", found.query).into());
+  bridge.set_result_index(int(found.selected));
 }
 
 fn texts<'a>(names: impl Iterator<Item = &'a String>) -> Vec<SharedString> {

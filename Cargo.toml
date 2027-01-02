@@ -27,6 +27,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 directories = "6"
 unicode-normalization = "0.1"
 regex = "1"
+quick-xml = "0.41" # M16: Zefania / OSIS / USFX Bibles (already in the tree via Slint)
 notify = "9" # wire card 043: library folder watcher (approved crate, PLAN-wire.md)
 zip = { version = "9", default-features = false, features = ["deflate"] } # wire cards 044-045
 rand = "0.10" # wire cards 064, 073, 136, 137: playlist / media short ids, remote PIN and tokens

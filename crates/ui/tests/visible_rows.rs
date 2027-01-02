@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use presenting_ui::{
-  BackupBridge, BackupRow, ControlWindow, DeckCardData, EditBridge, EditThumbData, MediaCardData,
-  MessageRowData, MessagesBridge, ServiceItemData, SlideCardData, SlideGroupData, SlidesBridge,
-  SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
+  BackupBridge, BackupRow, BibleBridge, BibleHitData, ControlWindow, DeckCardData, EditBridge,
+  EditThumbData, MediaCardData, MessageRowData, MessagesBridge, ServiceItemData, SlideCardData,
+  SlideGroupData, SlidesBridge, SongRowData, TemplateCardData, UiContextMenuItem, UiSubmenuItem,
 };
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
@@ -150,6 +150,21 @@ fn visible_rows_messages() {
   let open = |w: &ControlWindow| w.set_active_bottom_tab(7);
   check("messages", row, open, |w, rows, _| {
     w.global::<MessagesBridge>().set_rows(rows);
+  });
+}
+
+#[test]
+fn visible_rows_bible_search() {
+  let row = |reference| BibleHitData {
+    reference,
+    ..BibleHitData::default()
+  };
+  let open = |w: &ControlWindow| {
+    w.global::<BibleBridge>().set_searching(true);
+    w.set_active_bottom_tab(3);
+  };
+  check("bible search", row, open, |w, rows, _| {
+    w.global::<BibleBridge>().set_results(rows);
   });
 }
 

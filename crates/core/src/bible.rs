@@ -113,6 +113,19 @@ pub struct BibleLookupResult {
   pub verses: Vec<BibleVerse>,
 }
 
+/// Most verses one text search returns.
+pub const BIBLE_SEARCH_LIMIT: usize = 200;
+
+/// Verses found by a text search, best match first (M16).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BibleSearchResult {
+  /// Number of matching verses, also those over [`BIBLE_SEARCH_LIMIT`].
+  pub total: u32,
+  /// The first matches.
+  pub verses: Vec<BibleVerse>,
+}
+
 /// Fold diacritics, punctuation, Roman numerals, and whitespace for accent/case-insensitive Bible book lookup.
 #[must_use]
 pub fn normalize_bible_lookup_token(raw: &str) -> String {
